@@ -1,0 +1,7 @@
+- Indicate calories per 100g in the search bar. Toogle in config, default on
+- During the logging of a consumption, under the search bar add a “register food” button
+- Note saving shouldn't wait for any kind of sync. The button shouldn't be blocked until anything; I should just be able to hit save and have it sync in the background
+- App should remain on the background until fully synced (Android native app)
+- Attribute fields shouldn't default to starting with caps
+- I wanna fix the missing ones (micronutrients of foods without them). Perhaps with a skill (so that you just fix it yourself)
+- Think about the possibility of a “simulation” menu, where you input shit that you're planning on eating and it'll tell you how it'll go
