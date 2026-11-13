@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-11-13 | [Open Food Facts: impossible values left out before import](2026-11-13-off-implausible-values.md) | accepted |
 | 2026-11-12 | [Caffeine: the user's moka from its dose, café doubles per shot, targets rescaled](2026-11-12-caffeine-moka-espresso.md) | accepted |
 | 2026-11-12 | [log-food skill: no "Claude estimate" tag on foods filled from a label](2026-11-12-log-food-label-no-estimate-tag.md) | accepted |
 | 2026-11-12 | [The app in Spanish (EN \| ES), and CIQUAL's and USDA's foods with Spanish names](2026-11-12-spanish.md) | accepted |

@@ -189,6 +189,8 @@ export default {
   '(unnamed)': '(sin nombre)',
   'made {when}': 'hecho {when}',
   'Product {code}': 'Producto {code}',
+  '⚠ Impossible values ({problem}): none imported, type them from the label': '⚠ Valores imposibles ({problem}): no se importa ninguno, cargalos de la etiqueta',
+  '⚠ Left out, impossible: {problem}': '⚠ Omitidos por imposibles: {problem}',
   "Open Food Facts didn't answer (offline, or busy / rate-limited). Try again in a minute.": 'Open Food Facts no respondió (sin conexión, u ocupado / con límite de consultas). Probá de nuevo en un minuto.',
   'Open Food Facts rate limit reached. Try again in a minute.': 'Se alcanzó el límite de consultas de Open Food Facts. Probá de nuevo en un minuto.',
   'Open Food Facts search is temporarily unavailable. Try again in a minute.': 'La búsqueda de Open Food Facts no está disponible por ahora. Probá de nuevo en un minuto.',

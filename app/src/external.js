@@ -15,6 +15,7 @@
 
 import { deltaFromInput } from './nutrients'
 import { getLang, t } from './i18n'
+import { offCheck } from './offCheck'
 
 const OFF = 'https://world.openfoodfacts.org'
 // Browsers may not set User-Agent, and a custom header would trigger a CORS preflight that the search endpoint
@@ -231,7 +232,9 @@ function offNutrients(n = {}) {
   return out
 }
 
+/** A product as a food draft, without the values that can't be right (offCheck.js), said in its subtitle. */
 export function offDraft(p) {
+  const check = offCheck(p.nutriments)
   const unit = p.product_quantity_unit === 'ml' ? 'ml' : 'g'
   const units = []
   const serving = Number(p.serving_quantity)
@@ -242,9 +245,11 @@ export function offDraft(p) {
   const brand = String(Array.isArray(p.brands) ? p.brands[0] ?? '' : p.brands ?? '').split(',')[0].trim()
   return {
     name: (p.product_name || '').trim() || t('Product {code}', { code: p.code }), brand, attributes: [['database', 'OFF']], ...PER_100, unit, units,
-    components: [], nutrients: offNutrients(p.nutriments),
+    components: [], nutrients: offNutrients(check.nutriments),
     source: { db: 'off', id: p.code },
-    subtitle: [brand, p.quantity].filter(Boolean).join(' · '),
+    subtitle: [brand, p.quantity, check.problem && (check.whole
+      ? t('⚠ Impossible values ({problem}): none imported, type them from the label', { problem: check.problem })
+      : t('⚠ Left out, impossible: {problem}', { problem: check.problem }))].filter(Boolean).join(' · '),
   }
 }
 
@@ -286,6 +291,9 @@ async function offProduct(code) {
 }
 
 const hasPer100 = (p) => p.nutriments && Object.keys(p.nutriments).some((k) => k.endsWith('_100g'))
+// A text search leaves out products whose values are all wrong; a barcode still finds its product (offDraft says why
+// it has no values).
+const usable = (p) => hasPer100(p) && !offCheck(p.nutriments).whole
 
 // Barcodes are printed in groups ("3 017620 422003"); the small digits outside the bars are part of the code.
 const digitsOnly = (q) => q.replace(/[\s-]/g, '')
@@ -299,12 +307,12 @@ export async function searchOff(query) {
     return product ? [product] : []
   }
   const mine = await copyGet(`search?${new URLSearchParams({ q, page_size: 24 })}`)
-  if (mine?.hits) return mine.hits
+  if (mine?.hits) return mine.hits.filter(usable)
   const legacy = new URLSearchParams({
     search_terms: q, search_simple: 1, action: 'process', json: 1, page_size: 24, fields: OFF_FIELDS,
   })
   const old = await offGet(`${OFF}/cgi/search.pl?${legacy}`)
-  return (old?.products ?? []).filter(hasPer100)
+  return (old?.products ?? []).filter(usable)
 }
 
 /**
