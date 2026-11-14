@@ -50,9 +50,15 @@ Left empty: biotin, chromium, molybdenum, fluoride (no proxy has them; nor do CI
 ## Consequences
 
 - Estimated micronutrients look as certain as label ones in the app; the `filled in` tag is the only mark.
-- Found, not changed (the user's own entries; raised in chat): Alfajorcito Marroc's OFF values are per serving
-  stored per 100 g; vacío vacuno's saturated fat equals its total fat; salamín's saturated fat (1.7 of 14 g) looks
-  low; La Serenísima milk's saturated fat equals its fat; Pringles' category is cereal bars.
+- Found in the user's own entries, raised in chat, then fixed on their go:
+  - Alfajorcito Marroc: its OFF entry (7730303010330, no serving size) is per piece. 97 kcal with 18.4 g of
+    macros needs ≥ 19 g, so it's taken as a 20 g serving: every value × 5, water 2 g, added sugars 30 g.
+  - Vacío vacuno: saturated fat was the total fat copied (ARGENFOODS has no fatty acids). Now 7.7 / 7.4 / 0.57 g
+    from the Argentine beef profile.
+  - La Serenísima Zero Lactosa: the label (OFF 7790742333605) says 0.65 g saturated per 100 ml, not 1.
+  - Pringles: category 0202, as CIQUAL files crisps. The fill now comes from USDA's crisps made from dried
+    potatoes (fdc:169678), not ordinary chips (vitamin C 14 → 1.9 mg per 25 g).
+  - Salamín (La Campestre) left as is: the label was copied.
 
 ## Open questions
 

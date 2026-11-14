@@ -54,6 +54,15 @@ cross-source table for the cuts, and a README report.
   The beef, lamb and chicken fatty-acid profiles and the retention factors are from the literature as remembered,
   not re-fetched.
 
+- **Licences** (asked in chat):
+  - USDA is public domain, so it's fine.
+  - CIQUAL is under the Licence Ouverte and Open Food Facts under ODbL. Both are fine with credit, and ODbL also
+    means share-alike for the label-derived values.
+  - CREA allows copying only with "chiara indicazione della fonte originale".
+  - ARGENFOODS has no terms; it is © UNLu.
+  - BEDCA requires express authorisation for any use that is not personal, educational or non-commercial, and its
+    data "no podrán ser modificados". It supplies 161 values in 27 foods; chorizo colorado comes from it alone.
+
 ## Open questions
 
 - Ship it as a third reference dataset (`ar:` ids) beside CIQUAL and USDA, or copy rows into foods?
