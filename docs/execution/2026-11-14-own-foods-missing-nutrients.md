@@ -63,8 +63,8 @@ Left empty: biotin, chromium, molybdenum, fluoride (no proxy has them; nor do CI
     Mg:K far above any bean's. Now scaled by caffeine from brewed coffee (fdc:171890, 3 mg per 40 mg caffeine):
     Café (moka) 57 → 11 mg/100 g, Espresso doble 49 → 10 mg per unit.
   - ENA whey: its proxy (fdc:173180) is a commercial powder with added minerals (P 1321 mg/100 g). Per 31 g now
-    Mg 62 → 15, P 423 → 100 mg, as an unfortified whey concentrate (the label's 81 % protein, 7 % fat).
-    Average magnesium over 2026-10-15…11-13: 424 → 302 mg/day.
+    Mg 62 → 8, P 423 → 50 mg, as an unfortified whey isolate (the user's: it is one, though the label's 7 % fat
+    reads more like a concentrate). Average magnesium over 2026-10-15…11-13: 424 → 295 mg/day.
 
 ## Open questions
 
