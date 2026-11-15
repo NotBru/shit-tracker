@@ -15,7 +15,10 @@
 //
 // Temp notes' pictures aren't in the backup's data (they'd outgrow it): each is a file of its own on the server,
 // encrypted under the same secret, uploaded before the notes that name them and fetched after (Files, below).
-import { db, dropUnusedFiles, exportAll, FORMAT, importAll, onDataChange, quietly, readImport, revive, TABLES } from './db'
+//
+// A merge conflict also sends the server a copy of what was merged (this device's base, its data, the backup it got),
+// for debugging; the server keeps the newest 2 (Conflict copies, below).
+import { db, dropUnusedFiles, exportAll, FORMAT, importAll, makeId, onDataChange, quietly, readImport, revive, TABLES } from './db'
 import { decrypt, decryptFile, encrypt, encryptFile, keysOf, newSecret, request as signedRequest, SECRET_RE } from './backup-crypto'
 import { changes, merge } from './sync'
 
@@ -125,16 +128,22 @@ export async function start(invite) {
 
 /**
  * The backup's changes since the base, into this device's data, in one transaction (so nothing edited meanwhile is
- * lost); the backup becomes the base. Rows changed on both sides stay this device's and are returned as conflicts.
+ * lost); the backup becomes the base. Rows changed on both sides stay this device's and are returned as conflicts,
+ * with a copy of the merge's three sides (null without conflicts).
  */
 function mergeIn(base, cloud) {
   const [b, c] = [tablesOf(base.text), tablesOf(cloud.text)]
   return quietly(() => db.transaction('rw', [...TABLES, 'sync'].map((t) => db[t]), async () => {
-    const { writes, conflicts } = merge(b, await localTables(), c)
+    const local = await localTables()
+    const { writes, conflicts } = merge(b, local, c)
     for (const w of writes) await (w.row ? db[w.t].put(revive(w.row)) : db[w.t].delete(w.key))
     await setBase(cloud.version, cloud.text)
-    if (conflicts.length) await db.sync.put({ key: 'conflicts', list: conflicts })
-    return conflicts.length
+    if (!conflicts.length) return null
+    await db.sync.put({ key: 'conflicts', list: conflicts })
+    return {
+      app: 'food-tracker-conflict', at: new Date().toISOString(), device: navigator.userAgent, conflicts,
+      base: { version: base.version, tables: b }, local: { tables: local }, cloud: { version: cloud.version, tables: c },
+    }
   }))
 }
 
@@ -147,7 +156,11 @@ async function syncRound(keys) {
     if (formatOf(cloud.text) < FORMAT) {
       throw new Error('Another device backed up with an older version of the app: reload the app there to update it.')
     }
-    if (await mergeIn(base, cloud)) return true // the user picks; then it syncs again
+    const copy = await mergeIn(base, cloud)
+    if (copy) {
+      await sendConflictCopy(keys, copy)
+      return true // the user picks; then it syncs again
+    }
     base = cloud
   } else if (cloud && !base) {
     // First sync on this device: what's here and what's there, put together like an import's Merge.
@@ -330,6 +343,21 @@ export async function resolveConflict(i, side) {
   }))
   patchState({ conflicts: left })
   if (!left) syncSoon(0)
+}
+
+// --- Conflict copies ------------------------------------------------------------
+
+/**
+ * Uploads a merge conflict's copy (base, this device's data, the backup), encrypted like the backup, for debugging.
+ * Best effort: a server without conflict copies, or one out of reach, doesn't stop the conflict being shown.
+ */
+async function sendConflictCopy(keys, copy) {
+  try {
+    const body = await encrypt(keys.aesKey, JSON.stringify(copy))
+    await request('PUT', `/backup/${keys.id}/conflicts/${makeId()}`, { keys, body })
+  } catch (e) {
+    console.warn('Conflict copy not uploaded:', e)
+  }
 }
 
 // --- Inbox --------------------------------------------------------------------

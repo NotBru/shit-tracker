@@ -23,8 +23,12 @@
 // their upload (the notes they belong to last a week), and a key holds at most 200 MB of them. A key change drops them
 // too (the app uploads them again under the new secret).
 //
+// And conflict copies, for debugging merges: a device that hits a merge conflict uploads what it merged (its base, its
+// data and the backup it got, encrypted like the backup) under an id it picks: PUT /backup/<key>/conflicts/<id>, GET
+// it back, GET /backup/<key>/conflicts lists them (newest first). Only the newest 2 are kept; a key change drops them.
+//
 // Data: invites/<code> (unused, holds the name), used/<code>, keys/<key>.json, blobs/<key>, blobs/<key>.inbox,
-// blobs/<key>.files/<id>. One file per thing, written by rename, so the CLI and the server never race on a shared file.
+// blobs/<key>.files/<id>, blobs/<key>.conflicts/<id>. One file per thing, written by rename, so the CLI and the server never race on a shared file.
 import http from 'node:http'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -38,6 +42,7 @@ const MAX_BYTES = Number(process.env.MAX_BYTES ?? 4 * 1024 * 1024)
 const SKEW_MS = 60 * 60 * 1000
 const FILE_DAYS = Number(process.env.FILE_DAYS ?? 10)
 const MAX_FILES_BYTES = Number(process.env.MAX_FILES_BYTES ?? 200 * 1024 * 1024)
+const MAX_CONFLICT_COPIES = 2
 const PREFIX = 'food-tracker-backup/1'
 
 const KEY_RE = /^[A-Za-z0-9_-]{43}$/ // raw Ed25519 public key, base64url
@@ -57,6 +62,7 @@ const metaFile = (key) => path.join(dir('keys'), `${key}.json`)
 const blobFile = (key) => path.join(dir('blobs'), key)
 const inboxFile = (key) => path.join(dir('blobs'), `${key}.inbox`)
 const filesDir = (key) => path.join(dir('blobs'), `${key}.files`)
+const copiesDir = (key) => path.join(dir('blobs'), `${key}.conflicts`)
 
 class HttpError extends Error {
   constructor(status, message, extra = {}) {
@@ -155,6 +161,7 @@ function rotate(req, key, next, body) {
   fs.rmSync(blobFile(key), { force: true })
   fs.rmSync(inboxFile(key), { force: true })
   fs.rmSync(filesDir(key), { recursive: true, force: true })
+  fs.rmSync(copiesDir(key), { recursive: true, force: true })
   return [200, { version }]
 }
 
@@ -229,6 +236,40 @@ function file(req, res, key, id, body) {
   throw new HttpError(405, 'Method not allowed.')
 }
 
+/** A key's conflict copies, newest first: [{ id, uploaded, size }]. */
+function copiesOf(key) {
+  const d = copiesDir(key)
+  if (!fs.existsSync(d)) return []
+  return fs.readdirSync(d).filter((n) => !n.endsWith('.tmp')).map((id) => ({ id, stat: fs.statSync(path.join(d, id)) }))
+    .sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs)
+    .map(({ id, stat }) => ({ id, uploaded: stat.mtime.toISOString(), size: stat.size }))
+}
+
+// Conflict copies: put, read, listed; past the newest MAX_CONFLICT_COPIES, the oldest go.
+function conflictCopy(req, res, key, id, body) {
+  meta(key)
+  verify(req, key, body)
+  if (id === undefined) {
+    if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed.')
+    return [200, { copies: copiesOf(key) }]
+  }
+  if (!FILE_RE.test(id)) throw new HttpError(400, 'Bad copy id.')
+  const f = path.join(copiesDir(key), id)
+  if (req.method === 'GET') {
+    if (!fs.existsSync(f)) throw new HttpError(404, 'No such conflict copy (only the newest 2 are kept).')
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' })
+    res.end(fs.readFileSync(f))
+    return
+  }
+  if (req.method === 'PUT') {
+    fs.mkdirSync(copiesDir(key), { recursive: true })
+    writeAtomic(f, body)
+    for (const old of copiesOf(key).slice(MAX_CONFLICT_COPIES)) fs.rmSync(path.join(copiesDir(key), old.id), { force: true })
+    return [200, { ok: true }]
+  }
+  throw new HttpError(405, 'Method not allowed.')
+}
+
 /** Deletes the files uploaded more than FILE_DAYS ago, and empty folders of them. */
 function expireFiles() {
   const before = Date.now() - FILE_DAYS * 864e5
@@ -242,12 +283,14 @@ function expireFiles() {
 async function handle(req, res) {
   const parts = req.url.split('?')[0].split('/')
   const isFile = parts.length === 5 && parts[3] === 'files'
-  if (parts[1] !== 'backup' || parts.length < 3 || (parts.length > 4 && !isFile)) throw new HttpError(404, 'Not found.')
+  const isCopy = parts.length === 5 && parts[3] === 'conflicts'
+  if (parts[1] !== 'backup' || parts.length < 3 || (parts.length > 4 && !isFile && !isCopy)) throw new HttpError(404, 'Not found.')
   const [, , key, next] = parts
   // Unknown keys are turned away before their body is read.
   if (req.method === 'PUT' || req.method === 'DELETE' || next) meta(key)
   const body = await readBody(req)
   if (isFile) return file(req, res, key, parts[4], body)
+  if (isCopy || next === 'conflicts') return conflictCopy(req, res, key, parts[4], body)
   if (next === 'inbox') return inbox(req, res, key, body)
   if (req.method === 'POST' && next) return rotate(req, key, next, body)
   if (next) throw new HttpError(405, 'Method not allowed.')
@@ -305,7 +348,9 @@ else if (cmd === 'invite' && arg) {
     const fd = filesDir(f.slice(0, -5))
     const names = fs.existsSync(fd) ? fs.readdirSync(fd) : []
     const files = names.length ? `  ${names.length} files, ${Math.ceil(names.reduce((a, n) => a + fs.statSync(path.join(fd, n)).size, 0) / 1024)} KB` : ''
-    console.log(`key  ${f.slice(0, -5)}  ${m.name}  ${size}  last upload ${m.updated ?? 'never'}${inbox}${files}`)
+    const n = copiesOf(f.slice(0, -5)).length
+    const copies = n ? `  ${n} conflict copies` : ''
+    console.log(`key  ${f.slice(0, -5)}  ${m.name}  ${size}  last upload ${m.updated ?? 'never'}${inbox}${files}${copies}`)
   }
 } else if (cmd === 'remove' && arg) {
   const keys = fs.readdirSync(dir('keys')).filter((f) => f.endsWith('.json') && f.startsWith(arg))
@@ -318,6 +363,7 @@ else if (cmd === 'invite' && arg) {
   fs.rmSync(blobFile(key), { force: true })
   fs.rmSync(inboxFile(key), { force: true })
   fs.rmSync(filesDir(key), { recursive: true, force: true })
+  fs.rmSync(copiesDir(key), { recursive: true, force: true })
   console.log(`Removed ${key}`)
 } else {
   console.error('Usage: node server.mjs [invite <name> | list | remove <key>]')

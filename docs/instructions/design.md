@@ -194,4 +194,4 @@ shared.
   merges in what changed there since, then uploads (compare-and-swap; first sync: like an import's Merge). On opening and
   reopening, soon after a change, every 15 minutes, and within 5 s of another device's upload while shown (a check
   by the backup's hash). A row changed differently on two devices is a merge conflict: the
-  user picks a side. Restore and import's Replace warn they replace data.
+  user picks a side. The device also sends the server a copy of what it merged, for debugging (the newest 2 kept). Restore and import's Replace warn they replace data.

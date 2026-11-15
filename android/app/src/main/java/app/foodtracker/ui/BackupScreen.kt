@@ -160,14 +160,19 @@ fun BackupScreen(core: Core, sync: SyncStatus?, linked: String?) {
 /** Backup.jsx Conflicts: each row changed differently on two devices, both versions, a button for each. */
 @Composable
 private fun Conflicts(core: Core, v: BackupView, refresh: Int, busy: Boolean, onPick: (Int, String) -> Unit) {
+    // A list that can't be read says so: an empty one would leave the conflict unpickable and unexplained.
+    var failed by remember { mutableStateOf<String?>(null) }
     val list by produceState(emptyList<BackupConflict>(), v.conflicts, refresh) {
-        value = runCatching { core.get(ListSerializer(BackupConflict.serializer()), "backupConflicts") }.getOrDefault(value)
+        runCatching { core.get(ListSerializer(BackupConflict.serializer()), "backupConflicts") }
+            .onSuccess { value = it; failed = null }
+            .onFailure { failed = it.message ?: it.toString() }
     }
     var label by remember(v.conflictLabel) { mutableStateOf(v.conflictLabel) }
     val scope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Merge conflicts", color = C.conflict, fontWeight = FontWeight.Bold)
         Muted("Changed differently on this device and another one since they last synced. Pick which to keep; syncing waits until all are picked.", size = 13.sp)
+        failed?.let { Text("Couldn't list them: $it", color = C.danger, fontSize = 13.sp) }
         list.forEachIndexed { i, c ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.panel).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {

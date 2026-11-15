@@ -81,7 +81,7 @@ export function SyncStatus() {
   )
 }
 
-const TABLES_EN = { users: 'User', items: 'Food', logs: 'Consumption', targets: 'Target', weights: 'Body measurements', config: 'Settings' }
+const TABLES_EN = { users: 'User', items: 'Food', logs: 'Consumption', targets: 'Target', weights: 'Body measurements', notes: 'Temp note', config: 'Settings' }
 /** A table's name, in the app's language. */
 export const TABLE_NAMES = new Proxy(TABLES_EN, { get: (o, k) => (k in o ? t(o[k]) : undefined) })
 
@@ -91,12 +91,14 @@ export function rowLabel(table, row, ctx) {
   if (table === 'logs') return `${itemLabel(ctx?.items.get(row.itemId))}, ${row.amountText ?? row.amount} ${row.unit} · ${formatDateTime(row.datetime)}`
   if (table === 'targets') return t('from {when}', { when: formatDateTime(row.validFrom) })
   if (table === 'weights') return formatDateTime(row.datetime)
+  if (table === 'notes') return [formatDateTime(row.datetime), row.text && shownValue(row.text.replace(/\s+/g, ' '))].filter(Boolean).join(' · ')
+  if (table === 'config') return row.key
   return ''
 }
 
-/** A field's value in a conflict, cut at 80 characters. */
+/** A field's value in a conflict, cut at 80 characters; a field that row doesn't have: "—". */
 export const shownValue = (v) => {
-  const text = typeof v === 'string' ? v : JSON.stringify(v)
+  const text = v === undefined || v === null ? '—' : typeof v === 'string' ? v : JSON.stringify(v)
   return text.length > 80 ? `${text.slice(0, 79)}…` : text
 }
 

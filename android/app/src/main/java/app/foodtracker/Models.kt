@@ -593,7 +593,7 @@ data class BackupView(
 )
 
 @Serializable
-data class BackupConflict(val title: String, val label: String, val fields: List<ConflictField> = emptyList(), val note: String? = null)
+data class BackupConflict(val title: String = "", val label: String = "", val fields: List<ConflictField> = emptyList(), val note: String? = null)
 
 @Serializable
 data class ConflictField(val name: String, val here: String, val there: String)

@@ -550,6 +550,8 @@ export default {
   'User': 'Usuario',
   'Target': 'Objetivo',
   'Settings': 'Configuración',
+  'Temp note': 'Nota temporal',
+  "Couldn't show this entry ({error}); its buttons still work.": 'No se pudo mostrar esta entrada ({error}); sus botones funcionan igual.',
   'from {when}': 'desde {when}',
   'Merge conflicts': 'Conflictos',
   'Changed differently on this device and another one since they last synced. Pick which to keep; syncing waits until all are picked.': 'Cambió distinto en este dispositivo y en otro desde la última sincronización. Elegí con cuál quedarte; la sincronización espera hasta que estén todos elegidos.',

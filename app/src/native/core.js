@@ -1032,11 +1032,18 @@ export function backup() {
 /** The rows changed differently here and on another device, as Backup.jsx Conflicts lists them. */
 export async function backupConflicts() {
   const [list, ctx] = await Promise.all([bk.getConflicts(), ctxNow()])
-  return list.map((c) => ({
-    title: TABLE_NAMES[c.t], label: rowLabel(c.t, c.local ?? c.cloud, ctx),
-    fields: c.local && c.cloud ? differingFields(c.local, c.cloud).map((f) => ({ name: f, here: shownValue(c.local[f]), there: shownValue(c.cloud[f]) })) : [],
-    note: c.local && c.cloud ? null : c.local ? 'Deleted on the other device, changed here.' : 'Deleted here, changed on the other device.',
-  }))
+  // One entry that can't be shown mustn't hide the others (or their buttons, which go by position).
+  return list.map((c) => {
+    try {
+      return {
+        title: TABLE_NAMES[c.t] ?? c.t, label: rowLabel(c.t, c.local ?? c.cloud, ctx) ?? '',
+        fields: c.local && c.cloud ? differingFields(c.local, c.cloud).map((f) => ({ name: f, here: shownValue(c.local[f]), there: shownValue(c.cloud[f]) })) : [],
+        note: c.local && c.cloud ? null : c.local ? 'Deleted on the other device, changed here.' : 'Deleted here, changed on the other device.',
+      }
+    } catch (e) {
+      return { title: String(c.t), label: String(c.key), fields: [], note: `Couldn't show this entry (${e.message}); its buttons still work.` }
+    }
+  })
 }
 
 /** The secret, its link and the link's QR code (rows of "1" dark, "0" light; the quiet zone left to the drawing). */
