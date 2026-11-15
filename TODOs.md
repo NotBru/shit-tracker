@@ -5,3 +5,4 @@
 - Attribute fields shouldn't default to starting with caps
 - I wanna fix the missing ones (micronutrients of foods without them). Perhaps with a skill (so that you just fix it yourself)
 - Think about the possibility of a “simulation” menu, where you input shit that you're planning on eating and it'll tell you how it'll go
+- Act upon the notes on manually adjustable uncertainties (docs/execution/2026-11-15-manual-uncertainties.md) and on shipping the Argentine database (licences, BEDCA)
