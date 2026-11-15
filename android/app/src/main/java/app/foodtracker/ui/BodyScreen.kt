@@ -57,13 +57,13 @@ import kotlinx.serialization.json.JsonPrimitive
 @Composable
 fun BodyScreen(view: BodyView?, core: Core, editing: JsonObject?, onEdit: (JsonObject?) -> Unit) {
     Box(Modifier.fillMaxSize()) {
-        ScreenFrame("Body measurements", view?.user, onBack = core::back) {
+        ScreenFrame(tr("Body measurements"), view?.user, onBack = core::back) {
             if (view == null) return@ScreenFrame
             Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Muted("7-day averages", size = 13.sp)
+                Muted(tr("7-day averages"), size = 13.sp)
                 for (w in view.weeks) Text(buildAnnotatedString {
                     withStyle(SpanStyle(color = C.muted)) { append("${w.label} · ") }
-                    if (w.value == null) withStyle(SpanStyle(color = C.muted)) { append("none this week") }
+                    if (w.value == null) withStyle(SpanStyle(color = C.muted)) { append(tr("none this week")) }
                     else {
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.value) }
                         append(" ${w.unit}")
@@ -74,15 +74,15 @@ fun BodyScreen(view: BodyView?, core: Core, editing: JsonObject?, onEdit: (JsonO
                 if (m.need != null) Muted(m.need, size = 16.sp)
                 else {
                     Text(buildAnnotatedString {
-                        withStyle(SpanStyle(color = C.muted)) { append("Maintenance ≈ ") }
+                        withStyle(SpanStyle(color = C.muted)) { append("${tr("Maintenance")} ≈ ") }
                         withStyle(SpanStyle(color = C.kcal, fontWeight = FontWeight.Bold)) { append(m.value ?: "") }
-                        append(" kcal/day")
+                        append(" ${tr("kcal/day")}")
                         withStyle(SpanStyle(color = C.muted)) { append(" (${m.range})") }
                     }, color = C.text)
                     Muted(m.detail ?: "", size = 13.sp)
                 }
             }
-            AddRow("+ add measurements", { onEdit(newBodyEntry(view)) })
+            AddRow(tr("+ add measurements"), { onEdit(newBodyEntry(view)) })
             for (r in view.rows) ListCard({ onEdit(r.entry) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(r.text, Modifier.weight(1f), color = C.text, fontWeight = FontWeight.Bold)
@@ -123,10 +123,10 @@ private fun BodyEditor(core: Core, entry: JsonObject, view: BodyView, onClose: (
             "datetime" to datetime,
         )
         val r = runCatching { core.get(BodySaveReply.serializer(), "saveBody", entry, form, view.known, jsOf(answers)) }
-            .getOrElse { BodySaveReply(alert = "Couldn't save: ${it.message}") }
+            .getOrElse { BodySaveReply(alert = tr("Couldn't save: {error}", "error" to it.message)) }
         when {
             r.alert != null -> ask = Asking(r.alert)
-            r.ask != null -> ask = Asking(r.ask.text, "Use “${r.ask.near}”", onCancel = { save(answers + (r.ask.label to false)) }) { save(answers + (r.ask.label to true)) }
+            r.ask != null -> ask = Asking(r.ask.text, tr("Use “{name}”", "name" to r.ask.near), onCancel = { save(answers + (r.ask.label to false)) }) { save(answers + (r.ask.label to true)) }
             else -> onClose()
         }
     } }
@@ -137,7 +137,7 @@ private fun BodyEditor(core: Core, entry: JsonObject, view: BodyView, onClose: (
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.weight(1f))
-                Text("value", Modifier.width(92.dp), color = C.muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                Text(tr("value"), Modifier.width(92.dp), color = C.muted, fontSize = 12.sp, textAlign = TextAlign.Center)
                 Text("± Δ", Modifier.width(80.dp), color = C.muted, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
             view.fields.forEachIndexed { i, f ->
@@ -152,7 +152,7 @@ private fun BodyEditor(core: Core, entry: JsonObject, view: BodyView, onClose: (
                     }
                     TextBox(t.value, { texts = texts + (f.key to t.copy(value = it)) }, Modifier.width(92.dp), decimal = true, contentPadding = small, textStyle = style,
                         placeholder = if (isNew) f.last else null)
-                    DeltaBox(t.delta, placeholders.getOrNull(i) ?: "auto", { texts = texts + (f.key to t.copy(delta = it)) }, Modifier.width(80.dp), small = true)
+                    DeltaBox(t.delta, placeholders.getOrNull(i) ?: tr("auto"), { texts = texts + (f.key to t.copy(delta = it)) }, Modifier.width(80.dp), small = true)
                 }
             }
             if (extra.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -164,17 +164,17 @@ private fun BodyEditor(core: Core, entry: JsonObject, view: BodyView, onClose: (
                 fun setX(nx: BodyExtra) { extra = extra.mapIndexed { j, y -> if (j == i) nx else y } }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.weight(1f)) { NameCombo(core, x.label, view, { setX(x.copy(label = it)) }) { n -> setX(x.copy(label = n.label, unit = x.unit.ifEmpty { n.unit })) } }
-                    TextBox(x.unit, { setX(x.copy(unit = it)) }, Modifier.width(48.dp), placeholder = "unit", capitalize = false, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp), textStyle = style)
+                    TextBox(x.unit, { setX(x.copy(unit = it)) }, Modifier.width(48.dp), placeholder = tr("unit"), capitalize = false, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp), textStyle = style)
                     TextBox(x.value, { setX(x.copy(value = it)) }, Modifier.width(60.dp), decimal = true, contentPadding = small, textStyle = style)
-                    DeltaBox(x.delta, placeholders.getOrNull(view.fields.size + i) ?: "auto", { setX(x.copy(delta = it)) }, Modifier.width(76.dp), small = true)
-                    SmallIconButton("Remove", { extra = extra.filterIndexed { j, _ -> j != i } }) { Text("×", color = C.text, fontSize = 16.sp) }
+                    DeltaBox(x.delta, placeholders.getOrNull(view.fields.size + i) ?: tr("auto"), { setX(x.copy(delta = it)) }, Modifier.width(76.dp), small = true)
+                    SmallIconButton(tr("Remove"), { extra = extra.filterIndexed { j, _ -> j != i } }) { Text("×", color = C.text, fontSize = 16.sp) }
                 }
             }
-            LinkButton("+ measurement", { extra = extra + BodyExtra() })
+            LinkButton(tr("+ measurement"), { extra = extra + BodyExtra() })
         }
-        Field("Time") { DateTimeBox(datetime) { datetime = it } }
-        SheetActions("Save", { save() }, onClose, onDelete = if (isNew) null else ({
-            ask = Asking("Delete these measurements?", "Delete") { scope.launch { runCatching { core.call("deleteBody", entry["id"]!!) }; onClose() } }
+        Field(tr("Time")) { DateTimeBox(datetime) { datetime = it } }
+        SheetActions(tr("Save"), { save() }, onClose, onDelete = if (isNew) null else ({
+            ask = Asking(tr("Delete these measurements?"), tr("Delete")) { scope.launch { runCatching { core.call("deleteBody", entry["id"]!!) }; onClose() } }
         }))
     }
     ask?.Show { ask = null }
@@ -192,13 +192,13 @@ private fun NameCombo(core: Core, text: String, view: BodyView, onChange: (Strin
     val shown = remember { BringIntoViewRequester() }
     LaunchedEffect(hints.isNotEmpty() && open) { if (open && hints.isNotEmpty()) { delay(400); shown.bringIntoView() } }
     Column(Modifier.bringIntoViewRequester(shown)) {
-        TextBox(text, onChange, placeholder = "name", onFocus = { open = it }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
+        TextBox(text, onChange, placeholder = tr("name"), onFocus = { open = it }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
             textStyle = TextStyle(color = C.text, fontSize = 14.sp))
         if (open && hints.isNotEmpty()) PickerList(hints.size, "") { i ->
             val n = hints[i]
             PickerRow(i == 0, { onPick(n); focus.clearFocus() }) {
                 Text(buildAnnotatedString {
-                    if (n.near) withStyle(SpanStyle(color = C.muted, fontSize = 12.sp)) { append("did you mean ") }
+                    if (n.near) withStyle(SpanStyle(color = C.muted, fontSize = 12.sp)) { append("${tr("did you mean")} ") }
                     append(n.label)
                     if (n.unit.isNotEmpty()) withStyle(SpanStyle(color = C.muted, fontSize = 12.sp)) { append(" · ${n.unit}") }
                 }, color = C.text, fontSize = 14.sp)

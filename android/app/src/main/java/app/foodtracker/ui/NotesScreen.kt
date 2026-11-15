@@ -119,10 +119,10 @@ fun NotesScreen(view: NotesView?, core: Core, picker: PicturePicker, editing: Js
     val saving = rememberCoroutineScope()
     var failed by remember { mutableStateOf<Asking?>(null) }
     Box(Modifier.fillMaxSize()) {
-        ScreenFrame("Temp notes", view?.user, onBack = core::back) {
+        ScreenFrame(tr("Temp notes"), view?.user, onBack = core::back) {
             if (view == null) return@ScreenFrame
             Muted(view.keep, size = 13.sp)
-            AddRow("+ add note", { onEdit(js("userId" to view.userId, "text" to "", "pictures" to emptyList<String>(), "pictureNames" to emptyMap<String, String>())) })
+            AddRow(tr("+ add note"), { onEdit(js("userId" to view.userId, "text" to "", "pictures" to emptyList<String>(), "pictureNames" to emptyMap<String, String>())) })
             for (row in view.rows) NoteCard(row, core, { onEdit(row.note) }) { i -> viewing = row.pics to i }
         }
         if (editing != null) NoteEditor(editing, view?.rows?.firstOrNull { it.note["id"] == editing["id"] }, core, picker, saving, { failed = Asking(it) },
@@ -139,7 +139,7 @@ private fun NoteCard(row: NoteRow, core: Core, onOpen: () -> Unit, onView: (Int)
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(buildAnnotatedString {
                 append(row.`when`)
-                if (row.done) withStyle(SpanStyle(color = C.kcal)) { append(" · ✓ done") }
+                if (row.done) withStyle(SpanStyle(color = C.kcal)) { append(" · ✓ ${tr("done")}") }
             }, color = C.muted, fontSize = 16.sp, maxLines = 1)
             Text(row.left, color = C.muted, fontSize = 13.sp, maxLines = 1)
         }
@@ -172,22 +172,22 @@ private fun NoteEditor(note: JsonObject, row: NoteRow?, core: Core, picker: Pict
         scope.launch {
             runCatching {
                 core.get(ListSerializer(NotePic.serializer()), "notePick", jsOf(files.map { (url, name) -> mapOf("url" to url, "name" to name) }))
-            }.onSuccess { pics = pics + it }.onFailure { ask = Asking(it.message ?: "Couldn't add it.") }
+            }.onSuccess { pics = pics + it }.onFailure { ask = Asking(it.message ?: tr("Couldn't add it.")) }
             busy = false
         }
     }
     fun save() {
-        if (text.isBlank() && pics.isEmpty()) { ask = Asking("Write something or add a picture."); return }
+        if (text.isBlank() && pics.isEmpty()) { ask = Asking(tr("Write something or add a picture.")); return }
         val args = arrayOf(note, JsonPrimitive(text), JsonPrimitive(done), bridgeJson.encodeToJsonElement(ListSerializer(NotePic.serializer()), pics))
         onClose()
         saving.launch {
-            val r = runCatching { core.get(SaveReply.serializer(), "saveNote", *args) }.getOrElse { SaveReply(alert = "Couldn't save the note: ${it.message}") }
+            val r = runCatching { core.get(SaveReply.serializer(), "saveNote", *args) }.getOrElse { SaveReply(alert = tr("Couldn't save the note: {error}", "error" to it.message)) }
             r.alert?.let(onFailed)
         }
     }
     SheetOverlay(onClose) {
-        SheetTitle(if (isNew) "New note" else row?.title ?: "Note")
-        TextBox(text, { text = it }, Modifier.heightIn(min = 112.dp), placeholder = "What it's about…", singleLine = false,
+        SheetTitle(if (isNew) tr("New note") else row?.title ?: tr("Note"))
+        TextBox(text, { text = it }, Modifier.heightIn(min = 112.dp), placeholder = tr("What it's about…"), singleLine = false,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp))
         if (pics.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             pics.forEachIndexed { i, p ->
@@ -201,12 +201,12 @@ private fun NoteEditor(note: JsonObject, row: NoteRow?, core: Core, picker: Pict
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton("📷 Camera", { pick(true) }, Modifier.weight(1f), bg = C.panel, fg = C.text, enabled = !busy)
-            PillButton("🖼️ Gallery", { pick(false) }, Modifier.weight(1f), bg = C.panel, fg = C.text, enabled = !busy)
+            PillButton("📷 " + tr("Camera"), { pick(true) }, Modifier.weight(1f), bg = C.panel, fg = C.text, enabled = !busy)
+            PillButton("🖼️ " + tr("Gallery"), { pick(false) }, Modifier.weight(1f), bg = C.panel, fg = C.text, enabled = !busy)
         }
-        SwitchRow("Done", "Taken care of: logged, or nothing to log. The log-food skill skips it, and marks the notes it logs.", done) { done = it }
-        SheetActions(if (busy) "…" else "Save", ::save, onClose, enabled = !busy, onDelete = if (isNew) null else ({
-            ask = Asking("Delete this note?", "Delete") { scope.launch { runCatching { core.call("deleteNote", note) }; onClose() } }
+        SwitchRow(tr("Done"), tr("Taken care of: logged, or nothing to log. The log-food skill skips it, and marks the notes it logs."), done) { done = it }
+        SheetActions(if (busy) "…" else tr("Save"), ::save, onClose, enabled = !busy, onDelete = if (isNew) null else ({
+            ask = Asking(tr("Delete this note?"), tr("Delete")) { scope.launch { runCatching { core.call("deleteNote", note) }; onClose() } }
         }))
     }
     ask?.Show { ask = null }

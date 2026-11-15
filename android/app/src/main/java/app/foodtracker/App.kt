@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -30,11 +32,13 @@ import app.foodtracker.ui.FoodScreen
 import app.foodtracker.ui.FoodsScreen
 import app.foodtracker.ui.GraphsScreen
 import app.foodtracker.ui.HomeScreen
+import app.foodtracker.ui.I18n
 import app.foodtracker.ui.NotesScreen
 import app.foodtracker.ui.PicturePicker
 import app.foodtracker.ui.TargetsScreen
 import app.foodtracker.ui.UsersScreen
 import app.foodtracker.ui.newBodyEntry
+import app.foodtracker.ui.tr
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -54,6 +58,9 @@ fun App(activity: MainActivity) {
     val route by engine.route.collectAsState()
     val r = remember(route) { Route.parse(route) }
     val parts = r.path.split('/').filter { it.isNotEmpty() }
+    // The device's language (i18n.js), for every native text drawn with tr(); the last one first, while the web app starts.
+    val language = watchView(activity, "language", emptyList(), LanguageView.serializer())
+    LaunchedEffect(language) { language?.let { I18n.strings = it.strings; I18n.label = it.label } }
     // Android 15 draws apps edge to edge: everything is kept clear of the status and navigation bars, the camera
     // cutout and the keyboard (which no longer resizes the window by itself), web screens included.
     Box(Modifier.fillMaxSize().background(C.bg).safeDrawingPadding()) {
@@ -115,7 +122,7 @@ fun <T> watchView(activity: MainActivity, name: String, args: List<JsonElement>,
         activity.engine.watch(name, *args.toTypedArray())
             .onEach { if (snapshot) Snapshots.save(activity, key, it) }
             .map { bridgeJson.decodeFromJsonElement(ser, it) }
-            .catch { activity.toast("Couldn't show this: ${it.message}") }
+            .catch { activity.toast(tr("Couldn't show this: {error}", "error" to it.message)) }
     }
     val view by flow.collectAsState(initial)
     return view
@@ -134,6 +141,7 @@ private fun HomeRoute(activity: MainActivity, r: Route) {
             override fun export() { activity.export() }
             override fun pickImport() = activity.pickImport()
             override suspend fun importFile(text: String, merge: Boolean) { engine.call("importFile", JsonPrimitive(text), JsonPrimitive(merge)) }
+            override fun nextLanguage() { activity.lifecycleScope.launch { runCatching { engine.call("nextLanguage") } } }
             override suspend fun backupOn() = (engine.call("backupOn") as? JsonPrimitive)?.content == "true"
             override suspend fun pieScene(n: Int, k: Float) =
                 runCatching { engine.get(PieScene.serializer().nullable, "pieScene", JsonPrimitive(n), JsonPrimitive(k)) }.getOrNull()

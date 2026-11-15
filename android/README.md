@@ -41,6 +41,9 @@ listed are the web app's screens.
    links as routes; the web screen uses the same modules), add its route to `Routes.kt` and a branch in `App.kt`.
    Editors keep the form as the web app's JSON and ask core.js what it adds up to
    (`../docs/execution/2026-11-03-native-screens.md`).
+4. Texts: Kotlin's through `tr()` (`ui/I18n.kt`), core.js's through i18n.js `t()`, both keyed by the web screen's
+   English text, so `app/src/es.js` translates them (Spanish comes from core.js `language`). A text the web doesn't
+   have needs its es.js line; `app/scripts/i18n-check.mjs` doesn't read Kotlin.
 
 ## Next port
 

@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-11-15 | [Android port: the native screens in Spanish, the homescreen's EN \| ES button (Android 0.2.7)](2026-11-15-android-spanish.md) | accepted |
 | 2026-11-15 | [Merge conflicts: the list shows temp notes and one-sided fields; devices send the server a copy (Android 0.2.6)](2026-11-15-conflict-list-copies.md) | accepted |
 | 2026-11-15 | [Per-nutrient ± typed on a food (proposal)](2026-11-15-manual-uncertainties.md) | proposed |
 | 2026-11-14 | [Argentine foods database (draft, outside the app): cuts across five countries' tables, dishes with legal fortification](2026-11-14-argentine-foods-database.md) | proposed |

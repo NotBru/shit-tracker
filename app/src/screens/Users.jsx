@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getCurrentUser, setCurrentUser } from '../db'
 import { deleteUserText, removeUser, saveUser } from '../forms'
 import { Field, Screen } from '../components'
-import { t } from '../i18n'
+import { plural, t } from '../i18n'
 
 // Users, opened from the button on top of the homescreen. Tapping a user switches to them; ✎ edits the name.
 // Each user has their own consumptions and targets; foods and config are shared.
@@ -30,7 +30,7 @@ export default function Users() {
               {u.id === current?.id && <span className="tag ok">{t('current')}</span>}
               <button className="icon small" onClick={(e) => { e.stopPropagation(); setEditing(u) }} aria-label={t('Edit {name}', { name: u.name })}>✎</button>
             </div>
-            <span className="muted">{counts[u.id]} consumption{counts[u.id] === 1 ? '' : 's'}</span>
+            <span className="muted">{plural(counts[u.id], '{n} consumption', '{n} consumptions')}</span>
           </li>
         ))}
       </ul>

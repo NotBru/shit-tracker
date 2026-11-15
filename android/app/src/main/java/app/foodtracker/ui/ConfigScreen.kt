@@ -38,7 +38,7 @@ import kotlinx.serialization.json.JsonObject
 // Config, native: a port of app/src/screens/Config.jsx (data: core.js config; saving: app/src/forms.js). The form is
 // the web app's (forms.js configForm), edited by key. In blocks, as the web's.
 
-private val STYLES = listOf(SelectOption("gauges", "Gauges"), SelectOption("bars", "Bars"))
+private val STYLES get() = listOf(SelectOption("gauges", tr("Gauges")), SelectOption("bars", tr("Bars")))
 
 /** Config.jsx's blocks (`.config-block`): a panel with its name small and uppercase on top. */
 @Composable
@@ -52,7 +52,7 @@ private fun Block(title: String, content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun ConfigScreen(core: Core) {
     val start by produceState<ConfigView?>(null) { value = runCatching { core.get(ConfigView.serializer(), "config") }.getOrNull() }
-    ScreenFrame("Config", onBack = core::back, gap = 14.dp) {
+    ScreenFrame(tr("Config"), onBack = core::back, gap = 14.dp) {
         val s = start ?: return@ScreenFrame
         var form by remember(s) { mutableStateOf(s.form) }
         var ask by remember { mutableStateOf<Asking?>(null) }
@@ -60,16 +60,16 @@ fun ConfigScreen(core: Core) {
         val context = LocalContext.current
         fun set(key: String, v: Any?) { form = form.with(key, v) }
         fun save() = scope.launch {
-            val r = runCatching { core.get(SaveReply.serializer(), "saveConfig", form) }.getOrElse { SaveReply(alert = "Couldn't save: ${it.message}") }
+            val r = runCatching { core.get(SaveReply.serializer(), "saveConfig", form) }.getOrElse { SaveReply(alert = tr("Couldn't save: {error}", "error" to it.message)) }
             if (r.alert != null) ask = Asking(r.alert) else core.back()
         }
         @Composable
         fun Switch(key: String, title: String, about: String) = SwitchItem(title, about, form.bool(key)) { set(key, it) }
-        Block("General") {
-            Field("Encrypted backup to the server") {
-                Row { PillButton("Backup", { core.go("/backup") }, bg = C.panel2, fg = C.text) }
+        Block(tr("General")) {
+            Field(tr("Encrypted backup to the server")) {
+                Row { PillButton(tr("Backup"), { core.go("/backup") }, bg = C.panel2, fg = C.text) }
             }
-            Field("Day starts at (meals before this count for the previous day)") {
+            Field(tr("Day starts at (meals before this count for the previous day)")) {
                 val t = form.str("dayStart")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PillButton(t.ifEmpty { "--:--" }, {
@@ -78,37 +78,37 @@ fun ConfigScreen(core: Core) {
                     }, bg = C.panel2, fg = C.text)
                 }
             }
-            Field("Error intervals hold (% of the probability)") {
+            Field(tr("Error intervals hold (% of the probability)")) {
                 TextBox(form.str("coverage"), { set("coverage", it) }, placeholder = s.placeholders["coverage"], decimal = true, bg = C.panel2)
             }
             SwitchPanel(C.panel2) {
-                Switch("showVersion", "App version", "When this version of the app was built (YYYYMMDDHHmm, local time), beside the backup icon on the homescreen.")
+                Switch("showVersion", tr("App version"), tr("When this version of the app was built (YYYYMMDDHHmm, local time), beside the backup icon on the homescreen."))
             }
         }
-        Block("Dashboard") {
-            Field("Style") {
+        Block(tr("Dashboard")) {
+            Field(tr("Style")) {
                 SelectBox(STYLES.firstOrNull { it.value == form.str("dashboard") }?.label ?: "", STYLES, form.str("dashboard"), { set("dashboard", it) }, searchable = false, bg = C.panel2)
             }
-            Field("7-day calorie correction: each bound moves at most (kcal)") {
+            Field(tr("7-day calorie correction: each bound moves at most (kcal)")) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field("Min", Modifier.weight(1f)) { TextBox(form.str("capMin"), { set("capMin", it) }, placeholder = s.placeholders["capMin"], decimal = true, bg = C.panel2) }
-                    Field("Max", Modifier.weight(1f)) { TextBox(form.str("capMax"), { set("capMax", it) }, placeholder = s.placeholders["capMax"], decimal = true, bg = C.panel2, onDone = { save() }) }
+                    Field(tr("Min"), Modifier.weight(1f)) { TextBox(form.str("capMin"), { set("capMin", it) }, placeholder = s.placeholders["capMin"], decimal = true, bg = C.panel2) }
+                    Field(tr("Max"), Modifier.weight(1f)) { TextBox(form.str("capMax"), { set("capMax", it) }, placeholder = s.placeholders["capMax"], decimal = true, bg = C.panel2, onDone = { save() }) }
                 }
             }
             SwitchPanel(C.panel2) {
-                Switch("pie", "Energy chart", "Calories, protein, fat and carbs in one chart, as the dashboard's first tile.")
-                Switch("pieSquare", "Energy chart: square", "Calories up the side, the macros' shares across. Off: round, a pie.")
-                Switch("onlyTargets", "Only nutrients with a target", "Off: calories, protein, fat and carbs are always shown, with or without a target.")
-                Switch("adjGhost", "Ghost of the uncapped calorie bar", "Where the bar would be with no correction caps, drawn faintly over the capped one.")
+                Switch("pie", tr("Energy chart"), tr("Calories, protein, fat and carbs in one chart, as the dashboard's first tile."))
+                Switch("pieSquare", tr("Energy chart: square"), tr("Calories up the side, the macros' shares across. Off: round, a pie."))
+                Switch("onlyTargets", tr("Only nutrients with a target"), tr("Off: calories, protein, fat and carbs are always shown, with or without a target."))
+                Switch("adjGhost", tr("Ghost of the uncapped calorie bar"), tr("Where the bar would be with no correction caps, drawn faintly over the capped one."))
             }
         }
-        Block("Food database") {
-            Field("Reference databases (their generic foods are listed with yours)") {
+        Block(tr("Food database")) {
+            Field(tr("Reference databases (their generic foods are listed with yours)")) {
                 SwitchPanel(C.panel2) { for (r in s.references) SwitchItem(r.name, r.about, form.bool(r.key)) { set(r.key, it) } }
             }
-            SwitchPanel(C.panel2) { Switch("searchKcal", "Calories in food searches", "Each food's kcal per 100 g (or 100 ml) beside its name.") }
+            SwitchPanel(C.panel2) { Switch("searchKcal", tr("Calories in food searches"), tr("Each food's kcal per 100 g (or 100 ml) beside its name.")) }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { PillButton("Save", { save() }) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { PillButton(tr("Save"), { save() }) }
         ask?.Show { ask = null }
     }
 }

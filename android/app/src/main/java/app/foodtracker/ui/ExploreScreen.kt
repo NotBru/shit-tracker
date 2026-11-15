@@ -82,7 +82,7 @@ fun ExploreScreen(core: Core, nutrient: String) {
         list.animateScrollBy(-(list.layoutInfo.viewportSize.height / 2f - item.size / 2f))
     }
     Column(Modifier.fillMaxSize().background(C.bg)) {
-        TopBar(view?.title ?: "", "Explore", core::back)
+        TopBar(view?.title ?: "", tr("Explore"), core::back)
         val v = view ?: return@Column
         if (v.unknown) { Muted(v.empty, Modifier.padding(16.dp)); return@Column }
         BoxWithConstraints(Modifier.weight(1f).padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
@@ -97,9 +97,9 @@ fun ExploreScreen(core: Core, nutrient: String) {
                         EnergyChart(t.chart)
                     }
                 }
-                TextBox(query, { query = it }, Modifier.padding(top = 12.dp), placeholder = "Find in the list",
+                TextBox(query, { query = it }, Modifier.padding(top = 12.dp), placeholder = tr("Find in the list"),
                     onDone = { if (match >= 0) pickedId = rows[match].id })
-                if (query.isNotBlank() && match < 0) Muted("Not in the list.", Modifier.padding(start = 4.dp, top = 6.dp), size = 13.sp)
+                if (query.isNotBlank() && match < 0) Muted(tr("Not in the list."), Modifier.padding(start = 4.dp, top = 6.dp), size = 13.sp)
                 LazyColumn(Modifier.weight(1f).heightIn(min = 80.dp).padding(top = 12.dp), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(rows, key = { _, r -> r.id }) { i, r ->
                         val shape = RoundedCornerShape(22.dp)
@@ -122,8 +122,11 @@ fun ExploreScreen(core: Core, nutrient: String) {
                     if (rows.isEmpty()) item { Muted(v.empty, Modifier.padding(8.dp)) }
                 }
                 Row(Modifier.heightIn(max = h * 0.24f).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SwitchBox("Databases", Modifier.weight(1f), v.dbs.map { it.name to it.on }) { name, on -> off = if (on) off - name else off + name }
-                    SwitchBox("Foods", Modifier.weight(1f), listOf("Logged only" to loggedOnly)) { _, on -> loggedOnly = on }
+                    SwitchBox(tr("Databases"), Modifier.weight(1f), v.dbs.map { it.label.ifEmpty { it.name } to it.on }) { label, on ->
+                        val name = v.dbs.first { it.label.ifEmpty { it.name } == label }.name
+                        off = if (on) off - name else off + name
+                    }
+                    SwitchBox(tr("Foods"), Modifier.weight(1f), listOf(tr("Logged only") to loggedOnly)) { _, on -> loggedOnly = on }
                 }
             }
         }

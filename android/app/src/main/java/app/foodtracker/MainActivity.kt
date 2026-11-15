@@ -1,5 +1,6 @@
 package app.foodtracker
 
+import app.foodtracker.ui.tr
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -55,7 +56,7 @@ class MainActivity : ComponentActivity() {
         deliver(null)
         picked = { uris -> onPicked(uris.orEmpty().map { engine.serve(it) to (displayName(it) ?: "picture.jpg") }) }
         runCatching { if (camera) launchCamera() else pickMany.launch("image/*") }
-            .onFailure { picked = null; toast("Can't open a picker: ${it.message}") }
+            .onFailure { picked = null; toast(tr("Can't open a picker: {error}", "error" to it.message)) }
     }
 
     private fun launchCamera() {
@@ -72,7 +73,7 @@ class MainActivity : ComponentActivity() {
             runCatching {
                 val text = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }
                 importing.value = PickedFile(displayName(uri) ?: "file", text)
-            }.onFailure { toast("Couldn't read the file: ${it.message}") }
+            }.onFailure { toast(tr("Couldn't read the file: {error}", "error" to it.message)) }
         }
     }
     private val saveExport = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -80,8 +81,8 @@ class MainActivity : ComponentActivity() {
         exportText = null
         if (uri != null && text != null) lifecycleScope.launch {
             runCatching { withContext(Dispatchers.IO) { contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) } } }
-                .onSuccess { toast("Exported.") }
-                .onFailure { toast("Export failed: ${it.message}") }
+                .onSuccess { toast(tr("Exported.")) }
+                .onFailure { toast(tr("Export failed: {error}", "error" to it.message)) }
         }
     }
 
@@ -136,7 +137,7 @@ class MainActivity : ComponentActivity() {
                 exportText = it.text
                 saveExport.launch(it.name)
             }
-            .onFailure { toast("Export failed: ${it.message}") }
+            .onFailure { toast(tr("Export failed: {error}", "error" to it.message)) }
     }
 
     fun pickImport() = openImport.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
@@ -154,7 +155,7 @@ class MainActivity : ComponentActivity() {
             true
         }.getOrElse {
             picked = null
-            toast("Can't open a picker: ${it.message}")
+            toast(tr("Can't open a picker: {error}", "error" to it.message))
             false
         }
     }

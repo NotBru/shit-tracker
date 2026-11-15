@@ -2,7 +2,7 @@
 // to keep, saving and deleting a note.
 import { db, dropUnusedFiles, noteExpiry } from './db'
 import { deleteFiles } from './backup'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 
 // Pictures are shrunk to this many pixels on their long side, as JPEG: plenty to read a plate or a label, and a few
 // hundred KB instead of a phone camera's several MB.
@@ -27,7 +27,7 @@ export async function shrink(file) {
 const daysLeft = (note) => Math.max(0, Math.ceil((noteExpiry(note) - Date.now()) / 864e5))
 
 /** "3 days left", or "goes today". */
-export const leftText = (note) => (daysLeft(note) ? `${daysLeft(note)} day${daysLeft(note) === 1 ? '' : 's'} left` : 'goes today')
+export const leftText = (note) => (daysLeft(note) ? plural(daysLeft(note), '{n} day left', '{n} days left') : t('goes today'))
 
 /**
  * Saves `note` (a stored one, or a new one: {userId}) with `text`, `done` and `pics`: [{id, name}] stored, or

@@ -47,7 +47,7 @@ private val barcode = svgPath("M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0
 
 /** components.jsx BarcodeIcon, as a round button. */
 @Composable
-private fun BarcodeButton(onClick: () -> Unit) = RoundIconButton("Scan a barcode", onClick) {
+private fun BarcodeButton(onClick: () -> Unit) = RoundIconButton(tr("Scan a barcode"), onClick) {
     Canvas(Modifier.size(20.dp)) {
         scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
             drawPath(barcode, C.text, style = Stroke(width = 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
@@ -57,7 +57,7 @@ private fun BarcodeButton(onClick: () -> Unit) = RoundIconButton("Scan a barcode
 
 private val scanOptions get() = ScanOptions()
     .setDesiredBarcodeFormats(ScanOptions.EAN_13, ScanOptions.EAN_8, ScanOptions.UPC_A, ScanOptions.UPC_E)
-    .setPrompt("Hold the bars across the line; it looks the code up once it reads it.")
+    .setPrompt(tr("Hold the bars across the line; it looks the code up once it reads it."))
     .setBeepEnabled(false)
     .setOrientationLocked(false)
 
@@ -75,13 +75,13 @@ fun ExternalScreen(core: Core, initialQuery: String) {
     var state by remember { mutableStateOf<OffState>(OffState.Idle) }
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
-    val button by produceState("Search", query) { value = runCatching { (core.call("offButton", JsonPrimitive(query)) as JsonPrimitive).content }.getOrDefault(value) }
+    val button by produceState(tr("Search"), query) { value = runCatching { (core.call("offButton", JsonPrimitive(query)) as JsonPrimitive).content }.getOrDefault(value) }
     fun run() {
         if (query.isBlank() || state == OffState.Loading || state == OffState.Picking) return
         state = OffState.Loading
         scope.launch {
             state = try { OffState.Done(core.get(OffSearchView.serializer(), "offSearch", JsonPrimitive(query))) }
-            catch (e: CancellationException) { throw e } catch (e: Exception) { OffState.Failed(e.message ?: "Couldn't search.") }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { OffState.Failed(e.message ?: tr("Couldn't search.")) }
         }
     }
     fun pick(i: Int) {
@@ -90,15 +90,15 @@ fun ExternalScreen(core: Core, initialQuery: String) {
         scope.launch { runCatching { core.call("offPick", JsonPrimitive(i)) }; core.back() }
     }
     val scanner = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { query = it; run() } }
-    ScreenFrame("Search Open Food Facts", onBack = core::back) {
+    ScreenFrame(tr("Search Open Food Facts"), onBack = core::back) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextBox(query, { query = it }, Modifier.weight(1f), placeholder = "Product name or barcode (all digits)…", focusRequester = focus, onDone = ::run)
+            TextBox(query, { query = it }, Modifier.weight(1f), placeholder = tr("Product name or barcode (all digits)…"), focusRequester = focus, onDone = ::run)
             BarcodeButton { scanner.launch(scanOptions) }
             PillButton(button, ::run, enabled = query.isNotBlank() && state != OffState.Loading)
         }
         when (val s = state) {
-            OffState.Loading -> Muted("Searching Open Food Facts…")
-            OffState.Picking -> Muted("Loading the product…")
+            OffState.Loading -> Muted(tr("Searching Open Food Facts…"))
+            OffState.Picking -> Muted(tr("Loading the product…"))
             is OffState.Failed -> Text(s.message, color = C.warn)
             is OffState.Done -> if (s.view.rows.isEmpty()) Muted(s.view.empty) else s.view.rows.forEachIndexed { i, r ->
                 ListCard({ pick(i) }) {
@@ -110,9 +110,10 @@ fun ExternalScreen(core: Core, initialQuery: String) {
             OffState.Idle -> {}
         }
         Text(buildAnnotatedString {
-            append("Data: ")
+            val (before, after) = tr("Data: {off}, community-made, ODbL. Values per 100 g/ml as on the label; check them against your pack.").split("{off}").let { it[0] to it.getOrElse(1) { "" } }
+            append(before)
             withLink(LinkAnnotation.Url("https://world.openfoodfacts.org/", TextLinkStyles(SpanStyle(color = C.accent)))) { append("Open Food Facts") }
-            append(", community-made, ODbL. Values per 100 g/ml as on the label; check them against your pack.")
+            append(after)
         }, color = C.muted, fontSize = 13.sp)
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

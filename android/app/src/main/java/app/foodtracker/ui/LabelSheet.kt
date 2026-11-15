@@ -57,7 +57,7 @@ private val printer = svgPath("M7 9V4h10v5M7 17H5.5A1.5 1.5 0 0 1 4 15.5v-5A1.5 
 
 /** components.jsx PrinterIcon, as a round top-bar button. */
 @Composable
-fun PrinterButton(onClick: () -> Unit) = RoundIconButton("Nutrition label", onClick) {
+fun PrinterButton(onClick: () -> Unit) = RoundIconButton(tr("Nutrition label"), onClick) {
     Canvas(Modifier.size(20.dp)) {
         scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
             drawPath(printer, C.text, style = Stroke(width = 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
@@ -96,7 +96,7 @@ fun LabelSheet(core: Core, itemId: String, logId: String?, perText: String, perU
         if (uri != null && bytes != null) context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
     }
     SheetOverlay(onClose) {
-        SheetTitle("Nutrition label")
+        SheetTitle(tr("Nutrition label"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (p in v.presets) {
                 val on = pick.key == p.key
@@ -105,17 +105,17 @@ fun LabelSheet(core: Core, itemId: String, logId: String?, perText: String, perU
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Muted("per", size = 16.sp)
+            Muted(tr("per"), size = 16.sp)
             TextBox(pick.text, { set(text = it) }, Modifier.weight(0.45f), decimal = true)
             Box(Modifier.weight(1f)) { SelectBox(pick.unit, v.units.map { SelectOption(it, it) }, pick.unit, { set(unit = it) }, searchable = false) }
         }
         val shown = image
         if (shown != null) {
             val (_, bmp) = shown
-            Image(bmp, "Nutrition label", Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth()
+            Image(bmp, tr("Nutrition label"), Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth()
                 .aspectRatio(bmp.width.toFloat() / bmp.height).clip(RoundedCornerShape(12.dp)).border(1.dp, C.line, RoundedCornerShape(12.dp)))
-        } else Muted("Type an amount.", size = 13.sp)
-        SheetActions("Save image", {
+        } else Muted(tr("Type an amount."), size = 13.sp)
+        SheetActions(tr("Save image"), {
             val (img) = shown ?: return@SheetActions
             saving = Base64.decode(img.png, Base64.DEFAULT)
             save.launch(img.name)

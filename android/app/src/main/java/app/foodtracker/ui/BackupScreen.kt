@@ -80,29 +80,29 @@ fun BackupScreen(core: Core, sync: SyncStatus?, linked: String?) {
     suspend fun showSecret() { secret = runCatching { core.get(BackupSecret.serializer().nullable, "backupSecret") }.getOrNull() }
     // Restoring: fetch (checks the secret, says from when), confirm (switching secrets first, if so), restore.
     fun restore(text: String?) = act("backupFetch", text?.let { JsonPrimitive(it) } ?: JsonNull) { r ->
-        val go = Asking(r.confirm ?: "", "Restore", danger = true) {
+        val go = Asking(r.confirm ?: "", tr("Restore"), danger = true) {
             act("backupRestore") { done -> pasted = ""; secret = null; done.done?.let { ask = Asking(it) } }
         }
-        ask = if (r.switching) Asking("This device is backed up under another secret. It will switch to this one (the old backup stays on the server). Continue?", "Continue") { ask = go } else go
+        ask = if (r.switching) Asking(tr("This device is backed up under another secret. It will switch to this one (the old backup stays on the server). Continue?"), tr("Continue")) { ask = go } else go
     }
 
-    ScreenFrame("Backup", onBack = core::back, gap = 14.dp) {
+    ScreenFrame(tr("Backup"), onBack = core::back, gap = 14.dp) {
         val v = view ?: return@ScreenFrame
         val restoreSection: @Composable () -> Unit = {
-            Field(if (v.on) "Restore a backup from another secret" else "Restore a backup from another device") {
-                Muted("On the other device, open Backup and show its secret. Scan the QR with this phone's camera, or paste the secret or link here.", size = 13.sp)
+            Field(if (v.on) tr("Restore a backup from another secret") else tr("Restore a backup from another device")) {
+                Muted(tr("On the other device, open Backup and show its secret. Scan the QR with this phone's camera, or paste the secret or link here."), size = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextBox(pasted, { pasted = it }, Modifier.weight(1f), placeholder = "Secret or link", capitalize = false)
-                    PillButton("Restore", { restore(pasted) }, enabled = !busy && pasted.isNotBlank(), bg = C.panel, fg = C.text)
+                    TextBox(pasted, { pasted = it }, Modifier.weight(1f), placeholder = tr("Secret or link"), capitalize = false)
+                    PillButton(tr("Restore"), { restore(pasted) }, enabled = !busy && pasted.isNotBlank(), bg = C.panel, fg = C.text)
                 }
             }
         }
         if (!v.on) {
-            Muted("The data is encrypted on this device before it's sent, so the server can't read it. The secret that unlocks it stays on your devices only: lose them all without a copy of the secret and the backup is lost too.", size = 13.sp)
-            Field("Back up this device (a invite code lets you start)") {
+            Muted(tr("The data is encrypted on this device before it's sent, so the server can't read it. The secret that unlocks it stays on your devices only: lose them all without a copy of the secret and the backup is lost too."), size = 13.sp)
+            Field(tr("Back up this device (an invite code lets you start)")) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextBox(invite, { invite = it }, Modifier.weight(1f), placeholder = "Invite code", capitalize = false)
-                    PillButton("Start", { act("backupStart", JsonPrimitive(invite)) { showSecret() } }, enabled = !busy && invite.isNotBlank())
+                    TextBox(invite, { invite = it }, Modifier.weight(1f), placeholder = tr("Invite code"), capitalize = false)
+                    PillButton(tr("Start"), { act("backupStart", JsonPrimitive(invite)) { showSecret() } }, enabled = !busy && invite.isNotBlank())
                 }
             }
             restoreSection()
@@ -112,44 +112,44 @@ fun BackupScreen(core: Core, sync: SyncStatus?, linked: String?) {
         Text(buildAnnotatedString {
             withStyle(SpanStyle(color = if (v.synced) C.text else C.warn)) { append(v.status ?: "") }
             withStyle(SpanStyle(color = C.muted)) {
-                append(" It syncs by itself with the other devices on this secret while the app is open: a few seconds after a change, every 15 minutes, and when you come back to the app.")
+                append(" " + tr("It syncs by itself with the other devices on this secret while the app is open: a few seconds after a change, every 15 minutes, and when you come back to the app."))
             }
         }, fontSize = 13.sp)
         v.inbox?.let { Muted(it, size = 13.sp) }
         if (v.conflicts > 0) Conflicts(core, v, refresh, busy) { i, side -> act("backupResolve", JsonPrimitive(i), JsonPrimitive(side)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton("Sync now", { act("backupSync") }, enabled = !busy && v.conflicts == 0)
-            PillButton("Restore", { restore(null) }, enabled = !busy, bg = C.panel, fg = C.text)
+            PillButton(tr("Sync now"), { act("backupSync") }, enabled = !busy && v.conflicts == 0)
+            PillButton(tr("Restore"), { restore(null) }, enabled = !busy, bg = C.panel, fg = C.text)
         }
-        Field("Secret") {
-            Muted("Anyone with it can read and replace this backup. Keep a copy somewhere safe, and use it to restore on another device.", size = 13.sp)
+        Field(tr("Secret")) {
+            Muted(tr("Anyone with it can read and replace this backup. Keep a copy somewhere safe, and use it to restore on another device."), size = 13.sp)
             val s = secret
             if (s != null) {
                 Qr(s.qr, Modifier.align(Alignment.CenterHorizontally))
                 Text(s.secret, color = C.text, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Copy", {
-                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Backup secret", s.secret))
-                        ask = Asking("Copied.")
+                    PillButton(tr("Copy"), {
+                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(tr("Backup secret"), s.secret))
+                        ask = Asking(tr("Copied."))
                     }, bg = C.panel, fg = C.text)
-                    PillButton("Hide", { secret = null }, bg = C.panel, fg = C.text)
+                    PillButton(tr("Hide"), { secret = null }, bg = C.panel, fg = C.text)
                 }
-            } else Row { PillButton("Show secret", { scope.launch { showSecret() } }, bg = C.panel, fg = C.text) }
+            } else Row { PillButton(tr("Show secret"), { scope.launch { showSecret() } }, bg = C.panel, fg = C.text) }
         }
-        Field("Change the secret (if it got out)") {
-            Muted("Moves the backup to a new secret, with this device's data. The old one stops working on every device; show the new one to your other devices.", size = 13.sp)
+        Field(tr("Change the secret (if it got out)")) {
+            Muted(tr("Moves the backup to a new secret, with this device's data. The old one stops working on every device; show the new one to your other devices."), size = 13.sp)
             Row {
-                PillButton("Change the secret", {
-                    ask = Asking("Change the secret? The old one stops working on every device that has it.", "Change") { act("backupChangeSecret") { showSecret() } }
+                PillButton(tr("Change the secret"), {
+                    ask = Asking(tr("Change the secret? The old one stops working on every device that has it."), tr("Change")) { act("backupChangeSecret") { showSecret() } }
                 }, enabled = !busy, bg = C.panel, fg = C.text)
             }
         }
         restoreSection()
-        Field("Stop backing up this device") {
-            Muted("Forgets the secret here; the backup stays on the server.", size = 13.sp)
+        Field(tr("Stop backing up this device")) {
+            Muted(tr("Forgets the secret here; the backup stays on the server."), size = 13.sp)
             Row {
-                PillButton("Forget the secret", {
-                    ask = Asking("Forget the secret on this device? Without a copy of it, the backup can't be restored.", "Forget") { act("backupForget") { secret = null } }
+                PillButton(tr("Forget the secret"), {
+                    ask = Asking(tr("Forget the secret on this device? Without a copy of it, the backup can't be restored."), tr("Forget")) { act("backupForget") { secret = null } }
                 }, enabled = !busy, bg = C.panel, fg = C.text)
             }
         }
@@ -170,9 +170,9 @@ private fun Conflicts(core: Core, v: BackupView, refresh: Int, busy: Boolean, on
     var label by remember(v.conflictLabel) { mutableStateOf(v.conflictLabel) }
     val scope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Merge conflicts", color = C.conflict, fontWeight = FontWeight.Bold)
-        Muted("Changed differently on this device and another one since they last synced. Pick which to keep; syncing waits until all are picked.", size = 13.sp)
-        failed?.let { Text("Couldn't list them: $it", color = C.danger, fontSize = 13.sp) }
+        Text(tr("Merge conflicts"), color = C.conflict, fontWeight = FontWeight.Bold)
+        Muted(tr("Changed differently on this device and another one since they last synced. Pick which to keep; syncing waits until all are picked."), size = 13.sp)
+        failed?.let { Text(tr("Couldn't list them: {error}", "error" to it), color = C.danger, fontSize = 13.sp) }
         list.forEachIndexed { i, c ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.panel).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -182,16 +182,16 @@ private fun Conflicts(core: Core, v: BackupView, refresh: Int, busy: Boolean, on
                 }, color = C.text)
                 for (f in c.fields) Text(buildAnnotatedString {
                     withStyle(SpanStyle(color = C.muted)) { append("${f.name}: ") }
-                    append("here ${f.here} · other device ${f.there}")
+                    append("${tr("here")} ${f.here} · ${tr("other device")} ${f.there}")
                 }, color = C.text, fontSize = 13.sp)
                 c.note?.let { Muted(it, size = 13.sp) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Keep this device's", { onPick(i, "local") }, enabled = !busy, bg = C.bg, fg = C.text, fontSize = 14.sp, padding = PaddingValues(horizontal = 14.dp, vertical = 10.dp))
-                    PillButton("Keep the other device's", { onPick(i, "cloud") }, enabled = !busy, bg = C.bg, fg = C.text, fontSize = 14.sp, padding = PaddingValues(horizontal = 14.dp, vertical = 10.dp))
+                    PillButton(tr("Keep this device's"), { onPick(i, "local") }, enabled = !busy, bg = C.bg, fg = C.text, fontSize = 14.sp, padding = PaddingValues(horizontal = 14.dp, vertical = 10.dp))
+                    PillButton(tr("Keep the other device's"), { onPick(i, "cloud") }, enabled = !busy, bg = C.bg, fg = C.text, fontSize = 14.sp, padding = PaddingValues(horizontal = 14.dp, vertical = 10.dp))
                 }
             }
         }
-        SwitchRow("\"Merge conflict\" beside the sync icon", "Off, a merge conflict shows only as the sync icon turning violet (on the homescreen); tap it to come here.", label) {
+        SwitchRow(tr("“Merge conflict” beside the sync icon"), tr("Off, a merge conflict shows only as the sync icon turning violet (on the homescreen); tap it to come here."), label) {
             label = it
             scope.launch { runCatching { core.call("backupConflictLabel", JsonPrimitive(it)) } }
         }

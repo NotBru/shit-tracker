@@ -382,7 +382,7 @@ data class FoodInfoView(
 data class TargetsView(val user: String, val new: JsonObject, val rows: List<TargetRow>)
 
 @Serializable
-data class TargetRow(val target: JsonObject, val from: String, val tag: String? = null, val until: String? = null, val values: String)
+data class TargetRow(val target: JsonObject, val from: String, val tag: String? = null, val tagText: String? = null, val until: String? = null, val values: String)
 
 @Serializable
 data class TargetEditorView(val title: String, val validFrom: String, val rows: List<List<String>>, val nutrients: List<NutrientOption>)
@@ -461,7 +461,7 @@ data class OffRow(val name: String, val per: String, val subtitle: String? = nul
 data class ExploreView(val title: String, val unknown: Boolean, val dbs: List<ExploreDb>, val rows: List<ExploreRow>, val empty: String)
 
 @Serializable
-data class ExploreDb(val name: String, val on: Boolean)
+data class ExploreDb(val name: String, val label: String = "", val on: Boolean)
 
 @Serializable
 data class ExploreRow(val id: String, val label: String, val value: String, val pm: String, val text: String)
@@ -581,6 +581,10 @@ data class WeekPoint(val x: Double, val lo: Double, val hi: Double)
 data class GraphReadout(val line1: List<Rich>, val line2: List<Rich>, val link: String? = null)
 
 // --- Backup ---
+
+/** core.js language: the device's language, the button's label, and es.js's texts (none in English). */
+@Serializable
+data class LanguageView(val lang: String = "en", val label: String = "EN", val strings: Map<String, String> = emptyMap())
 
 @Serializable
 data class BackupView(

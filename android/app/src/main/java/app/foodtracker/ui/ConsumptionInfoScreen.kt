@@ -28,23 +28,23 @@ fun ConsumptionInfoScreen(id: String, route: String, view: ConsumptionInfoView?,
     var printing by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         if (view != null && !view.found) {
-            ScreenFrame("Consumption", onBack = core::back) { Muted("Consumption not found (deleted?).", size = 16.sp) }
+            ScreenFrame(tr("Consumption"), onBack = core::back) { Muted(tr("Consumption not found (deleted?)."), size = 16.sp) }
             return@Box
         }
         ScreenFrame(view?.title ?: "", view?.subtitle, onBack = core::back, gap = 6.dp, side = 88.dp, right = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (view?.itemId != null) PrinterButton { printing = true }
-                RoundIconButton("Edit", { editing = js("id" to id) }) { Text("✎", color = C.text, fontSize = 20.sp) }
+                RoundIconButton(tr("Edit"), { editing = js("id" to id) }) { Text("✎", color = C.text, fontSize = 20.sp) }
             }
         }) {
             if (view == null) return@ScreenFrame
             InfoList(view.list, core::go)
             view.macros?.let { InfoCard { MacroText(it, 14.sp) } }
             Gap(12.dp)
-            if (view.failed) Text("Some of it can't be computed (missing food or unit conversion).", color = C.warn, fontSize = 13.sp)
-            H3("Energy by macro")
+            if (view.failed) Text(tr("Some of it can't be computed (missing food or unit conversion)."), color = C.warn, fontSize = 13.sp)
+            H3(tr("Energy by macro"))
             view.energy?.let { EnergyChart(it) }
-            H3("Nutrients")
+            H3(tr("Nutrients"))
             view.table?.let { NutrientTable(it) }
         }
         view?.itemId?.let { item -> if (printing) LabelSheet(core, item, id, "", "") { printing = false } }

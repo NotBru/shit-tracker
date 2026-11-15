@@ -1,5 +1,6 @@
 package app.foodtracker.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,6 +55,7 @@ fun PillButton(
     fontSize: TextUnit = 16.sp,
     weight: FontWeight = FontWeight.SemiBold,
     outline: Color? = null,
+    maxLines: Int = 1,
     content: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
@@ -67,7 +69,7 @@ fun PillButton(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (content != null) content() else Text(text, color = fg, fontSize = fontSize, fontWeight = weight, maxLines = 1)
+        if (content != null) content() else Text(text, color = fg, fontSize = fontSize, fontWeight = weight, maxLines = maxLines, textAlign = TextAlign.Center)
     }
 }
 
@@ -120,9 +122,9 @@ fun Ask(text: String, onDismiss: () -> Unit, confirm: String? = null, danger: Bo
         Text(text, color = C.text, fontSize = 16.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             if (confirm != null) {
-                PillButton("Cancel", { onDismiss(); onCancel() }, bg = C.panel, fg = C.text)
+                PillButton(tr("Cancel"), { onDismiss(); onCancel() }, bg = C.panel, fg = C.text)
                 PillButton(confirm, { onDismiss(); onConfirm() }, bg = if (danger) C.danger else C.accent, fg = if (danger) Color.White else C.onAccent)
-            } else PillButton("OK", onDismiss)
+            } else PillButton(tr("OK"), onDismiss)
         }
     }
 }

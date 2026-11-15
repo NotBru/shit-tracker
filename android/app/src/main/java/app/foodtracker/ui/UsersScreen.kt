@@ -36,15 +36,15 @@ fun UsersScreen(view: UsersView?, core: Core) {
     var editing by remember { mutableStateOf<JsonObject?>(null) }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
-        ScreenFrame("Users", onBack = core::back) {
+        ScreenFrame(tr("Users"), onBack = core::back) {
             if (view == null) return@ScreenFrame
-            AddRow("+ add user", { editing = js("name" to "") })
+            AddRow(tr("+ add user"), { editing = js("name" to "") })
             for (r in view.rows) ListCard({ scope.launch { runCatching { core.call("useUser", r.user["id"]!!) } } }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(r.name, color = C.text, fontSize = 16.sp)
-                    if (r.current) Tag("current", C.kcal)
+                    if (r.current) Tag(tr("current"), C.kcal)
                     Box(Modifier.weight(1f))
-                    SmallIconButton("Edit ${r.name}", { editing = r.user }) { Text("✎", color = C.text, fontSize = 15.sp) }
+                    SmallIconButton(tr("Edit {name}", "name" to r.name), { editing = r.user }) { Text("✎", color = C.text, fontSize = 15.sp) }
                 }
                 Muted(r.count)
             }
@@ -61,16 +61,16 @@ private fun UserEditor(core: Core, user: JsonObject, row: UserRow?, canDelete: B
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     fun run(name: String, vararg args: kotlinx.serialization.json.JsonElement) = scope.launch {
-        val r = runCatching { core.get(SaveReply.serializer(), name, *args) }.getOrElse { SaveReply(alert = "Couldn't save: ${it.message}") }
+        val r = runCatching { core.get(SaveReply.serializer(), name, *args) }.getOrElse { SaveReply(alert = tr("Couldn't save: {error}", "error" to it.message)) }
         if (r.alert != null) ask = Asking(r.alert) else onClose()
     }
     SheetOverlay(onClose) {
-        SheetTitle(if (user["id"] != null) "Edit user" else "New user")
-        Field("Name") { TextBox(name, { name = it }, focusRequester = focus, onDone = { run("saveUser", user, JsonPrimitive(name)) }) }
+        SheetTitle(if (user["id"] != null) tr("Edit user") else tr("New user"))
+        Field(tr("Name")) { TextBox(name, { name = it }, focusRequester = focus, onDone = { run("saveUser", user, JsonPrimitive(name)) }) }
         if (confirmDelete && row != null) Text(row.deleteText, color = C.warn, fontSize = 14.sp)
-        SheetActions("Save", { run("saveUser", user, JsonPrimitive(name)) }, onClose,
+        SheetActions(tr("Save"), { run("saveUser", user, JsonPrimitive(name)) }, onClose,
             onDelete = if (user["id"] != null && canDelete) ({ if (confirmDelete) run("deleteUser", user["id"]!!) else confirmDelete = true }) else null,
-            deleteLabel = if (confirmDelete) "Delete for good" else "Delete")
+            deleteLabel = if (confirmDelete) tr("Delete for good") else tr("Delete"))
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     ask?.Show { ask = null }

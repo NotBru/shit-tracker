@@ -64,22 +64,22 @@ import kotlinx.serialization.json.jsonObject
 // Foods, native: a port of app/src/screens/Foods.jsx (the list, the editor) and FoodInfo.jsx (its Info tab). Data:
 // core.js foods, foodEditor, foodInfo; the editor's logic is app/src/foodForm.js.
 
-/** The Foods list: a search box, "+ add new food", the foods found. */
+/** The Foods list: a search box, tr("+ add new food"), the foods found. */
 @Composable
 fun FoodsScreen(view: FoodsView?, query: String, onQuery: (String) -> Unit, core: Core) {
     Column(Modifier.fillMaxSize().background(C.bg)) {
-        TopBar("Foods", onBack = core::back)
+        TopBar(tr("Foods"), onBack = core::back)
         LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 32.dp)) {
-            item { TextBox(query, onQuery, Modifier.padding(bottom = 4.dp), placeholder = "Search foods…", imeAction = androidx.compose.ui.text.input.ImeAction.Search) }
-            item { AddRow("+ add new food", { core.go("/foods/new") }) }
+            item { TextBox(query, onQuery, Modifier.padding(bottom = 4.dp), placeholder = tr("Search foods…"), imeAction = androidx.compose.ui.text.input.ImeAction.Search) }
+            item { AddRow(tr("+ add new food"), { core.go("/foods/new") }) }
             items(view?.rows ?: emptyList(), key = { it.id }) { r ->
                 ListCard({ core.go("/foods/${r.id}") }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(buildAnnotatedString {
                             append(r.label)
-                            if (r.recipe) withStyle(SpanStyle(color = C.muted, fontSize = 13.sp)) { append(" · recipe") }
-                            if (r.conflict) withStyle(SpanStyle(color = C.warn, fontSize = 13.sp)) { append(" · ⚠ same ID") }
+                            if (r.recipe) withStyle(SpanStyle(color = C.muted, fontSize = 13.sp)) { append(" · ${tr("recipe")}") }
+                            if (r.conflict) withStyle(SpanStyle(color = C.warn, fontSize = 13.sp)) { append(" · ⚠ ${tr("same ID")}") }
                         }, Modifier.weight(1f), color = C.text)
                         Text(r.per, color = C.muted)
                     }
@@ -112,15 +112,15 @@ fun ComponentCard(
     ) {
         FoodPicker(cv?.item, search, onPick, bg = C.bg, onCreate = onCreate)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-            TextBox(c.str("amount"), { set("amount", it) }, Modifier.weight(1f), placeholder = "amount", decimal = true, bg = C.bg,
+            TextBox(c.str("amount"), { set("amount", it) }, Modifier.weight(1f), placeholder = tr("amount"), decimal = true, bg = C.bg,
                 focusRequester = amountFocus, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp))
-            DeltaBox(c.str("amountDelta"), cv?.deltaPlaceholder ?: "auto", { set("amountDelta", it) }, Modifier.weight(0.8f), bg = C.bg)
+            DeltaBox(c.str("amountDelta"), cv?.deltaPlaceholder ?: tr("auto"), { set("amountDelta", it) }, Modifier.weight(0.8f), bg = C.bg)
             UnitCombo(cv?.units, c.str("unit"), { set("unit", it) }, Modifier.weight(1f), bg = C.bg)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             EntryErrorChip(cv?.entryError ?: "", { set("entryError", it) }, bg = C.bg)
             Box(Modifier.weight(1f)) { MacroText(cv?.macros) }
-            RoundIconButton("Remove", onRemove) { Text("×", color = C.text, fontSize = 20.sp) }
+            RoundIconButton(tr("Remove"), onRemove) { Text("×", color = C.text, fontSize = 20.sp) }
         }
     }
 }
@@ -175,7 +175,7 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
                 reply = r
                 form = r.form
             }
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { ask = Asking(e.message ?: "Couldn't open it.") }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { ask = Asking(e.message ?: tr("Couldn't open it.")) }
     }
     LaunchedEffect(form, extraShown) {
         val r = reply ?: return@LaunchedEffect
@@ -186,7 +186,7 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
         runCatching { core.get(ser, "foodEditor", args(mapOf("event" to listOf(name, arg)))) }.onSuccess { reply = it; form = it.form }
     }
     fun save() = scope.launch {
-        val s = runCatching { core.get(SaveReply.serializer(), "saveFood", args()) }.getOrElse { SaveReply(alert = "Couldn't save: ${it.message}") }
+        val s = runCatching { core.get(SaveReply.serializer(), "saveFood", args()) }.getOrElse { SaveReply(alert = tr("Couldn't save: {error}", "error" to it.message)) }
         if (s.alert != null) { ask = Asking(s.alert); return@launch }
         // Made as a component: the parent (next back) picks it up.
         if (isNew && parent != null) FoodStash.parents.lastOrNull()?.created = s.id
@@ -197,20 +197,20 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
 
     val r = reply
     val v = r?.view
-    val title = when { parent != null -> "New component"; v == null -> ""; v.missing -> "Edit food"; else -> v.title }
-    val subtitle = parent?.let { if (it.name.isNotEmpty()) "for “${it.name}”" else "for the new food" } ?: if (isNew && forLog) "for the consumption" else null
+    val title = when { parent != null -> tr("New component"); v == null -> ""; v.missing -> tr("Edit food"); else -> v.title }
+    val subtitle = parent?.let { if (it.name.isNotEmpty()) tr("for “{name}”", "name" to it.name) else tr("for the new food") } ?: if (isNew && forLog) tr("for the consumption") else null
     val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
         ScreenFrame(title, subtitle, onBack = core::back, gap = 12.dp, right = if (info && v?.missing == false) ({ PrinterButton { printing = true } }) else null) {
             if (v == null) return@ScreenFrame
-            if (v.missing) { Muted("Food not found (deleted?).", size = 16.sp); return@ScreenFrame }
-            if (!isNew) Segmented(listOf("Edit", "Info"), if (info) 1 else 0, { i ->
+            if (v.missing) { Muted(tr("Food not found (deleted?)."), size = 16.sp); return@ScreenFrame }
+            if (!isNew) Segmented(listOf(tr("Edit"), tr("Info")), if (info) 1 else 0, { i ->
                 core.replace("/foods/$id" + listOfNotNull(if (i == 1) "tab=info" else null, nutrient?.let { "nutrient=$it" }, log?.let { "log=${Uri.encode(it)}" })
                     .joinToString("&").let { if (it.isEmpty()) "" else "?$it" })
             })
             v.sameId?.let { ids ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("⚠ Same ID as ${if (ids.size > 1) "${ids.size} other foods" else "another food"} with different values:", color = C.warn, fontSize = 13.sp)
+                    Text("⚠ " + (if (ids.size > 1) tr("Same ID as {n} other foods with different values:", "n" to ids.size) else tr("Same ID as another food with different values:")), color = C.warn, fontSize = 13.sp)
                 }
                 ids.forEach { o -> LinkButton("#$o", { core.go("/foods/$o") }) }
             }
@@ -223,23 +223,24 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
             v.external?.let { ext ->
                 // Save also sits up here, smaller, so a prefilled draft can be saved without scrolling.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Search external databases…", { core.go(ext) }, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(12.dp), fontSize = 15.sp)
-                    PillButton("Save", { save() }, padding = PaddingValues(horizontal = 18.dp, vertical = 12.dp))
+                    PillButton(tr("Search external databases…"), { core.go(ext) }, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(12.dp), fontSize = 15.sp)
+                    PillButton(tr("Save"), { save() }, padding = PaddingValues(horizontal = 18.dp, vertical = 12.dp))
                 }
             }
             v.source?.let { src ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("From ", color = C.muted, fontSize = 13.sp)
+                    val from = tr("From {source}").split("{source}")
+                    Text(from[0], color = C.muted, fontSize = 13.sp)
                     Text(src.text, Modifier.weight(1f, fill = false).clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(src.href))) }, color = C.accent, fontSize = 13.sp)
-                    Text(" ", fontSize = 13.sp)
-                    LinkButton("unlink", { event("unlink") })
+                    Text("${from.getOrElse(1) { "" }} ", color = C.muted, fontSize = 13.sp)
+                    LinkButton(tr("unlink"), { event("unlink") })
                 }
             }
-            Field("Name") { TextBox(f.str("name"), { set("name", it) }) }
-            Field("Brand") { TextBox(f.str("brand"), { set("brand", it) }) }
-            Field("Attributes") { AttributesEditor(f.pairs("attributes")) { set("attributes", it) } }
+            Field(tr("Name")) { TextBox(f.str("name"), { set("name", it) }) }
+            Field(tr("Brand")) { TextBox(f.str("brand"), { set("brand", it) }) }
+            Field(tr("Attributes")) { AttributesEditor(f.pairs("attributes")) { set("attributes", it) } }
 
-            H3("Units")
+            H3(tr("Units"))
             f.objects("units").forEachIndexed { i, u ->
                 val ph = v.units.getOrNull(i)
                 fun setU(key: String, value: String) { form = f.withAt("units", i, js(key to value)) }
@@ -249,23 +250,23 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
                         Text(if (side == "to") "=" else "", Modifier.width(14.dp), color = C.muted)
                         val pad = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                         TextBox(u.str("${side}Amount"), { setU("${side}Amount", it) }, Modifier.weight(1f), decimal = true, bg = C.bg, contentPadding = pad)
-                        DeltaBox(u.str("${side}Delta"), (if (side == "from") ph?.fromPlaceholder else ph?.toPlaceholder) ?: "auto", { setU("${side}Delta", it) }, Modifier.weight(0.8f), bg = C.bg)
-                        TextBox(u.str("${side}Unit"), { setU("${side}Unit", it) }, Modifier.weight(1f), placeholder = if (side == "from") "slice" else "unit", bg = C.bg, capitalize = false, contentPadding = pad)
-                        if (side == "from") RoundIconButton("Remove", { event("removeUnit", i) }) { Text("×", color = C.text, fontSize = 20.sp) }
+                        DeltaBox(u.str("${side}Delta"), (if (side == "from") ph?.fromPlaceholder else ph?.toPlaceholder) ?: tr("auto"), { setU("${side}Delta", it) }, Modifier.weight(0.8f), bg = C.bg)
+                        TextBox(u.str("${side}Unit"), { setU("${side}Unit", it) }, Modifier.weight(1f), placeholder = if (side == "from") tr("slice") else tr("unit"), bg = C.bg, capitalize = false, contentPadding = pad)
+                        if (side == "from") RoundIconButton(tr("Remove"), { event("removeUnit", i) }) { Text("×", color = C.text, fontSize = 20.sp) }
                         else Box(Modifier.size(40.dp))
                     }
                 }
             }
-            AddRow("+ add unit", { event("addUnit") })
+            AddRow(tr("+ add unit"), { event("addUnit") })
             Muted("g/kg/mg/oz/lb and ml/l/cl/dl/tsp/tbsp/cup convert automatically.", size = 13.sp)
 
-            CheckRow(f.bool("isMade"), "Made at a specific time (concoction)") { set("isMade", it) }
+            CheckRow(f.bool("isMade"), tr("Made at a specific time (concoction)")) { set("isMade", it) }
             if (f.bool("isMade")) {
-                Field("Made at") { DateTimeBox(f.str("madeAt")) { set("madeAt", it) } }
-                Field("Expires after (days)") { TextBox(f.str("expiresAfterDays"), { set("expiresAfterDays", it) }, placeholder = v.expiryPlaceholder, decimal = true) }
+                Field(tr("Made at")) { DateTimeBox(f.str("madeAt")) { set("madeAt", it) } }
+                Field(tr("Expires after (days)")) { TextBox(f.str("expiresAfterDays"), { set("expiresAfterDays", it) }, placeholder = v.expiryPlaceholder, decimal = true) }
             }
 
-            H3("Components")
+            H3(tr("Components"))
             val amountFocus = remember { HashMap<Int, FocusRequester>() }
             f.objects("components").forEachIndexed { i, c ->
                 ComponentCard(c, v.components.getOrNull(i), search, { event("component", listOf(i, it)) },
@@ -276,17 +277,17 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
                     },
                     amountFocus = amountFocus.getOrPut(i) { FocusRequester() })
             }
-            AddRow("+ add component", { event("addComponent") })
+            AddRow(tr("+ add component"), { event("addComponent") })
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                Field("Per amount", Modifier.weight(1f)) { TextBox(f.str("amount"), { set("amount", it) }, placeholder = "1", decimal = true) }
+                Field(tr("Per amount"), Modifier.weight(1f)) { TextBox(f.str("amount"), { set("amount", it) }, placeholder = "1", decimal = true) }
                 Field("± Δ", Modifier.weight(0.8f)) { DeltaBox(f.str("amountDelta"), v.deltaPlaceholder, { set("amountDelta", it) }) }
-                Field("Unit", Modifier.weight(1f)) { TextBox(f.str("unit"), { set("unit", it) }, placeholder = "portion", capitalize = false) }
+                Field(tr("Unit"), Modifier.weight(1f)) { TextBox(f.str("unit"), { set("unit", it) }, placeholder = tr("portion"), capitalize = false) }
             }
             v.auto?.let { a ->
                 if (a.problem != null) Muted(a.problem, size = 13.sp)
                 else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LinkButton("Auto", { event("auto") })
+                    LinkButton(tr("Auto"), { event("auto") })
                     Muted(a.text ?: "", size = 13.sp)
                 }
             }
@@ -295,9 +296,9 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
                 MacroText(v.preview, 14.sp)
             }
 
-            if (v.hasComponents) Muted("Nutrients are inferred from the components.", size = 16.sp)
+            if (v.hasComponents) Muted(tr("Nutrients are inferred from the components."), size = 16.sp)
             else {
-                H3("Nutrients")
+                H3(tr("Nutrients"))
                 val nutrients = f["nutrients"]?.jsonObject ?: JsonObject(emptyMap())
                 val requesters = remember { HashMap<String, FocusRequester>() }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -310,7 +311,7 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
                         TextBox(text, { t -> form = f.with("nutrients", JsonObject(nutrients + (n.key to js("text" to t)))) }, Modifier.width(120.dp),
                             placeholder = n.placeholder, decimal = true, focusRequester = requesters.getOrPut(n.key) { FocusRequester() },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp), textStyle = androidx.compose.ui.text.TextStyle(color = C.text, fontSize = 14.sp))
-                        if (n.core) Box(Modifier.size(34.dp)) else SmallIconButton("Remove ${n.label}", {
+                        if (n.core) Box(Modifier.size(34.dp)) else SmallIconButton(tr("Remove {name}", "name" to n.label), {
                             extraShown = extraShown - n.key
                             event("removeNutrient", n.key)
                         }) { Text("×", color = C.text, fontSize = 18.sp) }
@@ -327,16 +328,16 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
                 val options by produceState<List<SelectOption>>(emptyList()) {
                     value = runCatching { core.get(ListSerializer(SelectOption.serializer()), "categoryOptions") }.getOrDefault(emptyList())
                 }
-                Field("Category (how much its values vary)") { SelectBox(v.category, options, f.str("category"), { set("category", it) }) }
+                Field(tr("Category (how much its values vary)")) { SelectBox(v.category, options, f.str("category"), { set("category", it) }) }
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (v.canDelete) PillButton("Delete", {
-                    ask = Asking("Delete this food? Consumptions and recipes using it will show it as missing.", "Delete") {
+                if (v.canDelete) PillButton(tr("Delete"), {
+                    ask = Asking(tr("Delete this food? Consumptions and recipes using it will show it as missing."), tr("Delete")) {
                         scope.launch { runCatching { core.call("deleteFood", JsonPrimitive(id)) }; core.back() }
                     }
                 }, Modifier.weight(1f), bg = C.danger, fg = Color.White)
-                PillButton("Save", { save() }, Modifier.weight(1f))
+                PillButton(tr("Save"), { save() }, Modifier.weight(1f))
             }
         }
         if (printing && info) LabelSheet(core, id, log, infoAmount.first, infoAmount.second) { printing = false }
@@ -356,16 +357,16 @@ private fun FoodInfoTab(core: Core, id: String, nutrient: String?, onAmount: (St
     if (v.missing) return
     LaunchedEffect(per ?: v.per, unit ?: v.unit) { onAmount(per ?: v.per, unit ?: v.unit) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Muted("per", size = 16.sp)
+        Muted(tr("per"), size = 16.sp)
         TextBox(per ?: v.per, { per = it }, Modifier.weight(0.45f), decimal = true)
         Box(Modifier.weight(1f)) { SelectBox(unit ?: v.unit, v.units.map { SelectOption(it, it) }, unit ?: v.unit, { unit = it }, searchable = false) }
     }
-    v.energy?.let { H3("Energy by macro"); EnergyChart(it) }
-    H3("Nutrients")
+    v.energy?.let { H3(tr("Energy by macro")); EnergyChart(it) }
+    H3(tr("Nutrients"))
     Muted(v.about, size = 13.sp)
-    if (v.failed) Text("Some of it can't be computed (missing food or unit conversion).", color = C.warn, fontSize = 13.sp)
+    if (v.failed) Text(tr("Some of it can't be computed (missing food or unit conversion)."), color = C.warn, fontSize = 13.sp)
     v.table?.let { NutrientTable(it) }
     Gap(6.dp)
-    H3("Amounts")
+    H3(tr("Amounts"))
     InfoList(v.list, core::go)
 }

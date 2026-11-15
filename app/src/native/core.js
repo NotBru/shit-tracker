@@ -17,10 +17,10 @@ import Dexie from 'dexie'
 import * as ff from '../foodForm'
 import * as forms from '../forms'
 import { BUILTIN_FIELDS, lookalike, nameKey, nameMatches } from '../body'
-import { DEFAULT_CONFIG, fold, searchText, setCurrentUser } from '../db'
+import { DEFAULT_CONFIG, fold, searchText, setCurrentUser, setLanguage as setLanguageRow } from '../db'
 import { clearPendingDraft, isBarcode, offDraft, offProductDraft, peekPendingDraft, searchOff, setPendingDraft, sourceLabel } from '../external'
 import { ROWS } from '../dashboard'
-import { exploreDbs, exploreFoods } from '../explore'
+import { USER_DB, exploreDbs, exploreFoods } from '../explore'
 import * as bd from '../breakdown'
 import { drawLabel, labelChoices, labelFileName, labelFor } from '../label'
 import { pieModel, piePalette, pieReadout as readPie, pieScene as scenePie, rgbOf } from '../pie'
@@ -31,8 +31,10 @@ import { conflictLabelShown, getState, status } from '../backup'
 import { differingFields } from '../sync'
 import qrcode from 'qrcode-generator'
 import { TABLE_NAMES, rowLabel, shownValue, statusText } from '../screens/Backup'
+import ES from '../es'
+import { LANGS, getLang, plural, setLang, t } from '../i18n'
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+// Texts are the web screens' own, through i18n.js t() with the same English keys, so es.js translates both.
 const finite = (x) => (Number.isFinite(x) ? x : null)
 
 // The energy pie of the last homescreen view (its `pie.id`): pieScene and pieReadout draw and read that one.
@@ -87,7 +89,7 @@ export async function home(query = {}) {
   lastPie = data.pie ? { model: pieModel(data.targets), val: calories(data.total), total: data.total, steps: data.steps, square: !!data.pieSquare, id: ++pieSeq } : null
   return {
     pie: lastPie && { id: lastPie.id, square: lastPie.square },
-    win, winName: WINDOW_NAMES[win], title: windowTitle(win, data.first, data.last, back), dots: WINDOWS.map((w) => w === win),
+    win, winName: t(WINDOW_NAMES[win]), title: windowTitle(win, data.first, data.last, back), dots: WINDOWS.map((w) => w === win),
     daily: win === 'daily',
     prevWin: view(WINDOWS[(winIdx + WINDOWS.length - 1) % WINDOWS.length], picked),
     nextWin: view(WINDOWS[(winIdx + 1) % WINDOWS.length], picked),
@@ -98,8 +100,8 @@ export async function home(query = {}) {
     version: data.showVersion ? `v${versionStamp(__BUILT_AT__)}` : null,
     style: data.style,
     rows,
-    summary: `${plural(data.count, 'consumption')}${win !== 'daily' ? ` · per day, over ${plural(data.days, 'day')} with consumptions` : ''}`,
-    failed: data.failed > 0 ? `${data.failed} couldn't be computed` : null,
+    summary: `${plural(data.count, '{n} consumption', '{n} consumptions')}${win !== 'daily' ? ` · ${plural(data.days, 'per day, over {n} day with consumptions', 'per day, over {n} days with consumptions')}` : ''}`,
+    failed: data.failed > 0 ? t("{n} couldn't be computed", { n: data.failed }) : null,
     consumptions: `/consumptions${otherDay ? `?day=${otherDay}` : ''}`,
     addConsumption: `/consumptions?${otherDay ? `day=${otherDay}&` : ''}new`,
   }
@@ -125,8 +127,8 @@ export function syncStatus() {
   const st = status(s)
   return {
     state: st,
-    text: `${statusText(s)} Tap to ${{ off: 'set it up', conflict: 'pick which to keep' }[st] ?? 'open Backup'}.`,
-    label: st === 'conflict' && conflictLabelShown() ? 'Merge conflict' : null,
+    text: `${statusText(s)} ${{ off: t('Tap to set it up.'), conflict: t('Tap to pick which to keep.') }[st] ?? t('Tap to open Backup.')}`,
+    label: st === 'conflict' && conflictLabelShown() ? t('Merge conflict') : null,
   }
 }
 
@@ -173,9 +175,9 @@ export function macroLine(nutrients, ok = true, deltas = false) {
   return {
     ok: true,
     parts: [
-      { color: 'c-prot', text: `P ${fmt(v('proteins'))}`, pm: pm(nutrients.proteins) },
-      { color: 'c-fat', text: `F ${fmt(v('fat'))}`, pm: pm(nutrients.fat) },
-      { color: 'c-carb', text: `C ${fmt(v('carbohydrates'))}`, pm: pm(nutrients.carbohydrates) },
+      { color: 'c-prot', text: `${t('P')} ${fmt(v('proteins'))}`, pm: pm(nutrients.proteins) },
+      { color: 'c-fat', text: `${t('F')} ${fmt(v('fat'))}`, pm: pm(nutrients.fat) },
+      { color: 'c-carb', text: `${t('C')} ${fmt(v('carbohydrates'))}`, pm: pm(nutrients.carbohydrates) },
       { color: 'c-kcal', text: `${kcal.estimated ? '~' : ''}${fmt(kcal.value, 0)}`, pm: pm(kcal, 0), after: ' kcal' },
     ],
   }
@@ -230,7 +232,7 @@ export async function consumptions(query = {}) {
       const n = consumptionNutrients(ctx, c)
       return {
         id: c.id,
-        label: item ? itemLabel(item) : '(deleted item)',
+        label: item ? itemLabel(item) : t('(deleted item)'),
         made: madeText(item) || null,
         line: `${toLocalInput(new Date(c.datetime)).slice(11)} · ${amountText(c.amount, c.amountText)}${c.amountDeltaAuto === false ? ` ±${c.amountDelta}` : ''} ${c.unit}`,
         macros: macroLine(n.nutrients, n.ok, true),
@@ -257,7 +259,7 @@ async function editorFor(args) {
   let { consumption, form } = args
   if (!consumption) {
     consumption = args.id ? await db.logs.get(args.id) : cf.newConsumption(args.day || today(config.dayStart), config.dayStart, (await getCurrentUser()).id)
-    if (!consumption) throw new Error('This consumption was deleted.')
+    if (!consumption) throw new Error(t('This consumption was deleted.'))
   }
   form ??= cf.initialForm(consumption)
   const [ctx, logs] = await Promise.all([ctxNow(), logsNow()])
@@ -289,17 +291,17 @@ export async function consumptionEditor(args) {
   return {
     consumption, form,
     view: {
-      title: consumption.id ? 'Edit consumption' : 'New consumption',
+      title: consumption.id ? t('Edit consumption') : t('New consumption'),
       isNew: !consumption.id,
       item: picked(form.itemId, st.ctx),
-      amountLabel: form.concoction ? 'Amount eaten' : 'Amount',
-      amountPlaceholder: form.concoction ? 'all' : null,
+      amountLabel: form.concoction ? t('Amount eaten') : t('Amount'),
+      amountPlaceholder: form.concoction ? t('all') : null,
       deltaPlaceholder: deltaPlaceholder(form.amount, st.unit),
       units,
       ownFood: st.ownFood,
       entryErrorPlaceholder: fmt(DEFAULT_ENTRY_ERROR * 100),
       expiryPlaceholder: String(DEFAULT_EXPIRY_DAYS),
-      max: st.maxText ? `Max: ${st.maxText} ${st.rest.unit} left` : null,
+      max: st.maxText ? t('Max: {amount} {unit} left', { amount: st.maxText, unit: st.rest.unit }) : null,
       preview: st.preview ? macroLine(st.preview.nutrients, st.preview.ok, true) : null,
       details: detail,
       components: form.concoction ? form.components.map((c, i) => ({
@@ -310,7 +312,7 @@ export async function consumptionEditor(args) {
         macros: st.componentNutrients[i] ? macroLine(st.componentNutrients[i].nutrients, st.componentNutrients[i].ok, true) : null,
       })) : [],
       total: st.total,
-      save: form.concoction ? 'Add' : 'Save',
+      save: form.concoction ? t('Add') : t('Save'),
       search: { oldBefore: st.oldBefore, at: form.datetime, skipLog: consumption.id ?? null },
     },
   }
@@ -333,7 +335,7 @@ export function amountSpans(value, lo, hi, unit, delta) {
   const d = delta ?? Math.max(hi - value, value - lo)
   return [
     { t: fmt(value, 2), b: true },
-    { t: `${d > 0 ? ` ±${fmt(d, 2)}` : ' (exact)'} ${unit}` },
+    { t: `${d > 0 ? ` ±${fmt(d, 2)}` : ` ${t('(exact)')}`} ${unit}` },
     ...(d > 0 ? [{ t: ` · ${fmt(lo, 2)}–${fmt(hi, 2)} (±${fmt((d / value) * 100, 1)}%)`, m: true }] : []),
   ]
 }
@@ -354,8 +356,8 @@ export function energyChart(nutrients) {
       { macro: true, label: m.label, tone: m.tone, shade: 1, g: `${fmt(m.g)} ${pmText(m.n)}`, kcal: `${fmt(m.kcal, 0)} ${pmText(m.kcalN, 0)}`, pct: pct(m.kcal) },
       ...(m.slices.length > 1 ? m.slices.map((s) => ({ macro: false, label: s.label, tone: s.tone, shade: s.shade, g: fmt(s.g), kcal: fmt(s.kcal, 0), pct: pct(s.kcal) })) : []),
     ]),
-    note: `From the grams: 9 kcal/g fat, 4 proteins and carbohydrates${macros.some((m) => m.key === 'alcohol') ? ', 7 alcohol' : ''}.`
-      + (!registered.estimated ? ` Registered energy: ${fmt(registered.value, 0)} ${pmText(registered, 0)} kcal.` : ''),
+    note: (macros.some((m) => m.key === 'alcohol') ? t('From the grams: 9 kcal/g fat, 4 proteins and carbohydrates, 7 alcohol.') : t('From the grams: 9 kcal/g fat, 4 proteins and carbohydrates.'))
+      + (!registered.estimated ? ` ${t('Registered energy: {kcal} kcal.', { kcal: `${fmt(registered.value, 0)} ${pmText(registered, 0)}` })}` : ''),
   }
 }
 
@@ -378,19 +380,19 @@ export async function consumptionInfo(id, nutrient) {
   const item = resolve(ctx, log.itemId)
   const res = consumptionNutrients(ctx, log)
   const [, lo, hi] = span(log.amount, log.amountDelta)
-  const list = [{ label: 'Amount eaten', text: amountSpans(log.amount, lo, hi, log.unit, log.amountDelta || 0),
-    sub: log.amountText && log.amountText !== String(log.amount) ? `typed as ${amountText(log.amount, log.amountText)}` : null }]
+  const list = [{ label: t('Amount eaten'), text: amountSpans(log.amount, lo, hi, log.unit, log.amountDelta || 0),
+    sub: log.amountText && log.amountText !== String(log.amount) ? t('typed as {text}', { text: amountText(log.amount, log.amountText) }) : null }]
   if (item && !item.components?.length) {
-    list.push({ label: 'Entry error', text: [{ t: `${fmt((Number.isFinite(log.entryError) ? log.entryError : DEFAULT_ENTRY_ERROR) * 100, 2)}%` }] })
+    list.push({ label: t('Entry error'), text: [{ t: `${fmt((Number.isFinite(log.entryError) ? log.entryError : DEFAULT_ENTRY_ERROR) * 100, 2)}%` }] })
   }
   if (item) {
-    list.push({ label: 'Food', text: [{ t: itemLabel(item) }], tag: madeText(item) || null, more: '· info ›',
+    list.push({ label: t('Food'), text: [{ t: itemLabel(item) }], tag: madeText(item) || null, more: `· ${t('info')} ›`,
       link: `/foods/${item.id}?tab=info${nutrient ? `&nutrient=${nutrient}` : ''}&log=${encodeURIComponent(log.id)}` })
   }
   return {
     found: true,
     itemId: item?.id ?? null, // its nutrition label (🖨)
-    title: item ? itemLabel(item) : '(deleted item)',
+    title: item ? itemLabel(item) : t('(deleted item)'),
     subtitle: formatDateTime(log.datetime),
     list,
     macros: macroLine(res.nutrients, res.ok, true),
@@ -441,9 +443,9 @@ export async function notes() {
   const have = new Set(await db.files.where('id').anyOf(list.flatMap((n) => n.pictures ?? [])).primaryKeys())
   return {
     user: user.name, userId: user.id,
-    keep: `Deleted ${NOTE_DAYS} days after they're made.`,
+    keep: t("Deleted {n} days after they're made.", { n: NOTE_DAYS }),
     rows: list.map((n) => ({
-      note: n, when: formatDateTime(n.datetime), title: `Note of ${formatDateTime(n.datetime)}`, done: !!n.done, left: leftText(n), text: n.text ?? '',
+      note: n, when: formatDateTime(n.datetime), title: t('Note of {when}', { when: formatDateTime(n.datetime) }), done: !!n.done, left: leftText(n), text: n.text ?? '',
       pics: (n.pictures ?? []).map((id) => ({ id, name: n.pictureNames?.[id] ?? null, have: have.has(id) })),
     })),
   }
@@ -476,7 +478,7 @@ export async function notePicture(id) {
 
 /** Saves a note: `pics` [{id, name}] stored or [{key, name}] picked. {alert} if there's nothing in it. */
 export async function saveNote(note, text, done, pics) {
-  if (!text.trim() && !pics.length) return { alert: 'Write something or add a picture.' }
+  if (!text.trim() && !pics.length) return { alert: t('Write something or add a picture.') }
   await putNote(note, text, done, pics.map((p) => (p.key ? { key: p.key, blob: staged.get(p.key)?.blob, name: p.name ?? undefined } : { id: p.id, name: p.name ?? undefined })))
   for (const p of pics) if (p.key) staged.delete(p.key)
   return { done: true }
@@ -496,7 +498,7 @@ export async function foods(query = '') {
       const n = nutrientsFor(ctx, r.id, amt, unit)
       return {
         id: r.id, label, recipe: kindOf(r) === 'recipe', made: madeText(r) || null, conflict: conflicts.has(r.id),
-        per: `per ${r.amount > 0 ? amountText(amt, r.amountText) : amt}${r.amountDeltaAuto === false && r.amountDelta > 0 ? ` ±${r.amountDelta}` : ''} ${unit}`,
+        per: `${t('per')} ${r.amount > 0 ? amountText(amt, r.amountText) : amt}${r.amountDeltaAuto === false && r.amountDelta > 0 ? ` ±${r.amountDelta}` : ''} ${unit}`,
         macros: macroLine(n.nutrients, n.ok),
       }
     }),
@@ -559,8 +561,8 @@ export async function foodEditor(args) {
     view: {
       missing: false,
       isNew: !initial && !copy,
-      title: args.id === 'new' ? 'New food' : rec.name || 'Food',
-      copyNote: copy ? `A ${rec.source?.db === 'fdc' ? 'USDA' : 'CIQUAL'} food, read-only: saving makes it a food of your own.` : null,
+      title: args.id === 'new' ? t('New food') : rec.name || t('Food'),
+      copyNote: copy ? t('A {db} food, read-only: saving makes it a food of your own.', { db: rec.source?.db === 'fdc' ? 'USDA' : 'CIQUAL' }) : null,
       external: !initial && !copy ? `/foods/external${form.name.trim() ? `?q=${encodeURIComponent(form.name.trim())}` : ''}` : null,
       source: src ? { text: src.text, href: src.href } : null,
       units: form.units.map((u) => ({ fromPlaceholder: deltaPlaceholder(u.fromAmount, u.fromUnit), toPlaceholder: deltaPlaceholder(u.toAmount, u.toUnit) })),
@@ -574,13 +576,13 @@ export async function foodEditor(args) {
       })),
       deltaPlaceholder: deltaPlaceholder(form.amount, form.unit),
       hasComponents: st.hasComponents,
-      auto: !st.hasComponents ? null : st.total.problem ? { problem: `Can't add up the components: ${st.total.problem}` }
-        : { text: `sum of components: ${ff.round(st.total.value, 6)} ± ${ff.round(st.total.delta, 3)} ${st.totalUnit}` },
-      previewLabel: `Per ${st.amt} ${st.unit}: `,
+      auto: !st.hasComponents ? null : st.total.problem ? { problem: t("Can't add up the components: {problem}", { problem: st.total.problem }) }
+        : { text: `${t('sum of components:')} ${ff.round(st.total.value, 6)} ± ${ff.round(st.total.delta, 3)} ${st.totalUnit}` },
+      previewLabel: `${t('Per {amount} {unit}:', { amount: st.amt, unit: st.unit })} `,
       preview: macroLine(st.preview.nutrients, st.preview.ok, true),
       nutrients: shown.map((n) => ({ key: n.key, label: n.label, unit: n.unit, placeholder: n.default === 0 ? '0' : 'NaN', core: ff.CORE.includes(n.key) })),
       adder: hidden.map((n) => ({ key: n.key, label: n.label, unit: n.unit })),
-      category: ff.CATEGORY_OPTIONS.find((o) => o.value === form.category)?.label ?? 'Unknown',
+      category: ff.CATEGORY_OPTIONS.find((o) => o.value === form.category)?.label ?? t('Unknown'),
       sameId: initial ? ff.sameIdAs(ctx, initial) : null,
       canDelete: !!initial,
       search: { oldBefore: st.oldBefore, at: form.isMade ? form.madeAt : null, skipItem: initial?.id ?? null, exclude: initial?.id ?? null },
@@ -620,9 +622,9 @@ export async function foodInfo(id, per = null, perUnit = null, nutrient = null) 
   })
   if (lead) components.sort((a, b) => (b.v?.value ?? -Infinity) - (a.v?.value ?? -Infinity))
   const list = []
-  if (!item.components?.length) list.push({ label: 'Category', text: [{ t: categoryName(item.category) }] })
+  if (!item.components?.length) list.push({ label: t('Category'), text: [{ t: categoryName(item.category) }] })
   const [, blo, bhi] = span(baseAmt, baseDelta)
-  list.push({ label: 'Nutrients are per', text: amountSpans(baseAmt, blo, bhi, baseUnit, baseDelta) })
+  list.push({ label: t('Nutrients are per'), text: amountSpans(baseAmt, blo, bhi, baseUnit, baseDelta) })
   for (const u of item.units ?? []) {
     const [f, lo, hi] = unitFactorSpan(u.fromUnit, u.toUnit, [u])
     list.push({
@@ -631,21 +633,24 @@ export async function foodInfo(id, per = null, perUnit = null, nutrient = null) 
       text: [{ t: `1 ${u.fromUnit} = ` }, ...amountSpans(f, lo, hi, u.toUnit)],
     })
   }
-  if (lead && components.length) list.push({ note: true, text: [{ t: `Components by ${lead.label.toLowerCase()}, largest first` }] })
+  if (lead && components.length) list.push({ note: true, text: [{ t: t('Components by {nutrient}, largest first', { nutrient: lead.label.toLowerCase() }) }] })
   for (const { c, sub, v } of components) {
     const kcal = calories(sub.nutrients)
     const [, lo, hi] = span(c.amount, c.amountDelta)
     const child = resolve(ctx, c.itemId)
     list.push({
-      label: child ? itemLabel(child) : '(missing item)', tag: madeText(child) || null,
-      text: [...amountSpans(c.amount, lo, hi, c.unit, c.amountDelta || 0), { t: ` → ${sub.ok ? `${fmt(kcal.value, 0)} ${pmText(kcal, 0)} kcal` : "can't compute"}`, m: true }],
+      label: child ? itemLabel(child) : t('(missing item)'), tag: madeText(child) || null,
+      text: [...amountSpans(c.amount, lo, hi, c.unit, c.amountDelta || 0), { t: ` → ${sub.ok ? `${fmt(kcal.value, 0)} ${pmText(kcal, 0)} kcal` : t("can't compute")}`, m: true }],
       lead: !lead ? null : v ? [{ t: `${v.estimated ? '~' : ''}${fmt(v.value)}`, b: true }, { t: ` ${pmText(v)} ${lead.unit}`, m: true, small: true }] : [{ t: '–', b: true }, { t: ` ${lead.unit}`, m: true, small: true }],
     })
   }
   return {
     missing: false, per: perText, unit, units,
     energy: res?.ok ? energyChart(res.nutrients) : null,
-    about: `Taken as exact; each range holds ${fmt(getCoverage() * 100)}% of the probability. It includes how much a sample of${item.components?.length ? ' each component' : ' this food'} varies (by category), how far the entry may be from what's eaten (${fmt(DEFAULT_ENTRY_ERROR * 100)}%, set per consumption), the digits of its values and the error of every amount (under Amounts).`,
+    about: t(item.components?.length
+      ? "Taken as exact; each range holds {pct}% of the probability. It includes how much a sample of each component varies (by category), how far the entry may be from what's eaten ({entry}%, set per consumption), the digits of its values and the error of every amount (under Amounts)."
+      : "Taken as exact; each range holds {pct}% of the probability. It includes how much a sample of this food varies (by category), how far the entry may be from what's eaten ({entry}%, set per consumption), the digits of its values and the error of every amount (under Amounts).",
+    { pct: fmt(getCoverage() * 100), entry: fmt(DEFAULT_ENTRY_ERROR * 100) }),
     failed: !!res && !res.ok,
     table: res ? nutrientTable(res.nutrients) : null,
     list,
@@ -659,23 +664,24 @@ export async function targets() {
   const user = await getCurrentUser()
   const list = await db.targets.where('userId').equals(user.id).reverse().sortBy('validFrom')
   const now = new Date().toISOString()
-  const activeId = list.find((t) => t.validFrom <= now)?.id
+  const activeId = list.find((tg) => tg.validFrom <= now)?.id
   return {
     user: user.name,
     new: forms.newTarget(user.id, list[0]),
-    rows: list.map((t, i) => ({
-      target: t,
-      from: `From ${formatDateTime(t.validFrom)}`,
-      tag: t.id === activeId ? 'active' : t.validFrom > now ? 'upcoming' : null,
-      until: i > 0 ? `until ${formatDateTime(list[i - 1].validFrom)}` : null,
-      values: forms.targetText(t),
+    rows: list.map((tg, i) => ({
+      target: tg,
+      from: t('From {when}', { when: formatDateTime(tg.validFrom) }),
+      tag: tg.id === activeId ? 'active' : tg.validFrom > now ? 'upcoming' : null,
+      tagText: tg.id === activeId ? t('active') : tg.validFrom > now ? t('upcoming') : null,
+      until: i > 0 ? t('until {when}', { when: formatDateTime(list[i - 1].validFrom) }) : null,
+      values: forms.targetText(tg),
     })),
   }
 }
 
 /** The target editor's start: its time as typed, its rows, and every nutrient (in order) for "+ add nutrient". */
 export const targetEditor = (target) => ({
-  title: target.id ? 'Edit target' : 'New target',
+  title: target.id ? t('Edit target') : t('New target'),
   validFrom: toLocalInput(new Date(target.validFrom)),
   rows: forms.targetRows(target),
   nutrients: NUTRIENTS.map((n) => ({ key: n.key, label: n.label, unit: n.unit })),
@@ -702,7 +708,7 @@ export async function body() {
 }
 
 export const bodyEditor = (entry) => ({
-  title: entry.id ? 'Edit measurements' : 'New measurements', datetime: toLocalInput(new Date(entry.datetime)), ...forms.entryForm(entry),
+  title: entry.id ? t('Edit measurements') : t('New measurements'), datetime: toLocalInput(new Date(entry.datetime)), ...forms.entryForm(entry),
 })
 
 /** Names used before for what's typed (Body.jsx NameCombo): [{label, unit, near}], `near` for a "did you mean". */
@@ -726,7 +732,7 @@ export async function users() {
   const counts = Object.fromEntries(await Promise.all(list.map(async (u) => [u.id, await db.logs.where('userId').equals(u.id).count()])))
   return {
     rows: list.map((u) => ({
-      user: u, name: u.name, current: u.id === current?.id, count: `${counts[u.id]} consumption${counts[u.id] === 1 ? '' : 's'}`,
+      user: u, name: u.name, current: u.id === current?.id, count: plural(counts[u.id], '{n} consumption', '{n} consumptions'),
       deleteText: forms.deleteUserText(u, counts[u.id]),
     })),
     canDelete: list.length > 1,
@@ -743,7 +749,7 @@ export async function config() {
   return {
     form: forms.configForm(await getConfig()),
     placeholders: { coverage: forms.pct(DEFAULT_CONFIG.coverage), capMin: String(DEFAULT_CONFIG.adjCap.min), capMax: String(DEFAULT_CONFIG.adjCap.max) },
-    references: forms.REFERENCE_DBS.map(([key, name, about]) => ({ key, name, about })),
+    references: forms.REFERENCE_DBS.map(([key, name, about]) => ({ key, name, about: t(about) })),
   }
 }
 
@@ -758,13 +764,13 @@ export async function offSearch(query) {
   const q = query.trim()
   offDrafts = (await searchOff(q)).map(offDraft)
   return {
-    rows: offDrafts.map((d) => ({ name: d.name, per: `per 100 ${d.unit}`, subtitle: d.subtitle || null, macros: macroLine(d.nutrients) })),
-    empty: `Nothing found for "${q}".`,
+    rows: offDrafts.map((d) => ({ name: d.name, per: `${t('per')} 100 ${d.unit}`, subtitle: d.subtitle || null, macros: macroLine(d.nutrients) })),
+    empty: t('Nothing found for “{query}”.', { query: q }),
   }
 }
 
 /** The button's label for what's typed: a barcode is looked up. */
-export const offButton = (query) => (isBarcode(query) ? 'Look up' : 'Search')
+export const offButton = (query) => (isBarcode(query) ? t('Look up') : t('Search'))
 
 /** Picks result `i`: its full product, waiting for the food editor it goes back to (as External.jsx's pick). */
 export async function offPick(i) {
@@ -795,17 +801,17 @@ async function exploreShown(nutrient, off, loggedOnly) {
 /** screens/Explore.jsx's list and switches; `off`: the databases switched off. */
 export async function explore(nutrient, off = [], loggedOnly = false) {
   const meta = exploreMeta(nutrient)
-  if (!meta) return { title: 'Explore', unknown: true, dbs: [], rows: [], empty: 'Unknown nutrient.' }
+  if (!meta) return { title: t('Explore'), unknown: true, dbs: [], rows: [], empty: t('Unknown nutrient.') }
   const { foods, shown } = await exploreShown(nutrient, off, loggedOnly)
   return {
     title: meta.label,
     unknown: false,
-    dbs: exploreDbs(foods).map((d) => ({ name: d, on: !off.includes(d) })),
+    dbs: exploreDbs(foods).map((d) => ({ name: d, label: d === USER_DB ? t('user') : d, on: !off.includes(d) })),
     rows: shown.map((f) => ({
       id: String(f.item.id), label: itemLabel(f.item), value: fmt(f.n.value, 1), pm: `${pmText(f.n)} ${meta.unit}`,
-      text: `${f.text} · per ${fmt(f.per[0], 2)} ${f.per[1]}`,
+      text: `${f.text} · ${t('per')} ${fmt(f.per[0], 2)} ${f.per[1]}`,
     })),
-    empty: `No food with ${meta.label.toLowerCase()} here.`,
+    empty: t('No food with {nutrient} here.', { nutrient: meta.label.toLowerCase() }),
   }
 }
 
@@ -821,7 +827,7 @@ export async function explorePicked(nutrient, id) {
   const f = (await exploreAll(nutrient)).find((x) => String(x.item.id) === id)
   if (!f) return null
   return {
-    label: itemLabel(f.item), per: ` · per ${fmt(f.per[0], 2)} ${f.per[1]}`,
+    label: itemLabel(f.item), per: ` · ${t('per')} ${fmt(f.per[0], 2)} ${f.per[1]}`,
     link: `/foods/${f.item.id}?tab=info&nutrient=${nutrient}`, chart: energyChart(f.nutrients),
   }
 }
@@ -836,7 +842,7 @@ export async function breakdown(nutrient, query = {}) {
   const { from, to, win, per } = query
   const meta = bd.breakdownMeta(nutrient)
   const when = from === to ? prettyDay(from) : `${from} → ${to}`
-  if (!meta?.label) return { unknown: true, title: 'Breakdown', subtitle: when }
+  if (!meta?.label) return { unknown: true, title: t('Breakdown'), subtitle: when }
   const byDay = !!ROLLING[win] && from !== to
   const perKcal = per === 'kcal' && nutrient !== 'energy'
   const data = await bd.loadBreakdown(nutrient, from, to)
@@ -853,7 +859,7 @@ export async function breakdown(nutrient, query = {}) {
     return { lo: at(lo), hi: at(hi), mean: at(r.value), err: hi > lo }
   }
   const time = (datetime) => (from === to ? toLocalInput(new Date(datetime)).slice(11) : formatDateTime(datetime))
-  const label = (item) => (item ? itemLabel(item) : '(deleted item)')
+  const label = (item) => (item ? itemLabel(item) : t('(deleted item)'))
   const made = (item) => madeText(item) || null
   const amount = (c) => `${amountText(c.amount, c.amountText)} ${c.unit}`
   const link = (r) => `/consumptions/${r.c.id}?nutrient=${nutrient}`
@@ -862,45 +868,44 @@ export async function breakdown(nutrient, query = {}) {
       const r = e.members[0]
       return {
         key: e.key, group: false, label: label(r.item), made: made(r.item), ...value(r), bar: bar(r, st.scale),
-        sub: `${time(r.c.datetime)} · ${amount(r.c)} · range ${rangeText(r.n, dg)} ${unit}`, link: link(r), members: [],
+        sub: `${time(r.c.datetime)} · ${amount(r.c)} · ${t('range')} ${rangeText(r.n, dg)} ${unit}`, link: link(r), members: [],
       }
     }
     const names = [...new Set(e.members.map((r) => label(r.item)))].join(' + ')
     const times = e.members.map((r) => r.c.datetime).sort()
     return {
       key: e.key, group: true, groupId: e.groupId, name: e.name, label: e.name || names, made: null, ...value(e), bar: bar(e, st.scale),
-      sub: `${e.name ? names : `Group of ${e.members.length}`} · ${time(times[0])}${times.length > 1 && times[0] !== times.at(-1) ? `–${time(times.at(-1))}` : ''} · range ${rangeText(e.n, dg)} ${unit}`,
+      sub: `${e.name ? names : t('Group of {n}', { n: e.members.length })} · ${time(times[0])}${times.length > 1 && times[0] !== times.at(-1) ? `–${time(times.at(-1))}` : ''} · ${t('range')} ${rangeText(e.n, dg)} ${unit}`,
       members: e.members.map((r) => ({ label: label(r.item), made: made(r.item), ...value(r), sub: `${time(r.c.datetime)} · ${amount(r.c)}`, link: link(r) })),
     }
   }
   const route = (kcal) => `/breakdown/${nutrient}?${new URLSearchParams({ from, to, ...(win && { win }), ...(kcal && { per: 'kcal' }) })}`
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
   return {
     unknown: false,
     title: meta.label, subtitle: when, cls: meta.cls,
-    total: { value: fmt(st.shown.value, dg), unit, pm: pmText(st.shown), range: `· range ${rangeText(st.shown, dg)} ${unit}` },
+    total: { value: fmt(st.shown.value, dg), unit, pm: pmText(st.shown), range: `· ${t('range')} ${rangeText(st.shown, dg)} ${unit}` },
     per: nutrient === 'energy' ? null : { kcal: perKcal, total: route(false), perKcal: route(true) },
-    views: [...(byDay ? [['days', 'Days']] : []), ['ranked', 'Ranked'], ...(perKcal ? [] : [['quintiles', 'Quintiles']])].map(([key, l]) => ({ key, label: l })),
+    views: [...(byDay ? [['days', 'Days']] : []), ['ranked', 'Ranked'], ...(perKcal ? [] : [['quintiles', 'Quintiles']])].map(([key, l]) => ({ key, label: t(l) })),
     view: byDay ? 'days' : 'ranked',
-    empty: st.rows.length ? null : `No consumption with ${meta.label.toLowerCase()} in this period.`,
+    empty: st.rows.length ? null : t('No consumption with {nutrient} in this period.', { nutrient: meta.label.toLowerCase() }),
     rows: st.rows.map(entry),
     days: st.dayRows.map((d) => ({
       key: d.day, group: false, label: prettyDay(d.day), made: null, ...value(d), bar: bar(d, st.dayScale), members: [],
-      sub: d.count ? `${plural(d.count, 'consumption', 'consumptions')} · range ${rangeText(d.n, dg)} ${unit}` : `No consumption with ${meta.label.toLowerCase()}`,
+      sub: d.count ? `${plural(d.count, '{n} consumption', '{n} consumptions')} · ${t('range')} ${rangeText(d.n, dg)} ${unit}` : t('No consumption with {nutrient}', { nutrient: meta.label.toLowerCase() }),
       link: `/breakdown/${nutrient}?from=${d.day}&to=${d.day}${perKcal ? '&per=kcal' : ''}`,
     })),
     quintiles: perKcal ? [] : bd.quintiles(st.rows, st.total).map((g) => {
       const v = bd.sum(g.rows, 'value')
       return {
         name: g.name, keys: g.rows.map((r) => r.key),
-        info: ` · ${fmt(v, 0)} ${meta.unit} (${st.total ? fmt((v / st.total) * 100, 0) : 0}%) · ${plural(g.rows.length, 'entry', 'entries')}`,
+        info: ` · ${fmt(v, 0)} ${meta.unit} (${st.total ? fmt((v / st.total) * 100, 0) : 0}%) · ${plural(g.rows.length, '{n} entry', '{n} entries')}`,
       }
     }),
     notes: [
-      ...(st.noKcal > 0 ? [`${st.noKcal} without calories left out.`] : []),
-      ...(data.missing > 0 ? [`${plural(data.missing, 'consumption', 'consumptions')} without ${meta.label.toLowerCase()}.`] : []),
+      ...(st.noKcal > 0 ? [t('{n} without calories left out.', { n: st.noKcal })] : []),
+      ...(data.missing > 0 ? [plural(data.missing, '{n} consumption without {nutrient}.', '{n} consumptions without {nutrient}.', { nutrient: meta.label.toLowerCase() })] : []),
     ].join(' ') || null,
-    failed: data.failed > 0 ? `${data.failed} couldn't be computed.` : null,
+    failed: data.failed > 0 ? t("{n} couldn't be computed.", { n: data.failed }) : null,
     explore: `/explore/${nutrient}`,
   }
 }
@@ -939,7 +944,7 @@ export async function graphs(query = {}) {
   const empty = { zones: [], pieces: [], mean: null, dot: null }
   const chart = (kind, key, label, unit, cls, sc, column) => ({
     kind, key, label, unit, cls,
-    grid: sc.grid.map((t) => ({ at: sc.pos(t), text: fmt(t, sc.digits) })),
+    grid: sc.grid.map((g) => ({ at: sc.pos(g), text: fmt(g, sc.digits) })),
     columns: list.map(column),
     week: gr.weekPoints(list, sc.avgOf, sc.pos),
   })
@@ -958,10 +963,10 @@ export async function graphs(query = {}) {
     })
   }
   return {
-    subtitle: `${list[0]} → ${list.at(-1)} · daily`,
+    subtitle: `${list[0]} → ${list.at(-1)} · ${t('daily')}`,
     span, last, today: day, defaultDays: gr.DEFAULT_DAYS, maxDays: gr.MAX_DAYS,
     // The slider's stops (graphs.js SLIDER_STOPS), 12 months on the left to 1 day on the right, as days ending on `last`.
-    stops: gr.SLIDER_STOPS.map((st) => ({ days: gr.stopDays(st, last), label: st.label })), stop: gr.stopIndex(span, last),
+    stops: gr.SLIDER_STOPS.map((st) => ({ days: gr.stopDays(st, last), label: t(st.label) })), stop: gr.stopIndex(span, last),
     list,
     xLabels: [...new Set([0, Math.floor((n - 1) / 2), n - 1])].map((i) => ({ at: (i + 0.5) / n, text: list[i].slice(5) })),
     charts: data.rows.flatMap((r) => [nutrient(r), ...(r.key === 'energy' ? data.measures.map(measure) : [])]),
@@ -974,7 +979,7 @@ export async function graphsReadout(query, day) {
   const data = graphsLast?.key === `${last} ${span}` ? graphsLast.data : await gr.loadGraphs(last, span)
   const pm = (x, digits, rangeDigits) => (x.v > 0 ? [{ t: ` ${pmText(x, digits)}` }, { t: ` (${rangeText(x, rangeDigits)})`, c: 'range', small: true }] : [])
   const head = { t: `${prettyDay(day)} · `, m: true }
-  const avgHead = { t: '7-day average · ', m: true }
+  const avgHead = { t: `${t('7-day average')} · `, m: true }
   const out = {}
   for (const row of data.rows) {
     const sc = gr.nutrientScale(row, data)
@@ -985,10 +990,10 @@ export async function graphsReadout(query, day) {
     const value = (x, cls) => [{ t: `${x.estimated ? '~' : ''}${fmt(x.value, 0)}`, b: true, c: cls }, { t: ` ${row.unit} ${pmText(x)}` },
       ...(sdOf(x) > 0 ? [{ t: ` (${rangeText(x)})`, c: 'range', small: true }] : [])]
     out[row.key] = {
-      line1: [head, ...(v ? value(v, row.cls || null) : [{ t: 'no consumptions', m: true }]),
+      line1: [head, ...(v ? value(v, row.cls || null) : [{ t: t('no consumptions'), m: true }]),
         ...(range && (Number.isFinite(range.min) || Number.isFinite(range.max))
           ? [{ t: ` · ${rangeLabel(range)} ${bar ? statusMark(bar.status) : ''}`, c: bar ? ({ ok: 'kcal', under: 'prot', over: 'prot' })[bar.status] ?? null : null }] : [])],
-      line2: [avgHead, ...(avg ? value(avg, 'accent') : [{ t: 'no consumptions', m: true }])],
+      line2: [avgHead, ...(avg ? value(avg, 'accent') : [{ t: t('no consumptions'), m: true }])],
       link: v ? `/breakdown/${row.key}?from=${day}&to=${day}&win=daily` : null,
     }
   }
@@ -997,8 +1002,8 @@ export async function graphsReadout(query, day) {
     const avg = m.week[day]
     const value = (y, c) => [{ t: fmt(y.value, 2), b: true, c }, { t: ` ${m.unit}` }, ...pm(y, 2, 1)]
     out[m.key] = {
-      line1: [head, ...(x ? value(x, null) : [{ t: 'not measured', m: true }])],
-      line2: [avgHead, ...(avg ? value(avg, 'accent') : [{ t: 'none', m: true }])],
+      line1: [head, ...(x ? value(x, null) : [{ t: t('not measured'), m: true }])],
+      line2: [avgHead, ...(avg ? value(avg, 'accent') : [{ t: t('none'), m: true }])],
       link: null,
     }
   }
@@ -1012,7 +1017,7 @@ async function backupAct(f) {
   try {
     return (await f()) ?? {}
   } catch (e) {
-    return e.status === 409 ? {} : { alert: e.message }
+    return e.status === 409 ? {} : { alert: t(e.message) } // backup.js's messages are in es.js
   }
 }
 
@@ -1023,7 +1028,7 @@ export function backup() {
   return {
     on: true,
     status: statusText(s), synced: status(s) === 'synced',
-    inbox: s.inbox ? `Took in ${plural(s.inbox.entries, 'consumption')} from the inbox ${formatDateTime(s.inbox.at)}.` : null,
+    inbox: s.inbox ? plural(s.inbox.entries, 'Took in {n} consumption from the inbox {when}.', 'Took in {n} consumptions from the inbox {when}.', { when: formatDateTime(s.inbox.at) }) : null,
     conflicts: s.conflicts ?? 0,
     conflictLabel: conflictLabelShown(),
   }
@@ -1038,10 +1043,10 @@ export async function backupConflicts() {
       return {
         title: TABLE_NAMES[c.t] ?? c.t, label: rowLabel(c.t, c.local ?? c.cloud, ctx) ?? '',
         fields: c.local && c.cloud ? differingFields(c.local, c.cloud).map((f) => ({ name: f, here: shownValue(c.local[f]), there: shownValue(c.cloud[f]) })) : [],
-        note: c.local && c.cloud ? null : c.local ? 'Deleted on the other device, changed here.' : 'Deleted here, changed on the other device.',
+        note: c.local && c.cloud ? null : c.local ? t('Deleted on the other device, changed here.') : t('Deleted here, changed on the other device.'),
       }
     } catch (e) {
-      return { title: String(c.t), label: String(c.key), fields: [], note: `Couldn't show this entry (${e.message}); its buttons still work.` }
+      return { title: String(c.t), label: String(c.key), fields: [], note: t("Couldn't show this entry ({error}); its buttons still work.", { error: e.message }) }
     }
   })
 }
@@ -1079,13 +1084,12 @@ let fetched = null // the backup fetched to restore, until confirmed: {secret, b
  */
 export const backupFetch = (text) => backupAct(async () => {
   const secret = text == null ? getState()?.secret : bk.parseSecret(text)
-  if (!secret) throw new Error("That isn't a backup secret or link.")
+  if (!secret) throw new Error("That isn't a backup secret or link.") // translated by backupAct
   const s = getState()
   fetched = { secret, backup: await bk.fetchBackup(secret) }
   return {
     switching: !!(s && secret !== s.secret),
-    confirm: `Restoring REPLACES all data on this device with the backup from ${formatDateTime(fetched.backup.updated)}; `
-      + "changes here that haven't synced are lost. Continue?",
+    confirm: t("Restoring REPLACES all data on this device with the backup from {when}; changes here that haven't synced are lost. Continue?", { when: formatDateTime(fetched.backup.updated) }),
   }
 })
 
@@ -1095,5 +1099,21 @@ export const backupRestore = () => backupAct(async () => {
   const { secret, backup: b } = fetched
   fetched = null
   await bk.restore(secret, b)
-  return { done: 'Restored.' }
+  return { done: t('Restored.') }
 })
+
+// --- Language (i18n.js; this device's own, like the selected user) -------------------------------------------
+
+/** The language and the Spanish texts native screens look their own up in (es.js, keyed by the English); {} in English. */
+export async function language() {
+  const lang = (await getConfig()).language
+  setLang(lang)
+  return { lang, label: lang.toUpperCase(), strings: lang === 'es' ? ES : {} }
+}
+
+/** Home.jsx's language button: the next language. */
+export async function nextLanguage() {
+  const next = LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length]
+  setLang(next)
+  await setLanguageRow(next)
+}

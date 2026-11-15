@@ -102,6 +102,8 @@ interface HomeActions {
     suspend fun pieScene(n: Int, k: Float): PieScene? = null
     /** The line under the pie for the ring at `kcal` (core.js pieReadout). */
     suspend fun pieReadout(kcal: Double): PieText? = null
+    /** Switches to the next language (core.js nextLanguage). */
+    fun nextLanguage() {}
 }
 
 /** A picked file for Import databases. */
@@ -127,7 +129,7 @@ fun HomeScreen(
         Column(Modifier.weight(1f).padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
             Column(Modifier.weight(1f)) {
                 if (view != null) Dashboard(view, actions, Modifier.weight(1f, fill = false))
-                PillButton("Time graphs", { actions.go("/graphs") }, Modifier.fillMaxWidth().padding(top = 0.dp, bottom = 10.dp), bg = C.panel, fg = C.text)
+                PillButton(tr("Time graphs"), { actions.go("/graphs") }, Modifier.fillMaxWidth().padding(top = 0.dp, bottom = 10.dp), bg = C.panel, fg = C.text)
             }
             Menu(group, ::toggle, view, actions)
         }
@@ -148,14 +150,16 @@ private fun TopRow(view: HomeView?, sync: SyncStatus?, actions: HomeActions) {
             Text(it, Modifier.clip(Pill).background(C.panel).padding(horizontal = 9.dp, vertical = 6.dp), color = C.muted, fontSize = 12.sp)
         }
         Spacer(Modifier.weight(1f))
-        SmallPill("⚙️ Config") { actions.go("/config") }
+        // The language (this device's own): shows the current one, a tap switches to the next (Home.jsx).
+        SmallPill(I18n.label, Modifier.semantics { contentDescription = "Language · Idioma" }, compact = true) { actions.nextLanguage() }
+        SmallPill("⚙️ ${tr("Config")}") { actions.go("/config") }
         SmallPill("👤 ${view?.user ?: "…"}", Modifier.widthIn(max = 200.dp)) { actions.go("/users") }
     }
 }
 
 @Composable
-private fun SmallPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    PillButton(text, onClick, modifier, bg = C.panel, fg = C.text, padding = PaddingValues(horizontal = 14.dp, vertical = 6.dp), fontSize = 14.sp, weight = FontWeight.Medium)
+private fun SmallPill(text: String, modifier: Modifier = Modifier, compact: Boolean = false, onClick: () -> Unit) =
+    PillButton(text, onClick, modifier, bg = C.panel, fg = C.text, padding = PaddingValues(horizontal = if (compact) 10.dp else 14.dp, vertical = 6.dp), fontSize = 14.sp, weight = FontWeight.Medium)
 
 // The sync icon (Backup.jsx SyncStatus): a cloud, and inside it what the colour says.
 private val cloud = svgPath("M6.5 19a4.5 4.5 0 0 1-.6-8.96 6.5 6.5 0 0 1 12.4-1A5 5 0 0 1 17.5 19Z")
@@ -182,7 +186,7 @@ private fun SyncButton(sync: SyncStatus?, onClick: () -> Unit) {
     // Yellow until the web app has said how the backup is: like the web app's "checking" state.
     val state = sync?.state ?: "waiting"
     val color = syncColor(state)
-    PillButton("", onClick, Modifier.semantics { contentDescription = sync?.text ?: "Starting…" }, bg = C.panel,
+    PillButton("", onClick, Modifier.semantics { contentDescription = sync?.text ?: tr("Starting…") }, bg = C.panel,
         padding = PaddingValues(horizontal = 9.dp, vertical = 6.dp)) {
         Canvas(Modifier.size(20.dp)) {
             scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
@@ -211,9 +215,9 @@ private fun WindowHeader(view: HomeView?, actions: HomeActions) {
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundIconButton("Previous window", { view?.let { actions.replace(it.prevWin) } }) { Chevron() }
+        RoundIconButton(tr("Previous window"), { view?.let { actions.replace(it.prevWin) } }) { Chevron() }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(view?.winName?.replaceFirstChar { it.uppercase() } ?: "", color = C.text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            Text(view?.winName?.split(" ")?.joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } } ?: "", color = C.text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             Text(view?.title ?: "…", color = C.muted, fontSize = 14.sp, textAlign = TextAlign.Center)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (on in view?.dots ?: List(5) { false }) {
@@ -221,7 +225,7 @@ private fun WindowHeader(view: HomeView?, actions: HomeActions) {
                 }
             }
         }
-        RoundIconButton("Next window", { view?.let { actions.replace(it.nextWin) } }) { Chevron(rotation = 180f) }
+        RoundIconButton(tr("Next window"), { view?.let { actions.replace(it.nextWin) } }) { Chevron(rotation = 180f) }
     }
 }
 
@@ -232,10 +236,10 @@ private fun DayStep(view: HomeView, actions: HomeActions) {
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundIconButton("Previous day", { actions.replace(view.prevDay) }) { Chevron() }
-        PillButton("Today", { view.todayView?.let(actions::replace) }, bg = C.panel, fg = C.text, enabled = view.todayView != null,
+        RoundIconButton(tr("Previous day"), { actions.replace(view.prevDay) }) { Chevron() }
+        PillButton(tr("Today"), { view.todayView?.let(actions::replace) }, bg = C.panel, fg = C.text, enabled = view.todayView != null,
             padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), fontSize = 14.sp)
-        RoundIconButton("Next day", { view.nextDay?.let(actions::replace) }, enabled = view.nextDay != null) { Chevron(rotation = 180f) }
+        RoundIconButton(tr("Next day"), { view.nextDay?.let(actions::replace) }, enabled = view.nextDay != null) { Chevron(rotation = 180f) }
     }
 }
 
@@ -389,7 +393,7 @@ private fun BudgetLane(b: app.foodtracker.NoteBudget) {
 @Composable
 private fun BudgetText(b: app.foodtracker.Budget, unit: String, modifier: Modifier = Modifier) = Text(
     buildAnnotatedString {
-        append("Δ Budget: ")
+        append("${tr("Δ Budget:")} ")
         withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = if (b.over) C.prot else C.kcal)) { append(b.text) }
         append(" $unit")
     },
@@ -564,7 +568,7 @@ private fun PieTile(pie: PieRef, actions: HomeActions) {
                 .clip(if (pie.square) RoundedCornerShape(10.dp) else RectangleShape)
                 .pointerInput(Unit) { detectTapGestures(onPress = { point(it) }) }
                 .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> point(change.position) } }
-                .semantics { contentDescription = if (pie.square) "Calories up the side, the macros' shares of them across" else "Calories as the radius, the macros' shares of them by angle" },
+                .semantics { contentDescription = if (pie.square) tr("Calories up the side, the macros' shares of them across") else tr("Calories as the radius, the macros' shares of them by angle") },
         ) {
             val sc = scene ?: return@Canvas
             val img = image ?: return@Canvas
@@ -717,20 +721,20 @@ private fun DrawScope.drawPie(sc: PieScene, img: ImageBitmap) {
 private fun Menu(group: String?, toggle: (String) -> Unit, view: HomeView?, actions: HomeActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (group == "logs") {
-            MenuItem("Consumptions", { actions.go(view?.consumptions ?: "/consumptions") }, "Add consumption") { actions.go(view?.addConsumption ?: "/consumptions?new") }
-            MenuItem("Targets", { actions.go("/targets") }, "Add target") { actions.go("/targets?new") }
-            MenuItem("Body measurements", { actions.go("/body") }, "Add body measurements") { actions.go("/body?new") }
-            MenuItem("Temp notes", { actions.go("/notes") }, "Add temp note") { actions.go("/notes?new") }
+            MenuItem(tr("Consumptions"), { actions.go(view?.consumptions ?: "/consumptions") }, tr("Add consumption")) { actions.go(view?.addConsumption ?: "/consumptions?new") }
+            MenuItem(tr("Targets"), { actions.go("/targets") }, tr("Add target")) { actions.go("/targets?new") }
+            MenuItem(tr("Body measurements"), { actions.go("/body") }, tr("Add body measurements")) { actions.go("/body?new") }
+            MenuItem(tr("Temp notes"), { actions.go("/notes") }, tr("Add temp note")) { actions.go("/notes?new") }
         }
         if (group == "database") {
-            MenuItem("Foods", { actions.go("/foods") }, "Add food") { actions.go("/foods/new") }
+            MenuItem(tr("Foods"), { actions.go("/foods") }, tr("Add food")) { actions.go("/foods/new") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("Import databases", actions::pickImport, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(10.dp), fontSize = 15.sp)
-                PillButton("Export databases", actions::export, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(10.dp), fontSize = 15.sp)
+                PillButton(tr("Import databases"), actions::pickImport, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(10.dp), fontSize = 15.sp, maxLines = 2)
+                PillButton(tr("Export databases"), actions::export, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(10.dp), fontSize = 15.sp, maxLines = 2)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((g, label) in listOf("logs" to "Logs", "database" to "Database")) {
+            for ((g, label) in listOf("logs" to tr("Logs"), "database" to tr("Database"))) {
                 val open = group == g
                 PillButton(label, { toggle(g) }, Modifier.weight(1f), bg = if (open) C.mustard else C.panel, fg = if (open) C.onAccent else C.mustard,
                     padding = PaddingValues(14.dp), outline = if (open) null else C.mustard) {
@@ -764,31 +768,31 @@ private fun ImportSheet(file: PickedFile, actions: HomeActions, onClose: () -> U
             actions.importFile(file.text, merge)
             onClose()
         } catch (e: Exception) {
-            failed = "Import failed: ${e.message}"
+            failed = tr("Import failed: {error}", "error" to e.message)
             busy = false
         }
     }
     Sheet(onClose) {
-        Text("Import ${file.name}", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Import {name}", "name" to file.name), color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = C.text)) { append("Merge ") }
-            append("adds the file's foods, consumptions, targets and body measurements to what's here. A user with the same name is the same user; entries already here are skipped; config stays as it is.")
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = C.text)) { append("${tr("Merge")} ") }
+            append(tr("adds the file's foods, consumptions, targets and body measurements to what's here. A user with the same name is the same user; entries already here are skipped; config stays as it is."))
         }, color = C.muted, fontSize = 14.sp)
         Text(buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = C.text)) { append("Replace ") }
-            append("deletes everything here and puts the file's data in its place.")
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = C.text)) { append("${tr("Replace")} ") }
+            append(tr("deletes everything here and puts the file's data in its place."))
         }, color = C.muted, fontSize = 14.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            PillButton("Cancel", onClose, bg = C.panel, fg = C.text)
-            PillButton("Replace", {
+            PillButton(tr("Cancel"), onClose, bg = C.panel, fg = C.text)
+            PillButton(tr("Replace"), {
                 scope.launch {
-                    val synced = if (actions.backupOn()) " It also replaces the data on every device synced with this backup." else ""
-                    confirmReplace = "Replace ALL data on this device with the file?$synced This cannot be undone."
+                    val synced = if (actions.backupOn()) tr(" It also replaces the data on every device synced with this backup.") else ""
+                    confirmReplace = tr("Replace ALL data on this device with the file?{synced} This cannot be undone.", "synced" to synced)
                 }
             }, bg = C.danger, fg = Color.White, enabled = !busy)
-            PillButton("Merge", { run(true) }, enabled = !busy)
+            PillButton(tr("Merge"), { run(true) }, enabled = !busy)
         }
     }
-    confirmReplace?.let { Ask(it, { confirmReplace = null }, confirm = "Replace", danger = true) { run(false) } }
+    confirmReplace?.let { Ask(it, { confirmReplace = null }, confirm = tr("Replace"), danger = true) { run(false) } }
     failed?.let { Ask(it, { failed = null }) }
 }

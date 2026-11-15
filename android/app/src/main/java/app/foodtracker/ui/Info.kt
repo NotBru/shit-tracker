@@ -210,7 +210,7 @@ fun NutrientTable(t: NutrientTableView) {
     }
     if (t.missing) Text(buildAnnotatedString {
         withStyle(SpanStyle(color = C.warn)) { append("*") }
-        append(" some components don't have this value.")
+        append(" ${tr("some components don't have this value.")}")
     }, Modifier.padding(top = 6.dp), color = C.muted, fontSize = 13.sp)
 }
 

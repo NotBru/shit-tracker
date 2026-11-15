@@ -73,19 +73,19 @@ fun ConsumptionsScreen(view: ConsumptionsView?, core: Core, route: String, editi
     var ask by remember { mutableStateOf<Asking?>(null) }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
-        ScreenFrame("Consumptions", view?.user, onBack = core::back, right = {
-            RoundIconButton("Pick day", { view?.let { v -> pickDate(context, v.day) { core.replace("/consumptions?day=$it") } } }) { Text("📅", fontSize = 18.sp) }
+        ScreenFrame(tr("Consumptions"), view?.user, onBack = core::back, right = {
+            RoundIconButton(tr("Pick day"), { view?.let { v -> pickDate(context, v.day) { core.replace("/consumptions?day=$it") } } }) { Text("📅", fontSize = 18.sp) }
         }) {
             if (view != null) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    RoundIconButton("Previous day", { core.replace(view.prev) }) { Chevron() }
+                    RoundIconButton(tr("Previous day"), { core.replace(view.prev) }) { Chevron() }
                     Text(view.title, color = C.text, fontWeight = FontWeight.SemiBold)
-                    RoundIconButton("Next day", { core.replace(view.next) }) { Chevron(rotation = 180f) }
+                    RoundIconButton(tr("Next day"), { core.replace(view.next) }) { Chevron(rotation = 180f) }
                 }
-                AddRow("+ add consumption", { onEdit(js("day" to view.day)) })
+                AddRow(tr("+ add consumption"), { onEdit(js("day" to view.day)) })
                 for (row in view.rows) {
                     ListCard({ core.go(row.open) }, onDelete = {
-                        ask = Asking(row.ask, "Delete") { scope.launch { core.call("deleteConsumption", JsonPrimitive(row.id)) } }
+                        ask = Asking(row.ask, tr("Delete")) { scope.launch { core.call("deleteConsumption", JsonPrimitive(row.id)) } }
                     }) {
                         MainLine(row.label, row.line, row.made)
                         MacroText(row.macros)
@@ -99,7 +99,7 @@ fun ConsumptionsScreen(view: ConsumptionsView?, core: Core, route: String, editi
 }
 
 /** An alert (no [confirm]) or a question, as the web app's alert() and confirm(); [onCancel] when answered no. */
-class Asking(val text: String, val confirm: String? = null, val danger: Boolean = confirm == "Delete", val onCancel: () -> Unit = {}, val onConfirm: () -> Unit = {}) {
+class Asking(val text: String, val confirm: String? = null, val danger: Boolean = confirm == tr("Delete"), val onCancel: () -> Unit = {}, val onConfirm: () -> Unit = {}) {
     @Composable
     fun Show(onDismiss: () -> Unit) = Ask(text, onDismiss, confirm, danger, onCancel = onCancel, onConfirm = onConfirm)
 }
@@ -123,7 +123,7 @@ fun ConsumptionEditorSheet(core: Core, route: String, open: JsonObject, onClose:
             reply = r
             form = r.form
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            ask = Asking(e.message ?: "Couldn't open it.")
+            ask = Asking(e.message ?: tr("Couldn't open it."))
             onClose()
         }
     }
@@ -146,10 +146,10 @@ fun ConsumptionEditorSheet(core: Core, route: String, open: JsonObject, onClose:
     }
     fun save(confirmed: Boolean = false): Unit { scope.launch {
         val s = runCatching { core.get(SaveReply.serializer(), "saveConsumption", args(), JsonPrimitive(confirmed)) }
-            .getOrElse { SaveReply(alert = "Couldn't save: ${it.message}") }
+            .getOrElse { SaveReply(alert = tr("Couldn't save: {error}", "error" to it.message)) }
         when {
             s.alert != null -> ask = Asking(s.alert)
-            s.confirm != null -> ask = Asking(s.confirm, "Save") { save(true) }
+            s.confirm != null -> ask = Asking(s.confirm, tr("Save")) { save(true) }
             s.done -> onClose()
         }
     } }
@@ -158,13 +158,13 @@ fun ConsumptionEditorSheet(core: Core, route: String, open: JsonObject, onClose:
 
     SheetOverlay(onClose) {
         SheetTitle(v.title)
-        Field("Date and time") { DateTimeBox(f.str("datetime")) { set("datetime", it) } }
-        if (v.isNew) CheckRow(concoction, "New concoction (made at this time)") { event("concoction", it) }
+        Field(tr("Date and time")) { DateTimeBox(f.str("datetime")) { set("datetime", it) } }
+        if (v.isNew) CheckRow(concoction, tr("New concoction (made at this time)")) { event("concoction", it) }
         if (concoction) {
-            Field("Name") { TextBox(f.str("name"), { set("name", it) }) }
-            Field("Brand") { TextBox(f.str("brand"), { set("brand", it) }) }
-            Field("Attributes") { AttributesEditor(f.pairs("attributes")) { set("attributes", it) } }
-            H3("Components")
+            Field(tr("Name")) { TextBox(f.str("name"), { set("name", it) }) }
+            Field(tr("Brand")) { TextBox(f.str("brand"), { set("brand", it) }) }
+            Field(tr("Attributes")) { AttributesEditor(f.pairs("attributes")) { set("attributes", it) } }
+            H3(tr("Components"))
             val comps = f.objects("components")
             comps.forEachIndexed { i, c ->
                 val cv = v.components.getOrNull(i)
@@ -175,22 +175,22 @@ fun ConsumptionEditorSheet(core: Core, route: String, open: JsonObject, onClose:
                 ) {
                     FoodPicker(cv?.item, search, { event("component", listOf(i, it)) }, bg = C.bg)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-                        TextBox(c.str("amount"), { setC("amount", it) }, Modifier.weight(1f), placeholder = "amount", decimal = true, bg = C.bg,
+                        TextBox(c.str("amount"), { setC("amount", it) }, Modifier.weight(1f), placeholder = tr("amount"), decimal = true, bg = C.bg,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp))
-                        DeltaBox(c.str("amountDelta"), cv?.deltaPlaceholder ?: "auto", { setC("amountDelta", it) }, Modifier.weight(0.8f), bg = C.bg)
+                        DeltaBox(c.str("amountDelta"), cv?.deltaPlaceholder ?: tr("auto"), { setC("amountDelta", it) }, Modifier.weight(0.8f), bg = C.bg)
                         UnitCombo(cv?.units, c.str("unit"), { setC("unit", it) }, Modifier.weight(1f), bg = C.bg)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         EntryErrorChip(cv?.entryError ?: "", { setC("entryError", it) }, bg = C.bg)
                         Box(Modifier.weight(1f)) { MacroText(cv?.macros) }
-                        RoundIconButton("Remove", { event("removeComponent", i) }) { Text("×", color = C.text, fontSize = 20.sp) }
+                        RoundIconButton(tr("Remove"), { event("removeComponent", i) }) { Text("×", color = C.text, fontSize = 20.sp) }
                     }
                 }
             }
-            AddRow("+ add component", { event("addComponent") })
+            AddRow(tr("+ add component"), { event("addComponent") })
             v.total?.let { Muted(it, size = 13.sp) }
         } else {
-            Field("Item") {
+            Field(tr("Item")) {
                 FoodPicker(v.item, search, { event("pick", it) }, onRegister = { text ->
                     ConsumptionStash.stashed = StashedConsumption(route, r.consumption, f)
                     core.go("/foods/new?for=consumption${if (text.isNotEmpty()) "&name=${Uri.encode(text)}" else ""}")
@@ -200,19 +200,19 @@ fun ConsumptionEditorSheet(core: Core, route: String, open: JsonObject, onClose:
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             Field(v.amountLabel, Modifier.weight(1f)) { TextBox(f.str("amount"), { set("amount", it) }, placeholder = v.amountPlaceholder, decimal = true) }
             Field("± Δ", Modifier.weight(1f)) { DeltaBox(f.str("amountDelta"), v.deltaPlaceholder, { set("amountDelta", it) }) }
-            Field("Unit", Modifier.weight(1f)) { UnitCombo(v.units, f.str("unit"), { set("unit", it) }) }
+            Field(tr("Unit"), Modifier.weight(1f)) { UnitCombo(v.units, f.str("unit"), { set("unit", it) }) }
         }
-        if (v.ownFood) Field("Entry error, % (how far the food may be from what's eaten; 0 if it's the product on the label)") {
+        if (v.ownFood) Field(tr("Entry error, % (how far the food may be from what's eaten; 0 if it's the product on the label)")) {
             TextBox(f.str("entryError"), { set("entryError", it) }, placeholder = v.entryErrorPlaceholder, decimal = true, onDone = { save() })
         }
-        if (concoction) Field("Expires after (days)") {
+        if (concoction) Field(tr("Expires after (days)")) {
             TextBox(f.str("expiresAfterDays"), { set("expiresAfterDays", it) }, placeholder = v.expiryPlaceholder, decimal = true)
         }
         v.max?.let { PillButton(it, { event("max") }, Modifier.fillMaxWidth(), bg = C.panel, fg = C.text) }
         v.preview?.let { MacroText(it, 16.sp) }
         v.details?.let { DetailsDropdown(it) }
         SheetActions(v.save, { save() }, onClose, onDelete = if (v.isNew) null else ({
-            ask = Asking("Delete this entry?", "Delete") {
+            ask = Asking(tr("Delete this entry?"), tr("Delete")) {
                 scope.launch {
                     runCatching { core.call("deleteConsumption", r.consumption["id"] ?: JsonNull) }
                     onDeleted()

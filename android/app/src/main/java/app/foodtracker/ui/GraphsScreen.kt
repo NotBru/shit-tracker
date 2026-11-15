@@ -88,7 +88,7 @@ fun GraphsScreen(view: GraphsView?, core: Core, query: JsonObject) {
         setView(v.span, if (e < v.today) e else v.today)
         if (done) panFrom = null
     }
-    ScreenFrame("Time graphs", view?.subtitle ?: "", onBack = core::back) {
+    ScreenFrame(tr("Time graphs"), view?.subtitle ?: "", onBack = core::back) {
         val v = view ?: return@ScreenFrame
         DaysRow(v, { setView(it, v.last) }) { setView(v.span, null) }
         for (c in v.charts) Chart(c, v, shown, readouts[c.key], onPick = { sel = it }, onPan = ::pan, onOpen = core::go)
@@ -123,8 +123,8 @@ private fun DaysRow(v: GraphsView, onSpan: (Int) -> Unit, onToday: () -> Unit) {
             t.toIntOrNull()?.takeIf { it in 1..v.maxDays }?.let(onSpan)
         }, Modifier.width(72.dp), numeric = true, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             onFocus = { if (!it) text = v.span.toString() })
-        Muted("days")
-        PillButton("Today", onToday, enabled = v.last != v.today, bg = C.panel, fg = C.text, fontSize = 14.sp,
+        Muted(tr("days"))
+        PillButton(tr("Today"), onToday, enabled = v.last != v.today, bg = C.panel, fg = C.text, fontSize = 14.sp,
             padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp))
     }
 }
@@ -143,7 +143,7 @@ private fun Chart(c: GraphChart, v: GraphsView, shown: String?, readout: GraphRe
             Text(" ${c.unit}", color = C.muted, fontSize = 13.sp)
             Box(Modifier.weight(1f))
             WeekKey()
-            Text("7-day average", Modifier.padding(start = 6.dp), color = C.muted, fontSize = 12.sp)
+            Text(tr("7-day average"), Modifier.padding(start = 6.dp), color = C.muted, fontSize = 12.sp)
         }
         Row(Modifier.padding(top = 6.dp).height(150.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             // The y axis: the gridlines' values, right-aligned beside them.

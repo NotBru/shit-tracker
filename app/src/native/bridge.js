@@ -9,6 +9,7 @@ import { liveQuery } from 'dexie'
 import { getConfig } from '../db'
 import { onState } from '../backup'
 import { today } from '../time'
+import { setLang } from '../i18n'
 import * as views from './core'
 
 export const native = typeof window !== 'undefined' ? window.NativeBridge ?? null : null
@@ -24,9 +25,15 @@ export function startBridge() {
   const fail = (e) => String(e?.message ?? e)
   const watches = new Map() // id -> {name, args, sub}
 
+  // Every view in the device's language: read first, so a view also re-runs when the language changes.
+  const inLanguage = async (name, args) => {
+    setLang((await getConfig()).language)
+    return views[name](...args)
+  }
+
   function subscribe(id, name, args) {
     const w = { name, args }
-    w.sub = liveQuery(() => views[name](...args)).subscribe({
+    w.sub = liveQuery(() => inLanguage(name, args)).subscribe({
       next: (value) => post({ type: 'watch', id, value }),
       error: (e) => post({ type: 'watch', id, error: fail(e) }),
     })
@@ -51,7 +58,7 @@ export function startBridge() {
   window.core = {
     async call(id, name, args = []) {
       try {
-        post({ type: 'reply', id, ok: true, value: (await views[name](...args)) ?? null })
+        post({ type: 'reply', id, ok: true, value: (await inLanguage(name, args)) ?? null })
       } catch (e) {
         post({ type: 'reply', id, ok: false, error: fail(e) })
       }

@@ -42,18 +42,18 @@ import kotlinx.serialization.json.JsonPrimitive
 @Composable
 fun TargetsScreen(view: TargetsView?, core: Core, editing: JsonObject?, onEdit: (JsonObject?) -> Unit) {
     Box(Modifier.fillMaxSize()) {
-        ScreenFrame("Targets", view?.user, onBack = core::back) {
+        ScreenFrame(tr("Targets"), view?.user, onBack = core::back) {
             if (view == null) return@ScreenFrame
-            AddRow("+ add target", { onEdit(view.new) })
+            AddRow(tr("+ add target"), { onEdit(view.new) })
             for (r in view.rows) ListCard({ onEdit(r.target) }) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(r.from, color = C.text)
-                    r.tag?.let { Tag(it, if (it == "active") C.kcal else C.muted) }
+                    r.tag?.let { Tag(r.tagText ?: it, if (it == "active") C.kcal else C.muted) }
                 }
                 r.until?.let { Text(it, color = C.muted) }
                 Text(buildAnnotatedString {
                     append(r.values)
-                    withStyle(SpanStyle(color = C.muted)) { append(" per day") }
+                    withStyle(SpanStyle(color = C.muted)) { append(" ${tr("per day")}") }
                 }, color = C.text, fontSize = 13.sp)
             }
         }
@@ -77,18 +77,18 @@ private fun TargetEditor(core: Core, target: JsonObject, onClose: () -> Unit) {
     fun setCell(i: Int, j: Int, v: String) { rows = rows.mapIndexed { k, r -> if (k == i) r.mapIndexed { m, c -> if (m == j) v else c } else r } }
     fun save() = scope.launch {
         val r = runCatching { core.get(SaveReply.serializer(), "saveTarget", target, JsonPrimitive(validFrom), jsOf(rows)) }
-            .getOrElse { SaveReply(alert = "Couldn't save: ${it.message}") }
+            .getOrElse { SaveReply(alert = tr("Couldn't save: {error}", "error" to it.message)) }
         if (r.alert != null) ask = Asking(r.alert) else onClose()
     }
     val isNew = target["id"] == null
     SheetOverlay(onClose) {
         SheetTitle(s.title)
-        Field("Valid from") { DateTimeBox(validFrom) { validFrom = it } }
+        Field(tr("Valid from")) { DateTimeBox(validFrom) { validFrom = it } }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Muted("per day", Modifier.weight(1f), size = 12.sp)
-                Text("min", Modifier.width(84.dp), color = C.muted, fontSize = 12.sp, textAlign = TextAlign.Center)
-                Text("max", Modifier.width(64.dp), color = C.muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                Muted(tr("per day"), Modifier.weight(1f), size = 12.sp)
+                Text(tr("min"), Modifier.width(84.dp), color = C.muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                Text(tr("max"), Modifier.width(64.dp), color = C.muted, fontSize = 12.sp, textAlign = TextAlign.Center)
                 Box(Modifier.width(34.dp))
             }
             rows.forEachIndexed { i, (k, minT, maxT) ->
@@ -103,7 +103,7 @@ private fun TargetEditor(core: Core, target: JsonObject, onClose: () -> Unit) {
                     TextBox(minT, { setCell(i, 1, it) }, Modifier.width(84.dp), placeholder = "–", decimal = true, contentPadding = small, textStyle = style,
                         focusRequester = requesters.getOrPut(k) { FocusRequester() })
                     TextBox(maxT, { setCell(i, 2, it) }, Modifier.width(64.dp), placeholder = "–", decimal = true, contentPadding = small, textStyle = style)
-                    SmallIconButton("Remove ${n?.label ?: k}", { rows = rows.filterIndexed { j, _ -> j != i } }) { Text("×", color = C.text, fontSize = 18.sp) }
+                    SmallIconButton(tr("Remove {name}", "name" to (n?.label ?: k)), { rows = rows.filterIndexed { j, _ -> j != i } }) { Text("×", color = C.text, fontSize = 18.sp) }
                 }
             }
             NutrientAdder(s.nutrients.filter { n -> rows.none { it[0] == n.key } }) { key ->
@@ -111,8 +111,8 @@ private fun TargetEditor(core: Core, target: JsonObject, onClose: () -> Unit) {
                 focusKey = key
             }
         }
-        SheetActions("Save", { save() }, onClose, onDelete = if (isNew) null else ({
-            ask = Asking("Delete this target?", "Delete") { scope.launch { runCatching { core.call("deleteTarget", target["id"]!!) }; onClose() } }
+        SheetActions(tr("Save"), { save() }, onClose, onDelete = if (isNew) null else ({
+            ask = Asking(tr("Delete this target?"), tr("Delete")) { scope.launch { runCatching { core.call("deleteTarget", target["id"]!!) }; onClose() } }
         }))
     }
     LaunchedEffect(focusKey, rows) {

@@ -98,7 +98,7 @@ import java.util.Calendar
 @Composable
 fun TopBar(title: String, subtitle: String? = null, onBack: (() -> Unit)?, right: (@Composable () -> Unit)? = null, side: Dp = 48.dp) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(side)) { if (onBack != null) RoundIconButton("Back", onBack) { Chevron() } }
+        Box(Modifier.width(side)) { if (onBack != null) RoundIconButton(tr("Back"), onBack) { Chevron() } }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
             if (subtitle != null) Text(subtitle, color = C.muted, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1)
@@ -130,7 +130,7 @@ fun ScreenFrame(
 
 /** The web's `.list li`: a panel card; tapped, `onClick`. With `onDelete`, a trash button on its right. */
 @Composable
-fun ListCard(onClick: (() -> Unit)?, onDelete: (() -> Unit)? = null, deleteLabel: String = "Delete", content: @Composable ColumnScope.() -> Unit) {
+fun ListCard(onClick: (() -> Unit)?, onDelete: (() -> Unit)? = null, deleteLabel: String = tr("Delete"), content: @Composable ColumnScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
@@ -195,7 +195,7 @@ fun TrashIcon(color: Color = C.muted) = Canvas(Modifier.size(18.dp)) {
 @Composable
 fun MacroText(m: MacroLine?, size: TextUnit = 13.sp) {
     if (m == null) return
-    if (!m.ok) return Text("can't compute (unit conversion missing?)", color = C.warn, fontSize = size)
+    if (!m.ok) return Text(tr("can't compute (unit conversion missing?)"), color = C.warn, fontSize = size)
     Text(macroString(m), fontSize = size, color = C.text)
 }
 
@@ -215,10 +215,10 @@ fun macroString(m: MacroLine): AnnotatedString = buildAnnotatedString {
 fun DetailsDropdown(rows: List<DetailRow>) {
     var open by remember { mutableStateOf(false) }
     Column {
-        Text("${if (open) "▾" else "▸"} Details", Modifier.clickable { open = !open }.padding(vertical = 4.dp), color = C.accent, fontWeight = FontWeight.Medium)
+        Text("${if (open) "▾" else "▸"} ${tr("Details")}", Modifier.clickable { open = !open }.padding(vertical = 4.dp), color = C.accent, fontWeight = FontWeight.Medium)
         if (open) {
             Column(Modifier.padding(top = 4.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                if (rows.isEmpty()) Text("No nutrients known", color = C.muted, fontSize = 14.sp)
+                if (rows.isEmpty()) Text(tr("No nutrients known"), color = C.muted, fontSize = 14.sp)
                 rows.forEachIndexed { i, r ->
                     if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -268,10 +268,10 @@ fun SheetTitle(text: String) = Text(text, color = C.text, fontSize = 18.sp, font
 
 /** `.row.actions`: Delete on the left (if any), then Cancel and the main button. */
 @Composable
-fun SheetActions(save: String, onSave: () -> Unit, onCancel: () -> Unit, onDelete: (() -> Unit)? = null, enabled: Boolean = true, deleteLabel: String = "Delete") {
+fun SheetActions(save: String, onSave: () -> Unit, onCancel: () -> Unit, onDelete: (() -> Unit)? = null, enabled: Boolean = true, deleteLabel: String = tr("Delete")) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onDelete != null) PillButton(deleteLabel, onDelete, Modifier.weight(if (deleteLabel.length > 8) 1.5f else 1f), bg = C.danger, fg = Color.White, padding = PaddingValues(vertical = 12.dp))
-        PillButton("Cancel", onCancel, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(vertical = 12.dp))
+        PillButton(tr("Cancel"), onCancel, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(vertical = 12.dp))
         PillButton(save, onSave, Modifier.weight(1f), enabled = enabled, padding = PaddingValues(vertical = 12.dp))
     }
 }
@@ -413,7 +413,7 @@ fun PickerRow(active: Boolean, onPick: () -> Unit, content: @Composable () -> Un
  * components.jsx ItemPicker: one search box over every food. Focused, it lists what `search` finds for what's typed
  * (the web app's own ranking, core.js foodSearch), each with its kcal per 100 g if the config says so; tapping one
  * (or the keyboard's Done, for the first) picks it. `onCreate`: a + beside it, to make a new food from what's typed.
- * `onRegister`: "+ register food" right under it (above the matches), likewise.
+ * `onRegister`: tr("+ register food") right under it (above the matches), likewise.
  */
 @Composable
 fun FoodPicker(
@@ -439,19 +439,19 @@ fun FoodPicker(
     LaunchedEffect(hits, query != null) { if (query != null) { delay(150); view.bringIntoView() } }
     Column(Modifier.bringIntoViewRequester(view)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextBox(query ?: picked?.label ?: "", { query = it }, Modifier.weight(1f), placeholder = "Search foods…", bg = bg,
+            TextBox(query ?: picked?.label ?: "", { query = it }, Modifier.weight(1f), placeholder = tr("Search foods…"), bg = bg,
                 onFocus = { query = if (it) "" else null }, onDone = { hits.firstOrNull()?.let(::pick) ?: focus.clearFocus() })
-            if (onCreate != null) RoundIconButton("New food", { onCreate((query ?: "").trim()) }) { Text("+", color = C.accent, fontSize = 22.sp) }
+            if (onCreate != null) RoundIconButton(tr("New food"), { onCreate((query ?: "").trim()) }) { Text("+", color = C.accent, fontSize = 22.sp) }
         }
-        if (onRegister != null) Text("+ register food", Modifier.clickable { onRegister((query ?: "").trim()) }.padding(start = 12.dp, top = 6.dp, bottom = 2.dp),
+        if (onRegister != null) Text(tr("+ register food"), Modifier.clickable { onRegister((query ?: "").trim()) }.padding(start = 12.dp, top = 6.dp, bottom = 2.dp),
             color = C.accent, fontWeight = FontWeight.Medium)
         if (query == null) picked?.made?.let { Box(Modifier.padding(start = 12.dp, top = 6.dp)) { Tag(it) } }
-        else PickerList(hits.size, "No match") { i ->
+        else PickerList(hits.size, tr("No match")) { i ->
             val f = hits[i]
             PickerRow(i == 0, { pick(f) }) {
                 Text(buildAnnotatedString {
                     append(f.label)
-                    if (f.recipe) withStyle(SpanStyle(color = C.muted, fontSize = 13.sp)) { append(" · recipe") }
+                    if (f.recipe) withStyle(SpanStyle(color = C.muted, fontSize = 13.sp)) { append(" · ${tr("recipe")}") }
                     if (f.per100 != null) withStyle(SpanStyle(color = C.muted, fontSize = 13.sp)) { append(" · ${f.per100}") }
                 }, color = C.text)
             }
@@ -466,7 +466,7 @@ fun FoodPicker(
  */
 @Composable
 fun UnitCombo(units: List<String>?, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, bg: Color = C.panel) {
-    if (units == null) return TextBox("", {}, modifier, placeholder = "pick a food first", enabled = false, bg = bg)
+    if (units == null) return TextBox("", {}, modifier, placeholder = tr("pick a food first"), enabled = false, bg = bg)
     var open by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val q = value.trim().lowercase()
@@ -474,9 +474,9 @@ fun UnitCombo(units: List<String>?, value: String, onChange: (String) -> Unit, m
     val view = remember { BringIntoViewRequester() }
     LaunchedEffect(open) { if (open) { delay(150); view.bringIntoView() } }
     Column(modifier.bringIntoViewRequester(view)) {
-        TextBox(value, onChange, placeholder = units.firstOrNull() ?: "unit", bg = bg, capitalize = false, onFocus = { open = it },
+        TextBox(value, onChange, placeholder = units.firstOrNull() ?: tr("unit"), bg = bg, capitalize = false, onFocus = { open = it },
             onDone = { matches.firstOrNull()?.let(onChange); focus.clearFocus() })
-        if (open) PickerList(matches.size, "No conversion to “$value” for this food") { i ->
+        if (open) PickerList(matches.size, tr("No conversion to “{unit}” for this food", "unit" to value)) { i ->
             PickerRow(i == 0, { onChange(matches[i]); focus.clearFocus() }) { Text(matches[i], color = C.text) }
         }
     }
@@ -505,19 +505,19 @@ fun EntryErrorChip(pct: String, onChange: (Double) -> Unit, bg: Color = C.panel)
     LaunchedEffect(Unit) { requester.requestFocus() }
 }
 
-/** components.jsx AttributesEditor: key and value rows, "+ attribute". */
+/** components.jsx AttributesEditor: key and value rows, tr("+ attribute"). */
 @Composable
 fun AttributesEditor(value: List<Pair<String, String>>, onChange: (List<Pair<String, String>>) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         value.forEachIndexed { i, (k, v) ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Not capitalized: keys and values are mostly lowercase ("size: small").
-                TextBox(k, { t -> onChange(value.mapIndexed { j, p -> if (j == i) t to p.second else p }) }, Modifier.weight(1f), placeholder = "key", capitalize = false)
-                TextBox(v, { t -> onChange(value.mapIndexed { j, p -> if (j == i) p.first to t else p }) }, Modifier.weight(1f), placeholder = "value", capitalize = false)
-                RoundIconButton("Remove", { onChange(value.filterIndexed { j, _ -> j != i }) }) { Text("×", color = C.text, fontSize = 20.sp) }
+                TextBox(k, { t -> onChange(value.mapIndexed { j, p -> if (j == i) t to p.second else p }) }, Modifier.weight(1f), placeholder = tr("key"), capitalize = false)
+                TextBox(v, { t -> onChange(value.mapIndexed { j, p -> if (j == i) p.first to t else p }) }, Modifier.weight(1f), placeholder = tr("value"), capitalize = false)
+                RoundIconButton(tr("Remove"), { onChange(value.filterIndexed { j, _ -> j != i }) }) { Text("×", color = C.text, fontSize = 20.sp) }
             }
         }
-        Text("+ attribute", Modifier.clickable { onChange(value + ("" to "")) }.padding(vertical = 4.dp), color = C.accent, fontWeight = FontWeight.Medium)
+        Text(tr("+ attribute"), Modifier.clickable { onChange(value + ("" to "")) }.padding(vertical = 4.dp), color = C.accent, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -542,7 +542,7 @@ fun DateTimeBox(value: String, onChange: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         TextBox(text, { t -> text = t; parseDateTime(t)?.let(onChange) }, Modifier.weight(1f), placeholder = "YYYY-MM-DD HH:MM",
             numeric = true, invalid = parseDateTime(text) == null, onFocus = { if (!it) text = value.replace('T', ' ') })
-        SmallIconButton("Pick date and time", {
+        SmallIconButton(tr("Pick date and time"), {
             val cur = parseDateTime(value) ?: value
             val (date, time) = cur.split('T').let { it[0] to it.getOrElse(1) { "12:00" } }
             pickDate(context, date) { d ->
@@ -615,7 +615,7 @@ fun SelectBox(label: String, options: List<app.foodtracker.SelectOption>, value:
         androidx.compose.ui.window.Dialog({ open = false }) {
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(24.dp)).background(C.bg).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (searchable) TextBox(q, { q = it }, placeholder = "Search…")
+                if (searchable) TextBox(q, { q = it }, placeholder = tr("Search…"))
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     var group: String? = null
                     for (o in shown) {
@@ -623,7 +623,7 @@ fun SelectBox(label: String, options: List<app.foodtracker.SelectOption>, value:
                         group = o.group
                         PickerRow(o.value == value, { onChange(o.value); open = false }) { Text(o.label, color = C.text) }
                     }
-                    if (shown.isEmpty()) Text("No match", Modifier.padding(14.dp), color = C.muted)
+                    if (shown.isEmpty()) Text(tr("No match"), Modifier.padding(14.dp), color = C.muted)
                 }
             }
         }
@@ -631,7 +631,7 @@ fun SelectBox(label: String, options: List<app.foodtracker.SelectOption>, value:
 }
 
 /**
- * components.jsx NutrientAdder: "+ add nutrient…", dashed; typing filters the options (every word; labels starting
+ * components.jsx NutrientAdder: tr("+ add nutrient…"), dashed; typing filters the options (every word; labels starting
  * with the text first). Tap one, or Done for the first.
  */
 @Composable
@@ -647,9 +647,9 @@ fun NutrientAdder(options: List<app.foodtracker.NutrientOption>, onAdd: (String)
     Column(Modifier.bringIntoViewRequester(view)) {
         Box(Modifier.dashedBorder(C.line, 999.dp).clip(Pill)) {
             TextBox(text, { text = it; open = true }, bg = Color.Transparent, onFocus = { open = it }, onDone = { matches.firstOrNull()?.let { add(it.key) } },
-                placeholder = "+ add nutrient…", placeholderColor = C.accent)
+                placeholder = tr("+ add nutrient…"), placeholderColor = C.accent)
         }
-        if (open) PickerList(matches.size, "No match") { i ->
+        if (open) PickerList(matches.size, tr("No match")) { i ->
             PickerRow(i == 0, { add(matches[i].key) }) {
                 Text(buildAnnotatedString {
                     append(matches[i].label)
