@@ -64,7 +64,7 @@ docker build -f deploy/off/Dockerfile -t track-shit-off .
   `no-cache`. `/backup/*` is relayed to `$BACKUP_UPSTREAM` (default `backup:8080`, the backup service on the
   compose project's network), `/off/*` to `$OFF_UPSTREAM` (default `off:8080`). No volume, no state. Routing is in
   the hash, so no `index.html` fallback.
-- **backup server** (`backup/server.mjs`): encrypted blobs, one per public key plus an inbox, at most 4 MB each
+- **backup server** (`backup/server.mjs`): encrypted blobs, one per public key, at most 4 MB each
   (`MAX_BYTES`). Keep
   `/data` on a volume. Invite codes are made by hand: `node server.mjs invite <name>` in the container prints a
   single-use code; `list` and `remove <key>` too.

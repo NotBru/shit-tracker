@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-11-16 | [Backup inbox removed (Android 0.2.8)](2026-11-16-inbox-removed.md) | accepted |
 | 2026-11-15 | [Android port: the native screens in Spanish, the homescreen's EN \| ES button (Android 0.2.7)](2026-11-15-android-spanish.md) | accepted |
 | 2026-11-15 | [Merge conflicts: the list shows temp notes and one-sided fields; devices send the server a copy (Android 0.2.6)](2026-11-15-conflict-list-copies.md) | accepted |
 | 2026-11-15 | [Per-nutrient ± typed on a food (proposal)](2026-11-15-manual-uncertainties.md) | proposed |
@@ -92,7 +93,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 | 2026-10-28 | [Deploy: the backup server in compose, beside the web app](2026-10-28-deploy-compose.md) | accepted |
 | 2026-10-28 | [App version: build date on the homescreen, behind a Config switch](2026-10-28-app-version.md) | accepted |
 | 2026-10-28 | [Backup sync: three-way merge against the last synced copy; random ids; sync icon](2026-10-28-sync.md) | accepted; icon while syncing superseded by [sync-yellow](2026-10-29-sync-yellow.md) |
-| 2026-10-27 | [log-food skill: Claude logs meals into the app through the backup's inbox](2026-10-27-log-food.md) | accepted; inbox push superseded by [log-food-sync](2026-10-29-log-food-sync.md) |
+| 2026-10-27 | [log-food skill: Claude logs meals into the app through the backup's inbox](2026-10-27-log-food.md) | accepted; inbox push superseded by [log-food-sync](2026-10-29-log-food-sync.md); inbox removed in [inbox-removed](2026-11-16-inbox-removed.md) |
 | 2026-10-27 | [Import: merge into the current data, or replace it](2026-10-27-import-merge.md) | accepted |
 | 2026-10-27 | [Backup: change the secret, signed by the old key; deploy and update steps](2026-10-27-backup-rotate.md) | accepted |
 | 2026-10-27 | [Encrypted backup: invite codes, one blob per public key, secret by QR link](2026-10-27-backup.md) | accepted |

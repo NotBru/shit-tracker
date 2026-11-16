@@ -115,7 +115,6 @@ fun BackupScreen(core: Core, sync: SyncStatus?, linked: String?) {
                 append(" " + tr("It syncs by itself with the other devices on this secret while the app is open: a few seconds after a change, every 15 minutes, and when you come back to the app."))
             }
         }, fontSize = 13.sp)
-        v.inbox?.let { Muted(it, size = 13.sp) }
         if (v.conflicts > 0) Conflicts(core, v, refresh, busy) { i, side -> act("backupResolve", JsonPrimitive(i), JsonPrimitive(side)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton(tr("Sync now"), { act("backupSync") }, enabled = !busy && v.conflicts == 0)

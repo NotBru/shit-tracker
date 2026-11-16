@@ -14,10 +14,6 @@
 // encrypted under the new secret, signed by both keys. The old key is left as a tombstone, so devices still on it are
 // told why it stopped working.
 //
-// Each key also has an inbox, at most one blob too: batches of entries pushed from elsewhere (Claude's log-food skill),
-// which the app merges in and then clears. GET, PUT and DELETE /backup/<key>/inbox, compare-and-swap on its version.
-// A key change drops it (it's encrypted under the old secret; the app takes it in first).
-//
 // And files: pictures of the app's temp notes, kept out of the backup so it stays small. Each is encrypted on its own
 // and put once under an id the app picks: PUT, GET and DELETE /backup/<key>/files/<id>. They're deleted 10 days after
 // their upload (the notes they belong to last a week), and a key holds at most 200 MB of them. A key change drops them
@@ -27,7 +23,7 @@
 // data and the backup it got, encrypted like the backup) under an id it picks: PUT /backup/<key>/conflicts/<id>, GET
 // it back, GET /backup/<key>/conflicts lists them (newest first). Only the newest 2 are kept; a key change drops them.
 //
-// Data: invites/<code> (unused, holds the name), used/<code>, keys/<key>.json, blobs/<key>, blobs/<key>.inbox,
+// Data: invites/<code> (unused, holds the name), used/<code>, keys/<key>.json, blobs/<key>,
 // blobs/<key>.files/<id>, blobs/<key>.conflicts/<id>. One file per thing, written by rename, so the CLI and the server never race on a shared file.
 import http from 'node:http'
 import crypto from 'node:crypto'
@@ -60,7 +56,6 @@ function writeAtomic(file, data) {
 }
 const metaFile = (key) => path.join(dir('keys'), `${key}.json`)
 const blobFile = (key) => path.join(dir('blobs'), key)
-const inboxFile = (key) => path.join(dir('blobs'), `${key}.inbox`)
 const filesDir = (key) => path.join(dir('blobs'), `${key}.files`)
 const copiesDir = (key) => path.join(dir('blobs'), `${key}.conflicts`)
 
@@ -159,7 +154,6 @@ function rotate(req, key, next, body) {
   writeAtomic(metaFile(next), JSON.stringify({ name: m.name, created: m.created, version, size: body.length, updated: now }))
   writeAtomic(metaFile(key), JSON.stringify({ name: m.name, rotated: now }))
   fs.rmSync(blobFile(key), { force: true })
-  fs.rmSync(inboxFile(key), { force: true })
   fs.rmSync(filesDir(key), { recursive: true, force: true })
   fs.rmSync(copiesDir(key), { recursive: true, force: true })
   return [200, { version }]
@@ -178,33 +172,6 @@ function download(req, res, key, body) {
     'X-Updated': m.updated,
   })
   res.end(unchanged ? undefined : fs.readFileSync(blobFile(key)))
-}
-
-// The inbox: like the backup (one blob, compare-and-swap on `inboxVersion`), plus DELETE once it's been taken in.
-function inbox(req, res, key, body) {
-  const m = meta(key)
-  const prev = verify(req, key, body)
-  const current = m.inboxVersion ?? ''
-  if (req.method === 'GET') {
-    if (!current) throw new HttpError(404, 'The inbox is empty.')
-    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Version': current })
-    res.end(fs.readFileSync(inboxFile(key)))
-    return
-  }
-  if (prev !== current) throw new HttpError(409, 'The inbox changed meanwhile.', { version: current })
-  if (req.method === 'PUT') {
-    const version = sha256(body).subarray(0, 16).toString('base64url')
-    writeAtomic(inboxFile(key), body)
-    writeAtomic(metaFile(key), JSON.stringify({ ...m, inboxVersion: version, inboxSize: body.length }))
-    return [200, { version }]
-  }
-  if (req.method === 'DELETE') {
-    fs.rmSync(inboxFile(key), { force: true })
-    const { inboxVersion, inboxSize, ...rest } = m
-    writeAtomic(metaFile(key), JSON.stringify(rest))
-    return [200, { ok: true }]
-  }
-  throw new HttpError(405, 'Method not allowed.')
 }
 
 // Files: put once, read, deleted. No versions: an id names one file for good.
@@ -291,9 +258,8 @@ async function handle(req, res) {
   const body = await readBody(req)
   if (isFile) return file(req, res, key, parts[4], body)
   if (isCopy || next === 'conflicts') return conflictCopy(req, res, key, parts[4], body)
-  if (next === 'inbox') return inbox(req, res, key, body)
   if (req.method === 'POST' && next) return rotate(req, key, next, body)
-  if (next) throw new HttpError(405, 'Method not allowed.')
+  if (next) throw new HttpError(404, 'Not found.') // also /inbox, removed: apps from before 0.2.8 read a 404 as empty
   if (req.method === 'POST' && key === 'keys') return register(req, body)
   if (req.method === 'PUT') return upload(req, key, body)
   if (req.method === 'GET') return download(req, res, key, body)
@@ -344,13 +310,12 @@ else if (cmd === 'invite' && arg) {
       continue
     }
     const size = m.size == null ? 'empty' : `${Math.ceil(m.size / 1024)} KB`
-    const inbox = m.inboxVersion ? '  inbox waiting' : ''
     const fd = filesDir(f.slice(0, -5))
     const names = fs.existsSync(fd) ? fs.readdirSync(fd) : []
     const files = names.length ? `  ${names.length} files, ${Math.ceil(names.reduce((a, n) => a + fs.statSync(path.join(fd, n)).size, 0) / 1024)} KB` : ''
     const n = copiesOf(f.slice(0, -5)).length
     const copies = n ? `  ${n} conflict copies` : ''
-    console.log(`key  ${f.slice(0, -5)}  ${m.name}  ${size}  last upload ${m.updated ?? 'never'}${inbox}${files}${copies}`)
+    console.log(`key  ${f.slice(0, -5)}  ${m.name}  ${size}  last upload ${m.updated ?? 'never'}${files}${copies}`)
   }
 } else if (cmd === 'remove' && arg) {
   const keys = fs.readdirSync(dir('keys')).filter((f) => f.endsWith('.json') && f.startsWith(arg))
@@ -361,7 +326,6 @@ else if (cmd === 'invite' && arg) {
   const key = keys[0].slice(0, -5)
   fs.rmSync(metaFile(key))
   fs.rmSync(blobFile(key), { force: true })
-  fs.rmSync(inboxFile(key), { force: true })
   fs.rmSync(filesDir(key), { recursive: true, force: true })
   fs.rmSync(copiesDir(key), { recursive: true, force: true })
   console.log(`Removed ${key}`)

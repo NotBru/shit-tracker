@@ -248,9 +248,6 @@ export default function Backup({ secret: linked }) {
             {t('It syncs by itself with the other devices on this secret while the app is open: a few seconds after a change, every 15 minutes, and when you come back to the app.')}
           </span>
         </p>
-        {state.inbox && (
-          <p className="small muted">{plural(state.inbox.entries, 'Took in {n} consumption from the inbox {when}.', 'Took in {n} consumptions from the inbox {when}.', { when: formatDateTime(state.inbox.at) })}</p>
-        )}
         <Conflicts count={state.conflicts} />
         <div className="row">
           <button disabled={busy || !!state.conflicts} onClick={() => act(sync)}>{t('Sync now')}</button>

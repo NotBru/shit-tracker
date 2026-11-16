@@ -1021,14 +1021,13 @@ async function backupAct(f) {
   }
 }
 
-/** screens/Backup.jsx: off, or the status line, the inbox note, the conflicts' count. The secret only when asked. */
+/** screens/Backup.jsx: off, or the status line, the conflicts' count. The secret only when asked. */
 export function backup() {
   const s = getState()
   if (!s) return { on: false }
   return {
     on: true,
     status: statusText(s), synced: status(s) === 'synced',
-    inbox: s.inbox ? plural(s.inbox.entries, 'Took in {n} consumption from the inbox {when}.', 'Took in {n} consumptions from the inbox {when}.', { when: formatDateTime(s.inbox.at) }) : null,
     conflicts: s.conflicts ?? 0,
     conflictLabel: conflictLabelShown(),
   }

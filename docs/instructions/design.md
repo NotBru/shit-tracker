@@ -187,7 +187,7 @@ shared.
 - Food database: reference databases (a switch each); calories in food searches (switch, on by default)
 - Backup: encrypted on the device, one blob per public key on the server; a invite code to start. The secret moves
   to other devices as a QR link or text, and can be changed (signed by the old key).
-  An inbox beside it takes entries pushed from elsewhere; the app merges them in. Claude's log-food skill syncs as
+  Claude's log-food skill syncs as
   one more device: it adds, changes and deletes consumptions, foods, recipes and body measurements, changes targets, and reads temp
   notes. Temp notes' pictures are encrypted files of their own beside the backup, deleted by the server after 10 days.
   Devices on one secret sync (same users, same config but the selected user and language): each keeps the last synced backup and

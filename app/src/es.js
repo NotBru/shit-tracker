@@ -577,8 +577,6 @@ export default {
   'Invite code': 'Código de invitación',
   'Start': 'Empezar',
   'It syncs by itself with the other devices on this secret while the app is open: a few seconds after a change, every 15 minutes, and when you come back to the app.': 'Se sincroniza solo con los otros dispositivos de este secreto mientras la app está abierta: unos segundos después de un cambio, cada 15 minutos, y cuando volvés a la app.',
-  'Took in {n} consumption from the inbox {when}.': 'Se tomó {n} consumo de la bandeja de entrada el {when}.',
-  'Took in {n} consumptions from the inbox {when}.': 'Se tomaron {n} consumos de la bandeja de entrada el {when}.',
   'Sync now': 'Sincronizar ahora',
   'Secret': 'Secreto',
   'Anyone with it can read and replace this backup. Keep a copy somewhere safe, and use it to restore on another device.': 'Cualquiera que lo tenga puede leer y reemplazar este backup. Guardá una copia en un lugar seguro, y usala para restaurar en otro dispositivo.',
@@ -607,7 +605,6 @@ export default {
   'Pick a side for each merge conflict first.': 'Primero elegí un lado en cada conflicto.',
   'Another device backed up just now: try again.': 'Otro dispositivo acaba de hacer backup: probá de nuevo.',
   'Nothing has been backed up with this secret yet.': 'Todavía no se hizo ningún backup con este secreto.',
-  "The inbox holds something this app didn't make.": 'La bandeja de entrada tiene algo que esta app no hizo.',
   'database': 'base',
   // —— end ——
   // Android's own screens (android/, through core.js language)

@@ -10,9 +10,6 @@
 // they're uploaded; if not, the backup's changes since the base are merged in first (sync.js). Uploads are
 // compare-and-swap on the version: another device's upload in between means merging again.
 //
-// Beside the backup, each key has an inbox: batches of entries pushed from elsewhere (Claude's log-food skill), merged
-// into this device's data (db.js mergeTables) and then cleared. Merging the same batch twice changes nothing.
-//
 // Temp notes' pictures aren't in the backup's data (they'd outgrow it): each is a file of its own on the server,
 // encrypted under the same secret, uploaded before the notes that name them and fetched after (Files, below).
 //
@@ -28,7 +25,7 @@ const request = (method, path, opts) => signedRequest('', method, path, opts)
 // --- State on this device ---------------------------------------------------
 // { secret, at (last sync or check that reached the backup), syncing, pending (changes here not in the backup yet),
 //   unreachable (the server didn't answer twice in a row),
-//   conflicts (how many rows wait for the user), error, inbox: {at, entries} (last merged) }
+//   conflicts (how many rows wait for the user), error }
 
 const listeners = new Set()
 export function getState() {
@@ -183,7 +180,7 @@ async function syncRound(keys) {
 let running = null
 let again = false
 let marked = false // `pending` set since the last sync
-/** Takes in the inbox, then syncs; not while conflicts wait for the user. One at a time; asked meanwhile, once more. */
+/** Syncs; not while conflicts wait for the user. One at a time; asked meanwhile, once more. */
 export function sync() {
   if (running) {
     again = true
@@ -194,7 +191,6 @@ export function sync() {
     if (!s || s.conflicts) return
     patchState({ syncing: true })
     try {
-      await quietly(pullInbox)
       const keys = await keysOf(s.secret)
       await pushFiles(keys)
       for (let round = 1; !(await syncRound(keys)); round++) {
@@ -284,7 +280,7 @@ export function syncSoon(ms = 3000) {
  * everywhere (devices still on it are told so).
  */
 export async function changeSecret() {
-  // The inbox is encrypted under the old secret and dropped with it: take it in first, with the backup's changes.
+  // The backup's changes first: the move uploads this device's data.
   await sync()
   const s = getState()
   if (s.conflicts) throw new Error('Pick a side for each merge conflict first.')
@@ -358,38 +354,6 @@ async function sendConflictCopy(keys, copy) {
   } catch (e) {
     console.warn('Conflict copy not uploaded:', e)
   }
-}
-
-// --- Inbox --------------------------------------------------------------------
-
-/**
- * Merges the inbox's batches into this device's data, then clears it, if nothing was added meanwhile (else the next
- * run merges again, which skips what's already here). Returns how many consumptions came in.
- */
-export async function pullInbox() {
-  const s = getState()
-  if (!s) return 0
-  const keys = await keysOf(s.secret)
-  let res
-  try {
-    res = await request('GET', `/backup/${keys.id}/inbox`, { keys })
-  } catch (e) {
-    if (e.status === 404) return 0
-    throw e
-  }
-  const version = res.headers.get('X-Version')
-  const inbox = JSON.parse(await decrypt(keys.aesKey, new Uint8Array(await res.arrayBuffer())))
-  if (inbox.app !== 'food-tracker-inbox') throw new Error("The inbox holds something this app didn't make.")
-  let entries = 0
-  for (const batch of inbox.batches) {
-    await importAll(JSON.stringify(batch.data), { merge: true })
-    entries += batch.data.tables.logs?.length ?? 0
-  }
-  await request('DELETE', `/backup/${keys.id}/inbox`, { keys, prev: version }).catch((e) => {
-    if (e.status !== 409) throw e
-  })
-  patchState({ inbox: { at: new Date().toISOString(), entries } })
-  return entries
 }
 
 // --- Files (temp notes' pictures) --------------------------------------------------

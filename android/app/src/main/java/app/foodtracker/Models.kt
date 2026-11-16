@@ -591,7 +591,6 @@ data class BackupView(
     val on: Boolean,
     val status: String? = null,
     val synced: Boolean = false,
-    val inbox: String? = null,
     val conflicts: Int = 0,
     val conflictLabel: Boolean = true,
 )
