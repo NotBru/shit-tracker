@@ -162,7 +162,7 @@ Notes, latest first: text and pictures (one or many, from the camera or the gall
 with when the note was made. Deleted a week after that, automatically. Synced; Claude's log-food skill reads them (the main use).
 A tapped picture fills the screen; left/right keys or a swipe go through the note's other pictures.
 A note can be marked done (taken care of), by hand or by the skill once it has logged it; the skill skips done notes.
-A new note doesn't open the keyboard on a phone. Save closes it at once: saving and syncing happen behind.
+A new note doesn't open the keyboard on a phone. Save closes it at once, even with a picture still being read: saving and syncing happen behind.
 
 ### Users screen
 

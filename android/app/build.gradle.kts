@@ -16,8 +16,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Each port: the patch number and versionCode both go up by one (README, Re-porting).
-        versionCode = 11
-        versionName = "0.2.9"
+        versionCode = 12
+        versionName = "0.2.10"
     }
 
     // The release key: ../.secrets/android-release.properties (outside git; keep a copy of it and the .p12 it names).
@@ -34,6 +34,8 @@ android {
     }
 
     buildTypes {
+        // Installs beside the published app, with its own data: a test build never touches the real one's.
+        debug { applicationIdSuffix = ".debug" }
         release {
             isMinifyEnabled = false
             // Installing a newer APK over the old one keeps the app's data only if both are signed with this key.

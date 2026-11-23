@@ -61,8 +61,10 @@ import app.foodtracker.js
 import app.foodtracker.jsOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -76,6 +78,16 @@ import kotlin.math.abs
 fun interface PicturePicker {
     fun pick(camera: Boolean, onPicked: (List<Pair<String, String>>) -> Unit)
 }
+
+/** db.js makeId: the time in base 36, then 8 random characters (a picture's id once saved). */
+private fun makeId(): String {
+    val rnd = java.security.SecureRandom()
+    return System.currentTimeMillis().toString(36).padStart(9, '0') + (1..8).joinToString("") { rnd.nextInt(36).toString(36) }
+}
+
+/** core.js notePick's answer for one picture: `error` if it couldn't be read as one. */
+@Serializable
+private data class PickedPic(val key: String, val name: String? = null, val error: String? = null)
 
 /** The pictures shown, decoded once: a note's pictures don't change (a new one gets a new id). */
 private object Pictures {
@@ -163,24 +175,35 @@ private fun NoteEditor(note: JsonObject, row: NoteRow?, core: Core, picker: Pict
     var text by remember(note) { mutableStateOf((note["text"] as? JsonPrimitive)?.contentOrNull ?: "") }
     var done by remember(note) { mutableStateOf((note["done"] as? JsonPrimitive)?.contentOrNull == "true") }
     var pics by remember(note) { mutableStateOf(row?.pics ?: emptyList()) }
-    var busy by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf<Asking?>(null) }
     val scope = rememberCoroutineScope()
+    // Picked pictures show at once as "…" while the web app reads and shrinks them; Save doesn't wait for that (a slow
+    // sync can keep the web app busy for a while): the save, sent after the pick, waits for them there (core.js).
     fun pick(camera: Boolean) = picker.pick(camera) { files ->
         if (files.isEmpty()) return@pick
-        busy = true
-        scope.launch {
+        val picked = files.map { (url, name) -> Triple(url, name, makeId()) }
+        pics = pics + picked.map { NotePic(key = it.third, name = it.second, have = false) }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             runCatching {
-                core.get(ListSerializer(NotePic.serializer()), "notePick", jsOf(files.map { (url, name) -> mapOf("url" to url, "name" to name) }))
-            }.onSuccess { pics = pics + it }.onFailure { ask = Asking(it.message ?: tr("Couldn't add it.")) }
-            busy = false
+                core.get(ListSerializer(PickedPic.serializer()), "notePick", jsOf(picked.map { (url, name, key) -> mapOf("url" to url, "name" to name, "key" to key) }))
+            }.onSuccess { done ->
+                val byKey = done.associateBy { it.key }
+                pics = pics.mapNotNull { p -> byKey[p.key]?.let { d -> if (d.error != null) null else p.copy(have = true) } ?: p }
+                done.mapNotNull { it.error }.takeIf { it.isNotEmpty() }?.let { ask = Asking(it.joinToString("\n")) }
+            }.onFailure { e ->
+                val keys = picked.map { it.third }.toSet()
+                pics = pics.filterNot { it.key in keys }
+                ask = Asking(e.message ?: tr("Couldn't add it."))
+            }
         }
     }
     fun save() {
         if (text.isBlank() && pics.isEmpty()) { ask = Asking(tr("Write something or add a picture.")); return }
-        val args = arrayOf(note, JsonPrimitive(text), JsonPrimitive(done), bridgeJson.encodeToJsonElement(ListSerializer(NotePic.serializer()), pics))
+        val args = arrayOf(note, JsonPrimitive(text), JsonPrimitive(done), bridgeJson.encodeToJsonElement(ListSerializer(NotePic.serializer()), pics),
+            JsonPrimitive(System.currentTimeMillis()))
         onClose()
-        saving.launch {
+        // Sent before anything else can run: closing the editor (or leaving the screen) can't drop it.
+        saving.launch(start = CoroutineStart.UNDISPATCHED) {
             val r = runCatching { core.get(SaveReply.serializer(), "saveNote", *args) }.getOrElse { SaveReply(alert = tr("Couldn't save the note: {error}", "error" to it.message)) }
             r.alert?.let(onFailed)
         }
@@ -201,11 +224,11 @@ private fun NoteEditor(note: JsonObject, row: NoteRow?, core: Core, picker: Pict
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton("📷 " + tr("Camera"), { pick(true) }, Modifier.weight(1f), bg = C.panel, fg = C.text, enabled = !busy)
-            PillButton("🖼️ " + tr("Gallery"), { pick(false) }, Modifier.weight(1f), bg = C.panel, fg = C.text, enabled = !busy)
+            PillButton("📷 " + tr("Camera"), { pick(true) }, Modifier.weight(1f), bg = C.panel, fg = C.text)
+            PillButton("🖼️ " + tr("Gallery"), { pick(false) }, Modifier.weight(1f), bg = C.panel, fg = C.text)
         }
         SwitchRow(tr("Done"), tr("Taken care of: logged, or nothing to log. The log-food skill skips it, and marks the notes it logs."), done) { done = it }
-        SheetActions(if (busy) "…" else tr("Save"), ::save, onClose, enabled = !busy, onDelete = if (isNew) null else ({
+        SheetActions(tr("Save"), ::save, onClose, onDelete = if (isNew) null else ({
             ask = Asking(tr("Delete this note?"), tr("Delete")) { scope.launch { runCatching { core.call("deleteNote", note) }; onClose() } }
         }))
     }

@@ -24,9 +24,10 @@ function useObjectUrl(blob) {
 }
 
 /** A picture: its Blob if given (not saved yet), else the stored file `id` (a placeholder until it's synced here). */
-function Picture({ id, blob, name, onClick }) {
-  const stored = useLiveQuery(() => (blob ? null : db.files.get(id)), [id, blob])
+function Picture({ id, blob, name, pending, onClick }) {
+  const stored = useLiveQuery(() => (blob || pending ? null : db.files.get(id)), [id, blob, pending])
   const url = useObjectUrl(blob ?? stored?.blob)
+  if (pending) return <span className="note-pic missing" title={name}>…</span>
   if (!url) return <span className="note-pic missing" title={name ? t('{name}: not on this device yet: it comes with the next sync', { name }) : t('Not on this device yet: it comes with the next sync')}>…</span>
   return <img className="note-pic" src={url} alt={name ?? ''} title={name} onClick={onClick} />
 }
@@ -129,33 +130,58 @@ function NoteEditor({ note, onView, onClose }) {
   const [done, setDone] = useState(!!note.done)
   // A phone's keyboard would cover the Camera and Gallery buttons, often what a note starts with.
   const computer = useComputer()
-  // [{id, name}] stored, or [{key, blob, name}] picked here and not saved yet. `name`: the picked file's name.
+  // [{id, name}] stored, or [{key, blob, name}] picked here and not saved yet ({key, name, pending} while it's being
+  // shrunk). `name`: the picked file's name.
   const [pics, setPics] = useState((note.pictures ?? []).map((id) => ({ id, key: id, name: note.pictureNames?.[id] })))
-  const [busy, setBusy] = useState(false)
+  // key -> the picture shrunk (a promise): Save doesn't wait for it, the save does.
+  const shrinking = useRef(new Map())
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => void (open.current = false)
+  }, [])
   const camera = useRef(null)
   const gallery = useRef(null)
 
-  async function pick(e) {
+  function pick(e) {
     const files = [...(e.target.files ?? [])]
     e.target.value = ''
     if (!files.length) return
-    setBusy(true)
-    try {
-      const picked = []
-      for (const f of files) picked.push({ key: makeId(), blob: await shrink(f), name: f.name || undefined })
-      setPics((p) => [...p, ...picked])
-    } catch (err) {
-      alert(err.message)
-    } finally {
-      setBusy(false)
-    }
+    const picked = files.map((f) => ({ key: makeId(), name: f.name || undefined, pending: true }))
+    setPics((p) => [...p, ...picked])
+    // One at a time: a few phone photos decoded at once can run the page out of memory.
+    let chain = Promise.resolve()
+    picked.forEach((p, i) => {
+      const shrunk = chain.then(() => shrink(files[i]))
+      chain = shrunk.catch(() => {})
+      shrinking.current.set(p.key, shrunk)
+      shrunk.then(
+        (blob) => setPics((ps) => ps.map((q) => (q.key === p.key ? { key: q.key, name: q.name, blob } : q))),
+        (err) => {
+          setPics((ps) => ps.filter((q) => q.key !== p.key))
+          if (open.current) alert(err.message) // closed: the save says so
+        },
+      )
+    })
   }
 
-  // Closes at once: the note is saved (and synced) behind it.
+  // Closes at once: the note is saved (and synced) behind it, once its pictures are shrunk.
   function save() {
     if (!text.trim() && !pics.length) return alert(t('Write something or add a picture.'))
+    const at = new Date().toISOString()
+    const shrunk = shrinking.current
     onClose()
-    saveNote(note, text, done, pics).catch((e) => alert(t("Couldn't save the note: {error}", { error: e.message })))
+    ;(async () => {
+      const ready = []
+      const failed = []
+      for (const p of pics) {
+        if (!p.pending) ready.push(p)
+        else await shrunk.get(p.key).then((blob) => ready.push({ key: p.key, name: p.name, blob }), (e) => failed.push(e.message))
+      }
+      if (!text.trim() && !ready.length) return alert(failed.join('\n'))
+      await saveNote({ ...note, datetime: note.datetime ?? at }, text, done, ready)
+      if (failed.length) alert(failed.join('\n'))
+    })().catch((e) => alert(t("Couldn't save the note: {error}", { error: e.message })))
   }
 
   async function remove() {
@@ -173,15 +199,15 @@ function NoteEditor({ note, onView, onClose }) {
           <div className="note-pics">
             {pics.map((p, i) => (
               <span key={p.key} className="note-pic-wrap">
-                <Picture id={p.id} blob={p.blob} name={p.name} onClick={() => onView({ pics: pics.map((q) => (q.blob ? { blob: q.blob, name: q.name } : { id: q.id, name: q.name })), at: i })} />
+                <Picture id={p.id} blob={p.blob} name={p.name} pending={p.pending} onClick={() => onView({ pics: pics.filter((q) => !q.pending).map((q) => (q.blob ? { blob: q.blob, name: q.name } : { id: q.id, name: q.name })), at: pics.filter((q) => !q.pending).indexOf(p) })} />
                 <button className="icon small" onClick={() => setPics(pics.filter((x) => x !== p))} aria-label={t('Remove picture')}>×</button>
               </span>
             ))}
           </div>
         )}
         <div className="row">
-          <button className="secondary" disabled={busy} onClick={() => camera.current.click()}>📷 {t('Camera')}</button>
-          <button className="secondary" disabled={busy} onClick={() => gallery.current.click()}>🖼️ {t('Gallery')}</button>
+          <button className="secondary" onClick={() => camera.current.click()}>📷 {t('Camera')}</button>
+          <button className="secondary" onClick={() => gallery.current.click()}>🖼️ {t('Gallery')}</button>
         </div>
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
         <input ref={gallery} type="file" accept="image/*" multiple hidden onChange={pick} />
@@ -196,7 +222,7 @@ function NoteEditor({ note, onView, onClose }) {
         <div className="row actions">
           {note.id && <button className="danger" onClick={remove}>{t('Delete')}</button>}
           <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
-          <button disabled={busy} onClick={save}>{busy ? '…' : t('Save')}</button>
+          <button onClick={save}>{t('Save')}</button>
         </div>
       </div>
     </div>

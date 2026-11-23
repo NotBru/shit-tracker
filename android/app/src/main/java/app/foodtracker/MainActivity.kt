@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
         // Earlier shots: the web app has its own copy by now (shrunk, in its database).
         dir.listFiles()?.forEach { it.delete() }
         val file = File(dir, "photo-${System.currentTimeMillis()}.jpg")
-        shot = FileProvider.getUriForFile(this, "app.foodtracker.files", file)
+        shot = FileProvider.getUriForFile(this, "$packageName.files", file)
         takePicture.launch(shot!!)
     }
 

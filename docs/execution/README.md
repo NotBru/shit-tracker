@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-11-23 | [Temp notes: Save doesn't wait for a picture being read; date fields take space and ':' (Android 0.2.10)](2026-11-23-note-pictures-save.md) | accepted |
 | 2026-11-23 | [A typed 0 is exact: no rounding error (Android 0.2.9)](2026-11-23-typed-zero-exact.md) | accepted |
 | 2026-11-16 | [Backup inbox removed (Android 0.2.8)](2026-11-16-inbox-removed.md) | accepted |
 | 2026-11-15 | [Android port: the native screens in Spanish, the homescreen's EN \| ES button (Android 0.2.7)](2026-11-15-android-spanish.md) | accepted |

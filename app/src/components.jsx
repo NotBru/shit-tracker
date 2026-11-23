@@ -137,7 +137,7 @@ export function DateTimeInput({ value, onChange }) {
   const valid = parse(text) != null
   return (
     <span className="datetime">
-      <input value={text} inputMode="numeric" placeholder="YYYY-MM-DD HH:MM" className={valid ? '' : 'invalid'}
+      <input value={text} inputMode="text" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="YYYY-MM-DD HH:MM" className={valid ? '' : 'invalid'}
         onChange={(e) => { setText(e.target.value); const v = parse(e.target.value); if (v) onChange(v) }}
         onBlur={() => setText(shown(value))} />
       <button type="button" className="icon small" aria-label={t('Pick date and time')}

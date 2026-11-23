@@ -432,9 +432,21 @@ export async function labelImage(itemId, logId, pick) {
 // --- Temp notes ---------------------------------------------------------------------------------------------
 // Pictures go to the app as base64 JPEG (notePicture), once each: it keeps them. Picked ones come from the app as
 // addresses it serves (the camera's shot, the gallery's files), are shrunk here as on the web, and wait in `staged`
-// until the note is saved.
+// until the note is saved. The app doesn't wait for that before Save: a save waits for its pictures here (`picking`),
+// so it can't come too early, nor be lost if the app moves on.
 
-const staged = new Map() // key -> {blob, name}
+const staged = new Map() // key -> {blob, name}, or {error} if it couldn't be read as a picture
+const picking = new Map() // key -> {promise, resolve}: settled once that picture is staged
+
+function slot(key) {
+  let s = picking.get(key)
+  if (!s) {
+    let resolve
+    const promise = new Promise((r) => (resolve = r))
+    picking.set(key, (s = { promise, resolve }))
+  }
+  return s
+}
 
 /** screens/Notes.jsx: the user's notes, newest first; `have` says whether a picture is on this device yet. */
 export async function notes() {
@@ -451,14 +463,24 @@ export async function notes() {
   }
 }
 
-/** Pictures picked in the app: [{url, name}] -> [{key, name}], shrunk and waiting for the note's save. */
+/**
+ * Pictures picked in the app: [{url, name, key}] (`key` the app's, so a save can name them before they're ready) ->
+ * [{key, name, error?}], shrunk one at a time and waiting for the note's save.
+ */
 export async function notePick(files) {
   const out = []
   for (const f of files) {
-    const blob = await (await fetch(f.url)).blob()
-    const key = makeId()
-    staged.set(key, { blob: await shrink(Object.assign(blob, { name: f.name })), name: f.name || undefined })
-    out.push({ key, name: f.name || null })
+    const key = f.key ?? makeId()
+    let r
+    try {
+      const blob = await (await fetch(f.url)).blob()
+      r = { blob: await shrink(Object.assign(blob, { name: f.name })), name: f.name || undefined }
+    } catch (e) {
+      r = { error: e.message }
+    }
+    staged.set(key, r)
+    slot(key).resolve()
+    out.push({ key, name: f.name || null, ...(r.error && { error: r.error }) })
   }
   return out
 }
@@ -476,12 +498,26 @@ export async function notePicture(id) {
   return url.slice(url.indexOf(',') + 1)
 }
 
-/** Saves a note: `pics` [{id, name}] stored or [{key, name}] picked. {alert} if there's nothing in it. */
-export async function saveNote(note, text, done, pics) {
-  if (!text.trim() && !pics.length) return { alert: t('Write something or add a picture.') }
-  await putNote(note, text, done, pics.map((p) => (p.key ? { key: p.key, blob: staged.get(p.key)?.blob, name: p.name ?? undefined } : { id: p.id, name: p.name ?? undefined })))
-  for (const p of pics) if (p.key) staged.delete(p.key)
-  return { done: true }
+/**
+ * Saves a note: `pics` [{id, name}] stored or [{key, name}] picked, maybe still being shrunk (it waits for them).
+ * `at`: when Save was tapped (ms), a new note's time. {alert} if there's nothing in it, or a picture couldn't be read
+ * (the rest is saved).
+ */
+export async function saveNote(note, text, done, pics, at = Date.now()) {
+  for (const p of pics) if (p.key) await slot(p.key).promise
+  const bad = pics.filter((p) => p.key && !staged.get(p.key)?.blob)
+  const kept = pics.filter((p) => !bad.includes(p))
+  const failed = bad.map((p) => staged.get(p.key)?.error).filter(Boolean).join('\n')
+  for (const p of bad) forget(p.key)
+  if (!text.trim() && !kept.length) return { alert: failed || t('Write something or add a picture.') }
+  await putNote({ ...note, datetime: note.datetime ?? new Date(at).toISOString() }, text, done,
+    kept.map((p) => (p.key ? { key: p.key, blob: staged.get(p.key).blob, name: p.name ?? undefined } : { id: p.id, name: p.name ?? undefined })))
+  for (const p of kept) if (p.key) forget(p.key)
+  return failed ? { alert: failed } : { done: true }
+}
+const forget = (key) => {
+  staged.delete(key)
+  picking.delete(key)
 }
 
 export const deleteNote = async (note) => dropNote(note)

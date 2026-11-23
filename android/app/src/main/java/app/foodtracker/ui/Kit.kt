@@ -305,6 +305,7 @@ fun TextBox(
     bg: Color = C.panel,
     singleLine: Boolean = true,
     capitalize: Boolean = true,
+    plain: Boolean = false, // a full keyboard without caps or autocorrect (dates: space, ':' and '-' at hand)
     focusRequester: FocusRequester? = null,
     onFocus: (Boolean) -> Unit = {},
     imeAction: ImeAction? = null, // single-line: Next; multi-line: the keyboard's Enter, a newline
@@ -350,8 +351,9 @@ fun TextBox(
         textStyle = textStyle,
         cursorBrush = SolidColor(C.accent),
         keyboardOptions = KeyboardOptions(
-            capitalization = if (capitalize && !decimal && !numeric) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
-            keyboardType = when { decimal -> KeyboardType.Decimal; numeric -> KeyboardType.Number; else -> KeyboardType.Text },
+            capitalization = if (capitalize && !decimal && !numeric && !plain) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
+            autoCorrectEnabled = !plain,
+            keyboardType = when { decimal -> KeyboardType.Decimal; numeric -> KeyboardType.Number; plain -> KeyboardType.Ascii; else -> KeyboardType.Text },
             imeAction = when { onDone != null -> ImeAction.Done; imeAction != null -> imeAction; singleLine -> ImeAction.Next; else -> ImeAction.Default },
         ),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() ?: focus.clearFocus() }),
@@ -532,7 +534,8 @@ fun parseDateTime(t: String): String? {
 }
 
 /**
- * components.jsx DateTimeInput: typed "YYYY-MM-DD HH:MM" (the phone's locale would show another format), marked while
+ * components.jsx DateTimeInput: typed "YYYY-MM-DD HH:MM" on the full keyboard (the number pad has no space or ':'; the
+ * phone's locale would show another format), marked while
  * not a valid date and back to the last valid one when left; 📅 picks it. `value`, `onChange`: "YYYY-MM-DDTHH:MM".
  */
 @Composable
@@ -541,7 +544,7 @@ fun DateTimeBox(value: String, onChange: (String) -> Unit) {
     val context = LocalContext.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         TextBox(text, { t -> text = t; parseDateTime(t)?.let(onChange) }, Modifier.weight(1f), placeholder = "YYYY-MM-DD HH:MM",
-            numeric = true, invalid = parseDateTime(text) == null, onFocus = { if (!it) text = value.replace('T', ' ') })
+            plain = true, invalid = parseDateTime(text) == null, onFocus = { if (!it) text = value.replace('T', ' ') })
         SmallIconButton(tr("Pick date and time"), {
             val cur = parseDateTime(value) ?: value
             val (date, time) = cur.split('T').let { it[0] to it.getOrElse(1) { "12:00" } }
