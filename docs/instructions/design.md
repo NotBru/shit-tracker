@@ -120,7 +120,7 @@ Clicking on nutrients shows a scrollable list of known `key, value` pairs, where
 - Alcohol, caffeine, creatine, water
 
 Every amount should also have a corresponding error (a “Δ” field). If not filled in,
-default to the digits that have been input in the UI. Nutrient values only take the digits Δ; their sampling
+default to the digits that have been input in the UI; a 0 is exact. Nutrient values only take the digits Δ; their sampling
 error comes from the food's category. Every entry of a food shares its error.
 
 Fields not written have their values stored as `NaN` for later inference or whatever.

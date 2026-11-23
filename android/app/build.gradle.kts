@@ -16,8 +16,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Each port: the patch number and versionCode both go up by one (README, Re-porting).
-        versionCode = 10
-        versionName = "0.2.8"
+        versionCode = 11
+        versionName = "0.2.9"
     }
 
     // The release key: ../.secrets/android-release.properties (outside git; keep a copy of it and the .p12 it names).

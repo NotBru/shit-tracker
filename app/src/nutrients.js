@@ -70,6 +70,7 @@ export function normalizeNumber(text) {
 export function deltaFromInput(text) {
   const s = normalizeNumber(text)
   if (!s || Number.isNaN(Number(s))) return NaN
+  if (Number(s) === 0) return 0 // a typed 0 is exact: it implies nothing
   const decimals = s.includes('.') ? s.split('.')[1].length : 0
   return Number((10 ** -decimals).toFixed(decimals))
 }
