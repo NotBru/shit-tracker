@@ -7,3 +7,5 @@
 - Think about the possibility of a “simulation” menu, where you input shit that you're planning on eating and it'll tell you how it'll go
 - Act upon the notes on manually adjustable uncertainties (docs/execution/2026-11-15-manual-uncertainties.md) and on shipping the Argentine database (licences, BEDCA)
 - Datetime fields in the Android app don't let me press space
+- Notes that have hit "save" too soon don't show immediately in the log. They should show immediately in the log.
+- Camera should open default back camera
