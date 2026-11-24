@@ -507,19 +507,26 @@ fun EntryErrorChip(pct: String, onChange: (Double) -> Unit, bg: Color = C.panel)
     LaunchedEffect(Unit) { requester.requestFocus() }
 }
 
-/** components.jsx AttributesEditor: key and value rows, tr("+ attribute"). */
+/** components.jsx AttributesEditor: key and value rows, tr("+ attribute"); the cursor then goes to the new row's key. */
 @Composable
 fun AttributesEditor(value: List<Pair<String, String>>, onChange: (List<Pair<String, String>>) -> Unit) {
+    val keyFocus = remember { HashMap<Int, FocusRequester>() }
+    var focusRow by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(focusRow, value.size) {
+        val i = focusRow ?: return@LaunchedEffect
+        if (i < value.size) { runCatching { keyFocus[i]?.requestFocus() }; focusRow = null }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         value.forEachIndexed { i, (k, v) ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Not capitalized: keys and values are mostly lowercase ("size: small").
-                TextBox(k, { t -> onChange(value.mapIndexed { j, p -> if (j == i) t to p.second else p }) }, Modifier.weight(1f), placeholder = tr("key"), capitalize = false)
+                TextBox(k, { t -> onChange(value.mapIndexed { j, p -> if (j == i) t to p.second else p }) }, Modifier.weight(1f), placeholder = tr("key"), capitalize = false,
+                    focusRequester = keyFocus.getOrPut(i) { FocusRequester() })
                 TextBox(v, { t -> onChange(value.mapIndexed { j, p -> if (j == i) p.first to t else p }) }, Modifier.weight(1f), placeholder = tr("value"), capitalize = false)
                 RoundIconButton(tr("Remove"), { onChange(value.filterIndexed { j, _ -> j != i }) }) { Text("×", color = C.text, fontSize = 20.sp) }
             }
         }
-        Text(tr("+ attribute"), Modifier.clickable { onChange(value + ("" to "")) }.padding(vertical = 4.dp), color = C.accent, fontWeight = FontWeight.Medium)
+        Text(tr("+ attribute"), Modifier.clickable { focusRow = value.size; onChange(value + ("" to "")) }.padding(vertical = 4.dp), color = C.accent, fontWeight = FontWeight.Medium)
     }
 }
 

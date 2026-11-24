@@ -327,7 +327,7 @@ export function AttributesEditor({ value = [], onChange }) {
           <button className="icon" onClick={() => onChange(value.filter((_, k2) => k2 !== i))} aria-label={t('Remove')}>×</button>
         </div>
       ))}
-      <button type="button" className="link" {...pressable(() => onChange([...value, ['', '']]))}>{t('+ attribute')}</button>
+      <button type="button" className="link" {...pressable(() => onChange([...value, ['', '']]), { focusOnClick: true })}>{t('+ attribute')}</button>
     </div>
   )
 }
