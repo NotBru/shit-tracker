@@ -9,3 +9,4 @@
 - Datetime fields in the Android app don't let me press space
 - Notes that have hit "save" too soon don't show immediately in the log. They should show immediately in the log.
 - Camera should open default back camera
+- Android: "+ add unit", "+ measurement" and "+ add component" should put the cursor in the new row (like the web; a component also scrolls up)

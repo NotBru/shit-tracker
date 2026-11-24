@@ -334,9 +334,10 @@ export function AttributesEditor({ value = [], onChange }) {
 
 /**
  * Props for an "+ add" control at the end of its list (a list's "+ add" row, "+ attribute"): reached with Tab, Enter
- * or Space presses it. Pressed from the keyboard, the cursor then goes to the first box of the row it added (the
- * control's sibling before it). `focusOnClick`: a click does that too. `scrollUp`: the new row is then scrolled to the
- * top, so a dropdown opening under its box has room (after the on-screen keyboard is up).
+ * or Space presses it. Pressed from the keyboard, the cursor then goes to the first empty box of the row it added (the
+ * control's sibling before it; its first box if none is empty: a unit's "1" is filled in, its name isn't).
+ * `focusOnClick`: a click does that too. `scrollUp`: the new row is then scrolled to the top, so a dropdown opening
+ * under its box has room (after the on-screen keyboard is up).
  */
 export const pressable = (onPress, { focusOnClick, scrollUp } = {}) => {
   const press = (e) => {
@@ -344,7 +345,8 @@ export const pressable = (onPress, { focusOnClick, scrollUp } = {}) => {
     onPress()
     setTimeout(() => {
       const row = [...list.children].at(-2)
-      row?.querySelector('input')?.focus()
+      const boxes = [...(row?.querySelectorAll('input') ?? [])]
+      ;(boxes.find((b) => !b.value) ?? boxes[0])?.focus()
       if (row && scrollUp) setTimeout(() => row.scrollIntoView({ block: 'start' }), 300)
     })
   }

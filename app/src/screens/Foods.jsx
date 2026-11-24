@@ -230,7 +230,7 @@ function FoodForm({ ctx, dayStart, initial, prefill, copy, nested, name, forLog 
               </div>
             </li>
           ))}
-          <li className="add" {...pressable(() => setForm((f) => ({ ...f, units: [...f.units, newUnit(f)] })))}>{t('+ add unit')}</li>
+          <li className="add" {...pressable(() => setForm((f) => ({ ...f, units: [...f.units, newUnit(f)] })), { focusOnClick: true })}>{t('+ add unit')}</li>
         </ul>
         <p className="muted small">{t('g/kg/mg/oz/lb and ml/l/cl/dl/tsp/tbsp/cup convert automatically.')}</p>
 
