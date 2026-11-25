@@ -36,6 +36,27 @@ Found while logging the day's notes:
 - **Never filled in**: `SKILL.md` says a food gets only the nutrients its source states; `design.md` says so too.
 - **Dry-run ids**: `SKILL.md` warns they're thrown away; a new row's id comes from the push's printout or `find`/`day`.
 
+### Every value a user controls (later the same day)
+
+The user: "The log tool should give you control over every value that a normal user has control of." Compared with
+the app's editors (`foodForm.js`, `consumptionForm.js`, `body.js`, Targets, Users, Config, Notes):
+
+- **Amounts as the forms store them** (`measured`, mirroring `nutrients.js` `measure`): text keeps its digits
+  (`amountText`), a ± is typed or blank (`null`: `deltaAuto`, from the digits, 0 for a counted unit). For a food's
+  `per` and `perDelta` (a new food's default is the form's: 100 g ± 1, from the digits), components, consumptions,
+  body values. Before, every one was stored typed, ± 0 unless given.
+- **Units**: both sides any unit, each with its ± (`fromDelta`, `delta`), as the Units list; before, only
+  `x unit = y g` with the left side exact.
+- **Entry errors**: `null` is the form's blank (the default 10 %), on consumptions and components.
+- **Nutrients**: no typed ± (the form has none: a nutrient's error is its category's spread), so the `{ value, delta }`
+  form added this morning is gone.
+- **Body**: the `extra` measurements (named per entry).
+- **Targets**: new rows (`from`, valid until the next one) and deletion, besides changes.
+- **Users** added or renamed; **Config** settings; temp notes' **text** changed, notes deleted (their pictures are
+  left for the server's 10-day cleanup).
+
+Not covered: the selected user and language (per device, not synced), Export/Import, the backup's secret.
+
 ## Alternatives considered
 
 - **`git add -f` without touching `.gitignore`**: tracked files stay tracked, but a new file in the skill would be

@@ -531,6 +531,25 @@ const bodyText = (r) => [...Object.entries(r.values ?? {}).map(([k, v]) => `${k}
 const sameRow = ({ id, ...row }) => JSON.stringify(row, (_, v) =>
   v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v)
 const amountOf = (amount, delta) => ({ amount, amountText: String(amount), amountDelta: delta, amountDeltaAuto: false })
+/**
+ * An amount as the app's forms take it (nutrients.js `measure`): a number, or text keeping its digits ("170.0", a comma
+ * read as a point), and its ± typed (a number) or left blank (undefined or null: from the digits, 0 for a counted
+ * unit). {value, text, delta, auto}, or {error}.
+ */
+function measured(v, delta, unit) {
+  const text = String(v ?? '').trim().replace(',', '.').replace(/^([+-]?\d+)\.$/, '$1.0')
+  if (text === '' || !Number.isFinite(Number(text))) return { error: `"${v}" isn't a number` }
+  if (delta != null && !(Number(delta) >= 0)) return { error: `the ± (${delta}) must be a number, 0 or more` }
+  const count = norm(unit) !== '' && !Object.hasOwn(BUILTIN, norm(unit))
+  return delta == null
+    ? { value: Number(text), text, delta: count ? 0 : deltaFromInput(text), auto: true }
+    : { value: Number(text), text, delta: Number(delta), auto: false }
+}
+/** `measured` as an amount's stored fields, or {error}. */
+function amountFields(v, delta, unit) {
+  const m = measured(v, delta, unit)
+  return m.error ? m : { amount: m.value, amountText: m.text, amountDelta: m.delta, amountDeltaAuto: m.auto }
+}
 // No amount and unit: a recipe counted in portions, its components making one (calc.js baseAmount).
 const PORTIONS = { amount: null, amountText: '', amountDelta: 0, amountDeltaAuto: false, unit: '' }
 const iso = (at) => (/(Z|[+-]\d\d:\d\d)$/.test(at ?? '') && !Number.isNaN(Date.parse(at)) ? new Date(at).toISOString() : null)
@@ -582,7 +601,7 @@ async function applyBatch(batch, data) {
       if (!f.name) errors.push(`${where}: needs a name`)
       if (!refs.has(f.ref)) continue
       it = {
-        id: refs.get(f.ref), name: '', brand: '', attributes: [], ...amountOf(100, 0), unit: 'g',
+        id: refs.get(f.ref), name: '', brand: '', attributes: [], ...amountFields(100, null, 'g'), unit: 'g',
         units: [], components: [], madeAt: null,
         nutrients: Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, { value: null, delta: null, text: '', deltaAuto: true }])),
       }
@@ -603,24 +622,29 @@ async function applyBatch(batch, data) {
       if (!NUTRIENT_KEYS.includes(k)) errors.push(`${where}: unknown nutrient "${k}" (known: ${NUTRIENT_KEYS.join(', ')})`)
       else if (v === null) it.nutrients[k] = { value: null, delta: null, text: '', deltaAuto: true }
       else {
-        // As the app's form: a number or text ("3.0", keeping its digits) gets its ± from the digits
-        // (deltaFromInput); { value, delta } is a typed ±.
-        const typed = typeof v === 'object'
-        const text = String(typed ? v.value : v).trim().replace(',', '.')
-        const value = Number(text)
-        if (text === '' || !Number.isFinite(value)) errors.push(`${where}: nutrient ${k} isn't a number`)
-        else if (typed && !(v.delta >= 0)) errors.push(`${where}: nutrient ${k} needs a delta ≥ 0`)
-        else it.nutrients[k] = typed
-          ? { value, text, delta: v.delta, deltaAuto: false }
-          : { value, text, delta: deltaFromInput(text), deltaAuto: true }
+        // As the app's form: a number, or text keeping its digits ("3.0"), its ± from the digits; the form has no
+        // typed ± for a nutrient (its error is the category's spread).
+        const m = typeof v === 'object' ? { error: 'a nutrient takes a number or its text, no typed ±' } : measured(v)
+        if (m.error) errors.push(`${where}: nutrient ${k}: ${m.error}`)
+        else it.nutrients[k] = { value: m.value, text: m.text, delta: m.delta, deltaAuto: true }
       }
     }
     if (f.units) {
-      it.units = f.units.map((u) => ({
-        fromAmount: u.amount, fromText: String(u.amount), fromDelta: 0, fromDeltaAuto: false, fromUnit: u.unit,
-        toAmount: u.grams, toText: String(u.grams), toDelta: u.delta ?? 0, toDeltaAuto: false, toUnit: 'g',
-      }))
-      for (const u of f.units) if (!(u.amount > 0 && u.grams > 0 && u.unit)) errors.push(`${where}: a unit needs amount, unit and grams`)
+      // `amount` `unit` (± `fromDelta`) = `grams` g, or `to` `toUnit` (± `delta`). A ± left out is the app's blank:
+      // from the digits, 0 for a counted unit.
+      it.units = f.units.map((u, j) => {
+        const toUnit = u.grams !== undefined ? 'g' : u.toUnit
+        const a = measured(u.amount, u.fromDelta, u.unit)
+        const b = measured(u.grams ?? u.to, u.delta, toUnit)
+        const w = `${where}, unit ${j + 1}`
+        if (!u.unit || !toUnit) errors.push(`${w}: needs "unit" and "grams" (or "to" and "toUnit")`)
+        if (a.error || b.error) errors.push(`${w}: ${a.error ?? b.error}`)
+        else if (!(a.value > 0 && b.value > 0)) errors.push(`${w}: amounts must be above 0`)
+        return {
+          fromAmount: a.value, fromText: a.text, fromDelta: a.delta, fromDeltaAuto: a.auto, fromUnit: u.unit,
+          toAmount: b.value, toText: b.text, toDelta: b.delta, toDeltaAuto: b.auto, toUnit,
+        }
+      })
     }
     if (f.components) {
       it.components = f.components.map((c, j) => {
@@ -628,16 +652,24 @@ async function applyBatch(batch, data) {
         const w = `${where}, component ${j + 1} (${c.food})`
         if (!itemId) errors.push(`${w}: unknown food`)
         if (itemId === it.id) errors.push(`${w}: a recipe can't contain itself`)
-        if (!(c.amount > 0)) errors.push(`${w}: amount must be above 0`)
-        if (!(c.delta >= 0)) errors.push(`${w}: delta (± amount, a hard bound) is required`)
-        if (!(c.entryError >= 0 && c.entryError <= 1)) errors.push(`${w}: entryError (a fraction, 0.1 = 10%) is required`)
-        return { itemId, ...amountOf(c.amount, c.delta), unit: c.unit ?? 'g', entryError: c.entryError }
+        const m = amountFields(c.amount, c.delta, c.unit ?? 'g')
+        if (m.error) errors.push(`${w}: amount: ${m.error}`)
+        else if (!(m.amount > 0)) errors.push(`${w}: amount must be above 0`)
+        if (c.delta === undefined) errors.push(`${w}: "delta" (± amount, a hard bound) is required (null: from the digits)`)
+        if (c.entryError === undefined) errors.push(`${w}: "entryError" (a fraction, 0.1 = 10%) is required (null: the app's default)`)
+        else if (c.entryError !== null && !(c.entryError >= 0 && c.entryError <= 1)) errors.push(`${w}: entryError is a fraction (0.1 = 10%)`)
+        const { error, ...amount } = m
+        return { itemId, ...amount, unit: c.unit ?? 'g', entryError: c.entryError ?? undefined }
       })
     }
     if (f.per === null) Object.assign(it, PORTIONS)
     else if (f.per !== 'auto' && (f.per !== undefined || f.unit !== undefined || f.perDelta !== undefined)) {
-      Object.assign(it, amountOf(f.per ?? it.amount, f.perDelta ?? (f.per !== undefined ? 0 : it.amountDelta)))
+      // A new "per" comes with its ± (`perDelta`; left out: from the digits, as the form's blank).
       if (f.unit !== undefined) it.unit = f.unit
+      const m = f.per !== undefined ? amountFields(f.per, f.perDelta, it.unit)
+        : amountFields(it.amountText ?? it.amount, f.perDelta !== undefined ? f.perDelta : it.amountDeltaAuto ? null : it.amountDelta, it.unit)
+      if (m.error) errors.push(`${where}: per: ${m.error}`)
+      else Object.assign(it, m)
     }
     if (f.category !== undefined) {
       if (f.category) it.category = f.category
@@ -706,7 +738,7 @@ async function applyBatch(batch, data) {
         continue
       }
     } else {
-      for (const k of ['at', 'food', 'amount', 'delta', 'entryError']) if (c[k] === undefined) errors.push(`${where}: needs "${k}"`)
+      for (const k of ['at', 'food', 'amount', 'delta', 'entryError']) if (c[k] === undefined) errors.push(`${where}: needs "${k}"${k === 'delta' ? ' (null: from the digits)' : k === 'entryError' ? " (null: the app's default)" : ''}`)
       log = { id: makeId(), unit: 'g' }
       t.logs.push(log)
     }
@@ -720,12 +752,15 @@ async function applyBatch(batch, data) {
     if (c.amount !== undefined || c.delta !== undefined || c.unit !== undefined) {
       // A changed amount comes with its ± and unit: the old ones were for another amount.
       if (c.id && !(c.amount !== undefined && c.delta !== undefined && c.unit !== undefined)) errors.push(`${where}: changing the amount takes "amount", "delta" and "unit" together`)
-      Object.assign(log, amountOf(c.amount ?? log.amount, c.delta ?? log.amountDelta))
+      if (c.unit !== undefined) log.unit = c.unit
+      const m = amountFields(c.amount ?? log.amountText ?? log.amount, c.delta !== undefined ? c.delta : log.amountDeltaAuto ? null : log.amountDelta, log.unit)
+      if (m.error) errors.push(`${where}: amount: ${m.error}`)
+      else Object.assign(log, m)
       if (!(log.amount > 0)) errors.push(`${where}: amount must be above 0`)
-      if (!(log.amountDelta >= 0)) errors.push(`${where}: delta (± amount, a hard bound) must be 0 or more`)
     }
     if (c.unit !== undefined) log.unit = c.unit
-    if (c.entryError !== undefined) {
+    if (c.entryError === null) delete log.entryError
+    else if (c.entryError !== undefined) {
       log.entryError = c.entryError
       if (!(c.entryError >= 0 && c.entryError <= 1)) errors.push(`${where}: entryError is a fraction (0.1 = 10%)`)
     }
@@ -792,12 +827,21 @@ async function applyBatch(batch, data) {
       if (!BODY_FIELDS.includes(k)) errors.push(`${where}: unknown field "${k}" (known: ${BODY_FIELDS.join(', ')})`)
       else if (v === null) delete row.values[k]
       else {
-        const typed = typeof v === 'object'
-        const text = String(typed ? v.value : v).trim()
-        const delta = typed ? Math.abs(Number(v.delta)) : text.includes('.') ? Number((10 ** -text.split('.')[1].length).toFixed(text.split('.')[1].length)) : 1
-        if (!Number.isFinite(Number(text)) || text === '' || !Number.isFinite(delta)) errors.push(`${where}: ${k} needs a number${typed ? ' and a delta' : ''}`)
-        else row.values[k] = { value: Number(text), text, delta, auto: !typed }
+        const m = typeof v === 'object' ? measured(v.value, v.delta) : measured(v)
+        if (m.error) errors.push(`${where}: ${k}: ${m.error}`)
+        else row.values[k] = m
       }
+    }
+    // Other measurements (`extra`, named per entry like a food's attributes): [{label, unit, value, delta}], the whole
+    // list replaced; a ± left out is from the digits.
+    if (b.extra !== undefined) {
+      row.extra = (b.extra ?? []).map((x, j) => {
+        const m = measured(x.value, x.delta)
+        if (!String(x.label ?? '').trim()) errors.push(`${where}, extra ${j + 1}: needs a "label"`)
+        if (m.error) errors.push(`${where}, extra ${j + 1}: ${m.error}`)
+        return { label: String(x.label ?? '').trim(), unit: String(x.unit ?? '').trim(), ...m }
+      })
+      if (!row.extra.length) delete row.extra
     }
     if (!b.id && bodyBefore.has(sameRow(row))) {
       t.weights.splice(t.weights.indexOf(row), 1)
@@ -808,25 +852,72 @@ async function applyBatch(batch, data) {
   }
 
   // Temp notes marked done (taken care of) or not: `notes: [{ id: "note:…", done: true }]`.
+  // Its `text` can change too, as on the Notes screen.
   for (const m of batch.notes ?? []) {
     const n = (t.notes ?? []).find((x) => `note:${x.id}` === m.id)
     if (!n) errors.push(`notes ${m.id}: no such temp note (food.mjs notes lists them)`)
-    else if (typeof m.done !== 'boolean') errors.push(`notes ${m.id}: "done" is true or false`)
+    else if (m.done !== undefined && typeof m.done !== 'boolean') errors.push(`notes ${m.id}: "done" is true or false`)
+    else if (m.text !== undefined && typeof m.text !== 'string') errors.push(`notes ${m.id}: "text" is a string`)
     else {
       if (m.done) n.done = true
-      else delete n.done
-      lines.push(`note:${n.id}  ${n.datetime}  ${m.done ? 'done' : 'not done'}`)
+      else if (m.done === false) delete n.done
+      if (m.text !== undefined) n.text = m.text.trim()
+      lines.push(`note:${n.id}  ${n.datetime}  ${n.done ? 'done' : 'not done'}${m.text !== undefined ? `  text: ${JSON.stringify(n.text)}` : ''}`)
+    }
+  }
+
+  // Users added or renamed (`users: [{ name }]`, `[{ id: "user:…", name }]`), as the Users screen.
+  for (const m of batch.users ?? []) {
+    const name = String(m.name ?? '').trim()
+    if (!name) errors.push(`users ${m.id ?? '(new)'}: needs a "name"`)
+    else if (t.users.some((u) => u.name === name && `user:${u.id}` !== m.id)) errors.push(`users: "${name}" is taken`)
+    else if (m.id) {
+      const u = t.users.find((x) => `user:${x.id}` === m.id)
+      if (!u) errors.push(`users ${m.id}: no such user`)
+      else lines.push(`user:${u.id}  "${u.name}" -> "${(u.name = name)}"`)
+    } else {
+      const u = { id: makeId(), name }
+      t.users.push(u)
+      lines.push(`new user:${u.id}  "${name}"`)
+    }
+  }
+
+  // Settings (`config: { dayStart: "05:00", … }`, the Config screen's; the keys there are listed by
+  // jq '.tables.config'): each given replaces its value, null removes it (back to the app's default).
+  if (batch.config) {
+    let row = t.config.find((r) => r.key === 'main')
+    if (!row) t.config.push((row = { key: 'main', value: {} }))
+    for (const [k, v] of Object.entries(batch.config)) {
+      if (v !== null && typeof v !== 'string') errors.push(`config ${k}: a setting is stored as text ("true", "0.99")`)
+      else {
+        lines.push(`config ${k}: ${JSON.stringify(row.value[k] ?? null)} -> ${JSON.stringify(v)}`)
+        if (v === null) delete row.value[k]
+        else row.value[k] = v
+      }
     }
   }
 
   // Targets changed (`targets: [{ id: "target:…", values: { caffeine: { max: 260 } } }]`): each nutrient's bounds
   // given replace its own (`null` removes the nutrient, a bound `null` removes that bound); the rest stays.
+  t.targets ??= []
   for (const m of batch.targets ?? []) {
-    const row = (t.targets ?? []).find((x) => `target:${x.id}` === m.id)
-    if (!row) {
-      errors.push(`targets ${m.id}: no such target (jq '.tables.targets' lists them)`)
-      continue
+    let row
+    if (m.id) {
+      row = t.targets.find((x) => `target:${x.id}` === m.id)
+      if (!row) {
+        errors.push(`targets ${m.id}: no such target (jq '.tables.targets' lists them)`)
+        continue
+      }
+    } else {
+      // A new target, valid from `from` until the next one (the Targets screen's "new target").
+      const u = m.user != null ? userNamed(m.user) : batchUser
+      const validFrom = iso(m.from)
+      if (!u) errors.push(`targets (new): ${m.user != null ? `no user "${m.user}"` : 'needs the batch\'s "user"'}`)
+      if (!validFrom) errors.push(`targets (new): "from" needs a date, time and UTC offset`)
+      row = { id: makeId(), userId: u?.id, validFrom, values: {} }
+      t.targets.push(row)
     }
+    if (m.id && m.from !== undefined) row.validFrom = iso(m.from) ?? (errors.push(`targets ${m.id}: "from" needs a date, time and UTC offset`), row.validFrom)
     const before = JSON.stringify(row.values)
     for (const [k, v] of Object.entries(m.values ?? {})) {
       if (v === null) delete row.values[k]
@@ -841,7 +932,7 @@ async function applyBatch(batch, data) {
         row.values[k] = range
       }
     }
-    lines.push(`target:${row.id}  from ${row.validFrom}  ${before} -> ${JSON.stringify(row.values)}`)
+    lines.push(`${m.id ? '' : 'new '}target:${row.id}  from ${row.validFrom}  ${m.id ? `${before} -> ` : ''}${JSON.stringify(row.values)}`)
   }
 
   // Deletions, after the rest: a food still used (by a consumption or a recipe, after this batch) stays.
@@ -866,7 +957,17 @@ async function applyBatch(batch, data) {
         t.items.splice(t.items.indexOf(it), 1)
         lines.push(`deleted ${id}  ${label(it)}`)
       }
-    } else errors.push(`delete ${id}: give own:<id>, log:<id> or body:<id>`)
+    } else if (id.startsWith('note:')) {
+      const i = (t.notes ?? []).findIndex((r) => `note:${r.id}` === id)
+      if (i < 0) errors.push(`delete ${id}: no such temp note`)
+      else lines.push(`deleted ${id}  ${t.notes[i].datetime}  ${JSON.stringify(t.notes[i].text)}`)
+      if (i >= 0) t.notes.splice(i, 1)
+    } else if (id.startsWith('target:')) {
+      const i = (t.targets ?? []).findIndex((r) => `target:${r.id}` === id)
+      if (i < 0) errors.push(`delete ${id}: no such target`)
+      else lines.push(`deleted ${id}  from ${t.targets[i].validFrom}  ${JSON.stringify(t.targets[i].values)}`)
+      if (i >= 0) t.targets.splice(i, 1)
+    } else errors.push(`delete ${id}: give own:<id>, log:<id>, body:<id>, target:<id> or note:<id>`)
   }
   return { data, lines, errors }
 }

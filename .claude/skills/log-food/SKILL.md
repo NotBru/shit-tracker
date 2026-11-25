@@ -223,6 +223,11 @@ Rules:
 - `user`: the exact name of a user in the data (each consumption may name its own `user`).
 - `at`, `madeAt`: date, time and UTC offset, always.
 - `food`: `own:<id>`, `ciqual:<code>`, `fdc:<id>`, or the `ref` of a new food in the batch (in any order).
+- **Numbers as the app's forms take them**: every amount (`amount`, `per`, a unit's two sides, a body value) and
+  nutrient is a number or, better, its text keeping its digits (`"170.0"`, `"3,5"`). A `delta` (`perDelta`,
+  `fromDelta`) is the ± typed in the form; `null` (or left out, where allowed) is the form's blank: from the digits
+  (`"2.3"` → ± 0.1, `"70"` → ± 1), 0 for a counted unit (`u`, `potesito`). An `entryError` of `null` is the form's
+  default (10 %).
 - `unit`: grams by default. Reference foods take mass units (`g`, `kg`, `oz`), CIQUAL drinks `ml` too, USDA foods
   their household units as listed (`can or bottle (12 fl oz)`: the unit without the leading amount); own foods their
   own unit and units. Convert anything else to grams yourself (and widen `delta` for it).
@@ -231,10 +236,10 @@ Rules:
 - New foods: `nutrients` keys are the app's (`energy` in kcal, `proteins`, `fat`, `carbohydrates`, `saturatedFat`,
   `sugars`, `fibers`, `sodium` in mg, …; `push` lists them if one is wrong). Energy, proteins, fat and carbohydrates
   are required. Give only what the source states: a nutrient it doesn't give stays out (unknown), never filled in.
-  A value as text keeps its digits (`"3.0"`, as printed) and gets its ± from them, as the app's form; a number
-  does too, as JS prints it (`3.0` → `3`, ± 1); `{ "value", "delta" }` is a typed ±.
-  `per` and `unit` (100 g by default) are what the nutrients are for. A new food's unit conversions
-  (`units`) carry their own `delta` in grams.
+  Type a label's values as text, as printed (`"3.0"`, not `3`: a number loses its zeros and gets ± 1); a nutrient
+  has no typed ± in the app (its error is its category's spread). `per` and `unit` (100 g by default) are what the
+  nutrients are for, `perDelta` the ± of `per`. `units`: `{ "amount", "unit", "grams" }` (`1 u = 170 g`) or
+  `{ "amount", "unit", "to", "toUnit" }` (`100 ml = 104 g`), each side's ± `fromDelta` and `delta`.
 - **Recipes**: a new food with `components` (each `food`, `amount`, `delta`, `unit`, `entryError`, as consumptions);
   its nutrients come from them. `per` is the amount the components make, by default their sum (the food editor's
   Auto); `"per": null` counts it in portions (the components make 1 `portion`). With `madeAt` it's a concoction.
@@ -247,10 +252,16 @@ Rules:
   `{ "value", "delta" }` a typed ±. Mirror what the user already records (`jq '.tables.weights'`): the same fields and
   the same ± per field, and ask when their past entries differ. A measurement repeating one already there is skipped.
   `id: "body:…"` changes the values it gives (`null` removes one).
-- `notes`: temp notes (`note:` ids from `notes`) marked done (taken care of) or, with `false`, not done.
+  Other measurements: `"extra": [{ "label": "Neck", "unit": "cm", "value": "38.5" }]` (replaces the entry's list).
+- `notes`: temp notes (`note:` ids from `notes`) marked done (taken care of) or, with `false`, not done; `text`
+  changes what they say.
 - `targets`: changes to target rows (`jq '.tables.targets'`): `{ "id": "target:<id>", "values": { "caffeine": { "max": 260 } } }`;
-  each nutrient given replaces its bounds (`null` removes it). Only when the user asks.
-- `delete`: `log:`, `own:` and `body:` ids. A food still used by a consumption or a recipe (after the batch) isn't deleted.
+  each nutrient given replaces its bounds (`null` removes it); a new target: `{ "from": "<date, time, offset>",
+  "values": … }`, valid from then until the next one. Only when the user asks.
+- `users`: `{ "name" }` adds one, `{ "id": "user:<id>", "name" }` renames. `config`: the Config screen's settings
+  (`jq '.tables.config'`), as text, e.g. `{ "dayStart": "05:00" }`. Only when the user asks.
+- `delete`: `log:`, `own:`, `body:`, `target:` and `note:` ids. A food still used by a consumption or a recipe
+  (after the batch) isn't deleted. A note's pictures stay on the server until it deletes them (10 days).
 - Change or delete what the user logged themselves only when they asked or agreed to it; your own entries can be fixed
   without asking.
 
