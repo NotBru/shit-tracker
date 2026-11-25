@@ -31,8 +31,8 @@ Found while logging the day's notes:
   `push <batch.json> [--dry-run]`, `conflicts`/`resolve`, `copies`. Its usage is in the file's header; the batch
   format and the workflow are in `SKILL.md`.
 - **Nutrients as the form takes them**: a number, or text keeping its digits (`"3.0"`), gets `deltaAuto: true` and
-  the Δ from its digits (the app's `deltaFromInput`, copied: node can't import `nutrients.js`); `{ value, delta }` is
-  a typed Δ (`deltaAuto: false`). A text with a comma is read as a decimal point.
+  the Δ from its digits (the app's `deltaFromInput`, copied: node can't import `nutrients.js`). A text with a comma
+  is read as a decimal point. (A `{ value, delta }` typed Δ was added too, then removed: see below.)
 - **Never filled in**: `SKILL.md` says a food gets only the nutrients its source states; `design.md` says so too.
 - **Dry-run ids**: `SKILL.md` warns they're thrown away; a new row's id comes from the push's printout or `find`/`day`.
 
@@ -66,4 +66,5 @@ Not covered: the selected user and language (per device, not synced), Export/Imp
 
 ## Consequences
 
-- Foods the tool made or changed before today carry `± 0` nutrients; fixed with the data cleanup.
+- Foods the tool made or changed before today carried `± 0` nutrients; fixed in
+  [the data's cleanup](2026-11-25-own-foods-fills-removed.md).

@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-11-25 | [Own foods: the filled-in nutrients removed, labels re-entered as printed](2026-11-25-own-foods-fills-removed.md) | accepted |
 | 2026-11-25 | [The log-food tool in the repo; nutrients with their digits' Δ, never filled in](2026-11-25-log-food-tool.md) | accepted |
 | 2026-11-23 | [Temp notes: Save doesn't wait for a picture being read; date fields take space and ':' (Android 0.2.10)](2026-11-23-note-pictures-save.md) | accepted |
 | 2026-11-23 | [A typed 0 is exact: no rounding error (Android 0.2.9)](2026-11-23-typed-zero-exact.md) | accepted |
@@ -32,7 +33,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 | 2026-11-15 | [Merge conflicts: the list shows temp notes and one-sided fields; devices send the server a copy (Android 0.2.6)](2026-11-15-conflict-list-copies.md) | accepted |
 | 2026-11-15 | [Per-nutrient ± typed on a food (proposal)](2026-11-15-manual-uncertainties.md) | proposed |
 | 2026-11-14 | [Argentine foods database (draft, outside the app): cuts across five countries' tables, dishes with legal fortification](2026-11-14-argentine-foods-database.md) | proposed |
-| 2026-11-14 | [Own foods: missing nutrients filled from reference proxies, Argentine fortification, creatine and caffeine](2026-11-14-own-foods-missing-nutrients.md) | accepted |
+| 2026-11-14 | [Own foods: missing nutrients filled from reference proxies, Argentine fortification, creatine and caffeine](2026-11-14-own-foods-missing-nutrients.md) | superseded by [own-foods-fills-removed](2026-11-25-own-foods-fills-removed.md) |
 | 2026-11-13 | [Open Food Facts: impossible values left out before import](2026-11-13-off-implausible-values.md) | accepted |
 | 2026-11-12 | [Caffeine: the user's moka from its dose, café doubles per shot, targets rescaled](2026-11-12-caffeine-moka-espresso.md) | accepted |
 | 2026-11-12 | [log-food skill: no "Claude estimate" tag on foods filled from a label](2026-11-12-log-food-label-no-estimate-tag.md) | accepted |

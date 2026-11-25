@@ -1,7 +1,7 @@
 # Own foods: missing nutrients filled from reference proxies, Argentine fortification, creatine and caffeine
 
 - **Date:** 2026-11-14
-- **Status:** accepted
+- **Status:** superseded by [2026-11-25-own-foods-fills-removed](2026-11-25-own-foods-fills-removed.md)
 - **Instructions:** [`docs/instructions/design.md`](../instructions/design.md) (foods, nutrients, error model); request in chat; `TODOs.md` ("fix the missing ones")
 
 ## Context
