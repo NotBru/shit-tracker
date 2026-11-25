@@ -1,3 +1,10 @@
 docs/notes/error-handling.html
 .secrets/
 personal-notes/
+
+# The log-food skill is part of the repo (a global gitignore may hide .claude/)
+!.claude/
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/log-food/

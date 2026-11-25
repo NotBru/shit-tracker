@@ -189,7 +189,7 @@ shared.
   to other devices as a QR link or text, and can be changed (signed by the old key).
   Claude's log-food skill syncs as
   one more device: it adds, changes and deletes consumptions, foods, recipes and body measurements, changes targets, and reads temp
-  notes. Temp notes' pictures are encrypted files of their own beside the backup, deleted by the server after 10 days.
+  notes. A food gets only the values its source states (label, database); the rest stay `NaN`, never filled in. Temp notes' pictures are encrypted files of their own beside the backup, deleted by the server after 10 days.
   Devices on one secret sync (same users, same config but the selected user and language): each keeps the last synced backup and
   merges in what changed there since, then uploads (compare-and-swap; first sync: like an import's Merge). On opening and
   reopening, soon after a change, every 15 minutes, and within 5 s of another device's upload while shown (a check
