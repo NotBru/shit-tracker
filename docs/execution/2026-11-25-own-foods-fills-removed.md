@@ -24,8 +24,8 @@ traced: the user's typed values in the 2026-11-03 snapshot (`.secrets/snapshots/
   with its typed Δ; values a label, OFF, Argenfoods or USDA states; values the user agreed to before (the moka's 152 mg
   caffeine, Coca-Cola Zero's 9.5 mg from Coca-Cola).
 - **Kept values the tool stored ± 0** are re-entered as text, as printed (`"2.0"`, `"0.10"`): the Δ of their digits.
-- **Back to the source's own serving** where the stored values were a conversion: AGD oil per 13 ml, Alfajorcito Marroc per 20 g (a guessed piece: its OFF
-  entry gives none, and the 14–15 g pieces weighed can't hold its 18.4 g of macros),
+- **Back to the source's own serving** where the stored values were a conversion: AGD oil per 13 ml, Alfajorcito Marroc per 20 g (the label photo on OFF:
+  "Porción: 20 g (1 unidad)"; from it too trans fat 1.1, fibre 0.2 and sodium 10 mg, where OFF had 40),
   Gatorade Zero per 200 ml. The same food, each value with its printed digits' Δ.
 - **Sources found for foods without one**: Mandarina is USDA's raw tangerine (its 12 typed values match), so it gets
   USDA's other values and `database: USDA`. Pan flauta is Argenfoods #36 "Trigo, pan francés" (its 4 values match):
@@ -35,7 +35,8 @@ traced: the user's typed values in the 2026-11-03 snapshot (`.secrets/snapshots/
 - **Label fixes**: the Kinder bar's monounsaturated fat is back to the user's 1.5 (overwritten by me the same day);
   the Verrine gets fibre 0 (its label: not significant).
 - **Coca-Cola's caffeine**: 9.6 mg/100 ml from Coca-Cola Canada (48 mg/500 ml); the Argentine site only says it has
-  caffeine. My 10 is dropped. Kept by the user.
+  caffeine. My 10 is dropped. Kept by the user, as Oatly's sodium worked out from its printed salt
+  (and the Marroc's salt from its sodium).
 - **The tag** is removed where no fill is left. It stays on Café, Yogucream (rebalanced label) and Sal fina (computed
   from the law), which still hold an estimate of mine. Removing it changes a food's ID: no two foods end up sharing one.
 - Backup before the push: `.secrets/snapshots/*-before-fills-cleanup/`. Day totals in kcal unchanged.
