@@ -17,12 +17,15 @@ traced: the user's typed values in the 2026-11-03 snapshot (`.secrets/snapshots/
 
 ## Decision
 
-- **Foods I estimated whole** (`database: Claude estimate`, 36): left as they are.
+- **Foods I estimated whole** (`database: Claude estimate`, 33): left as they are. Three also tagged `database: OFF`
+  (Cachafaz Marroc, both Franui) are OFF foods (the user, 2026-11-26): fills dropped, the estimate tag removed, the
+  Marroc back to its 28 g serving.
 - **Every other food**: the fills are dropped (back to `NaN`, 1638 values on 69 foods). Kept: what the user typed,
   with its typed Δ; values a label, OFF, Argenfoods or USDA states; values the user agreed to before (the moka's 152 mg
   caffeine, Coca-Cola Zero's 9.5 mg from Coca-Cola).
 - **Kept values the tool stored ± 0** are re-entered as text, as printed (`"2.0"`, `"0.10"`): the Δ of their digits.
-- **Back to the source's own serving** where the stored values were a conversion: AGD oil per 13 ml, Marroc per 20 g,
+- **Back to the source's own serving** where the stored values were a conversion: AGD oil per 13 ml, Alfajorcito Marroc per 20 g (a guessed piece: its OFF
+  entry gives none, and the 14–15 g pieces weighed can't hold its 18.4 g of macros),
   Gatorade Zero per 200 ml. The same food, each value with its printed digits' Δ.
 - **Sources found for foods without one**: Mandarina is USDA's raw tangerine (its 12 typed values match), so it gets
   USDA's other values and `database: USDA`. Pan flauta is Argenfoods #36 "Trigo, pan francés" (its 4 values match):
@@ -32,7 +35,7 @@ traced: the user's typed values in the 2026-11-03 snapshot (`.secrets/snapshots/
 - **Label fixes**: the Kinder bar's monounsaturated fat is back to the user's 1.5 (overwritten by me the same day);
   the Verrine gets fibre 0 (its label: not significant).
 - **Coca-Cola's caffeine**: 9.6 mg/100 ml from Coca-Cola Canada (48 mg/500 ml); the Argentine site only says it has
-  caffeine. My 10 is dropped.
+  caffeine. My 10 is dropped. Kept by the user.
 - **The tag** is removed where no fill is left. It stays on Café, Yogucream (rebalanced label) and Sal fina (computed
   from the law), which still hold an estimate of mine. Removing it changes a food's ID: no two foods end up sharing one.
 - Backup before the push: `.secrets/snapshots/*-before-fills-cleanup/`. Day totals in kcal unchanged.
