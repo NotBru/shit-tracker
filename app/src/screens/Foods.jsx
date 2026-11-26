@@ -5,7 +5,7 @@ import { foodListMatches } from '../search'
 import { baseAmount, loadContext, nutrientsFor } from '../calc'
 import { amountText } from '../nutrients'
 import { DEFAULT_ENTRY_ERROR } from '../errors'
-import { CATEGORY_OPTIONS, CORE, deleteQuestion, autoAmount as fillAuto, componentUnits, editorState, initialForm, newComponent, newUnit, nutrientRowsShown, pickComponent, round, sameIdAs, save as saveFood, saveProblem, withCreated } from '../foodForm'
+import { CATEGORY_OPTIONS, CORE, deleteQuestion, autoAmount as fillAuto, componentUnits, editorState, initialForm, newComponent, newUnit, nutrientDeltaPlaceholder, nutrientRowsShown, pickComponent, round, sameIdAs, save as saveFood, saveProblem, withCreated } from '../foodForm'
 import { clearPendingDraft, peekPendingDraft, sourceLabel } from '../external'
 import { newFoodSaved } from '../consumptionForm'
 import { AttributesEditor, DateTimeInput, DeltaInput, EntryErrorButton, Field, ItemPicker, MadeTag, MacroLine, NutrientAdder, PrinterIcon, Screen, Select, pressable, UnitCombo, UnitInput, enterSaves, enterTo, go, replace } from '../components'
@@ -149,7 +149,7 @@ function FoodForm({ ctx, dayStart, initial, prefill, copy, nested, name, forLog 
   const adderRef = useRef(null) // Enter in a nutrient's value goes here
   // Optional nutrients only: clears the value (so it's stored as NaN again) and hides the row.
   const removeNutrient = (key) => {
-    setForm((f) => ({ ...f, nutrients: { ...f.nutrients, [key]: { text: '' } } }))
+    setForm((f) => ({ ...f, nutrients: { ...f.nutrients, [key]: { text: '', delta: '' } } }))
     setExtraShown((s) => s.filter((k) => k !== key))
   }
   useEffect(() => {
@@ -293,13 +293,19 @@ function FoodForm({ ctx, dayStart, initial, prefill, copy, nested, name, forLog 
           <>
             <h3>{t('Nutrients')}</h3>
             <div className="nutrients">
-              <div className="n-row one-value n-head"><span /><span>{t('value')}</span><span /></div>
+              <div className="n-row with-pm n-head"><span /><span>{t('value')}</span><span>±</span><span /></div>
               {nutrientRowsShown(form, extraShown).shown.map((n) => {
                 const f = form.nutrients[n.key]
                 return (
-                  <div className="n-row one-value" key={n.key}>
+                  <div className="n-row with-pm" key={n.key}>
                     <span>{n.label} <small className="muted">{n.unit}</small></span>
                     <input ref={(el) => (valueRefs.current[n.key] = el)} inputMode="decimal" value={f.text} placeholder={n.default === 0 ? '0' : 'NaN'} enterKeyHint="next" onKeyDown={enterTo(adderRef)} onChange={(e) => setN(n.key, 'text', e.target.value)} />
+                    {/* Blank: from the digits. Typed: replaces them (the category's spread still adds on top). */}
+                    <div className="delta">
+                      <span aria-hidden="true">±</span>
+                      <input inputMode="decimal" value={f.delta ?? ''} placeholder={nutrientDeltaPlaceholder(f.text, n.default)} aria-label={`${n.label} ±`}
+                        enterKeyHint="next" onKeyDown={enterTo(adderRef)} onChange={(e) => setN(n.key, 'delta', e.target.value)} />
+                    </div>
                     {CORE.includes(n.key) ? <span /> : (
                       <button className="icon small" aria-label={t('Remove {name}', { name: n.label })} onClick={() => removeNutrient(n.key)}>×</button>
                     )}

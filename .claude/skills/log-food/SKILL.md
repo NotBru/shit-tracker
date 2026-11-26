@@ -236,9 +236,10 @@ Rules:
 - New foods: `nutrients` keys are the app's (`energy` in kcal, `proteins`, `fat`, `carbohydrates`, `saturatedFat`,
   `sugars`, `fibers`, `sodium` in mg, …; `push` lists them if one is wrong). Energy, proteins, fat and carbohydrates
   are required. Give only what the source states: a nutrient it doesn't give stays out (unknown), never filled in.
-  Type a label's values as text, as printed (`"3.0"`, not `3`: a number loses its zeros and gets ± 1); a nutrient
-  has no typed ± in the app (its error is its category's spread). `per` and `unit` (100 g by default) are what the
-  nutrients are for, `perDelta` the ± of `per`. `units`: `{ "amount", "unit", "grams" }` (`1 u = 170 g`) or
+  Type a label's values as text, as printed (`"3.0"`, not `3`: a number loses its zeros and gets ± 1); a nutrient's
+  error is its category's spread plus its digits' ±. `{ "value": "12", "delta": 3 }` types a ± instead of the digits'
+  (the form's ± box): only for a value you know is that uncertain (an estimate of yours, a proxy's), never on a
+  label's. `per` and `unit` (100 g by default) are what the nutrients are for, `perDelta` the ± of `per`. `units`: `{ "amount", "unit", "grams" }` (`1 u = 170 g`) or
   `{ "amount", "unit", "to", "toUnit" }` (`100 ml = 104 g`), each side's ± `fromDelta` and `delta`.
 - **Recipes**: a new food with `components` (each `food`, `amount`, `delta`, `unit`, `entryError`, as consumptions);
   its nutrients come from them. `per` is the amount the components make, by default their sum (the food editor's

@@ -24,18 +24,30 @@ function nutrientsToForm(nutrients) {
     NUTRIENTS.map(({ key }) => {
       const n = base[key]
       const text = n.text ?? (Number.isFinite(n.value) ? String(n.value) : '')
-      return [key, { text }]
+      // Only a ± typed here is shown: a source's own (CIQUAL's range, an old import's) isn't the user's.
+      return [key, { text, delta: n.deltaTyped ? deltaText(n.delta, n.deltaAuto) : '' }]
     }),
   )
 }
 
-// A value's error is the model's (calc.js): its category's spread and its digits. The digits' Δ is still stored.
+/** The ± box's placeholder: the digits' Δ the value gets when it's left blank. */
+export const nutrientDeltaPlaceholder = (text, def) => {
+  const d = deltaFromInput(text ?? '')
+  return Number.isFinite(d) ? String(+d.toPrecision(3)) : def === 0 ? '0' : t('auto')
+}
+
+// A value's error is the model's (calc.js): its category's spread, plus its digits' Δ or, when typed, its ±
+// (`deltaTyped`: calc.js reads `delta` only then).
 function formToNutrients(form) {
   return Object.fromEntries(
     NUTRIENTS.map(({ key, default: def }) => {
-      const text = normalizeNumber(form[key].text)
-      const value = text.trim() === '' ? (def ?? NaN) : Number(text)
-      return [key, { value, delta: text.trim() === '' && def === 0 ? 0 : deltaFromInput(text), text: text.trim(), deltaAuto: true }]
+      const text = normalizeNumber(form[key].text).trim()
+      const value = text === '' ? (def ?? NaN) : Number(text)
+      // A ± that isn't a number is left out, like a blank one; a ± without a value means nothing.
+      const typed = String(form[key].delta ?? '').trim()
+      const d = Math.abs(Number(normalizeNumber(typed)))
+      if (text !== '' && typed !== '' && Number.isFinite(d)) return [key, { value, delta: d, text, deltaAuto: false, deltaTyped: true }]
+      return [key, { value, delta: text === '' && def === 0 ? 0 : deltaFromInput(text), text, deltaAuto: true }]
     }),
   )
 }

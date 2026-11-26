@@ -207,7 +207,10 @@ h3 { margin: 8px 0 0; font-size: 16px; }
 .n-row { display: grid; grid-template-columns: 1fr 92px 72px; gap: 6px; align-items: center; font-size: 14px; }
 .n-row input { padding: 9px 12px; }
 .n-row.with-x { grid-template-columns: 1fr 84px 64px 34px; }
-.n-row.one-value { grid-template-columns: 1fr 120px 34px; }
+/* A food's nutrients: value, its ± (blank: from the digits), remove. */
+.n-row.with-pm { grid-template-columns: 1fr 96px 80px 34px; }
+.n-row.with-pm .delta > input { padding-left: 22px; padding-right: 8px; }
+.n-row.with-pm .delta > span { left: 9px; }
 button.icon.small { width: 34px; height: 34px; font-size: 18px; }
 .n-head { color: var(--muted); font-size: 12px; text-align: center; }
 

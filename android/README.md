@@ -48,6 +48,9 @@ listed are the web app's screens.
 ## Next port
 
 - Scan the backup secret's QR code in the app.
+- Food editor: each nutrient's ± box beside its value (web `Foods.jsx`, `foodForm.js` `nutrientDeltaPlaceholder`;
+  core.js `foodEditor` sends the placeholder, `removeNutrient` clears `delta` too). Until then the native editor
+  replaces a nutrient with `{text}` when its value is typed, dropping a typed ±.
 
 ## Build, install, update
 

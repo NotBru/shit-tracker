@@ -1,7 +1,7 @@
-# Per-nutrient ± typed on a food (proposal)
+# Per-nutrient ± typed on a food
 
 - **Date:** 2026-11-15
-- **Status:** proposed
+- **Status:** accepted (2026-11-26: the ± box built, web only)
 - **Instructions:** [`docs/instructions/design.md`](../instructions/design.md) (foods, error model); request in chat
 
 ## Context
@@ -37,6 +37,29 @@ Proposed, waiting for the user's go:
   `deltaAuto`.
 - Past fills would need their ± set in one batch.
 
+## Built (2026-11-26)
+
+The user: "re-add the +- field right next to the value field in the food addition menu". It was there until the
+[error model](2026-10-22-error-model.md) removed it.
+
+- **Editor** (`Foods.jsx`, `foodForm.js`): a "±" box after each nutrient's value. The placeholder is the digits' Δ.
+  Blank keeps the digits; a ± without a value is dropped.
+- **Stored** as `delta`, `deltaAuto: false`, plus a new `deltaTyped: true`. `calc.js` reads `delta` only when
+  `deltaTyped` is set. It is uniform (σ = Δ/√3), like amounts, which settles the open question. The category CV still
+  adds.
+- **Why a new flag** and not `deltaAuto: false`:
+  - CIQUAL ships its min–max range (or half a "< x" limit) as a stored Δ. Reading it would widen every CIQUAL food on
+    top of its category's CV.
+  - The user's data has 1098 old `deltaAuto: false` values. 941 are ±0 written by the log-food tool before
+    `86ce63d`, on 32 foods. 138 equal the digits. 19 on 6 foods look typed by the user before 2026-10-22 (e.g.
+    Salamín energy 155 ± 10).
+  - With the flag, none of these changes. The editor shows only a typed ±, so a copied CIQUAL food doesn't prefill
+    its ranges.
+- **log-food tool**: a nutrient as `{ value, delta }` sets a typed ±. The skill limits that to my own estimates.
+- **Android**: not ported (`android/README.md`, Next port). Until then, typing a value in the native editor drops
+  that nutrient's typed ±.
+- Not done: setting a ± on the existing estimates, the totals' marker, the Argentine database's per-value ±.
+
 ## Open questions
 
-- Should a typed ± be a hard bound (uniform, like amounts) or an SD?
+- Should the 19 old user-typed ± be marked `deltaTyped` so they count again?

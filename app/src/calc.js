@@ -89,7 +89,8 @@ export function unitFactorStat(fromUnit, toUnit, units = []) {
 }
 
 // Per base amount of a food without components: the label's values, drawn once per food (category CV) and read
-// within its digits (uniform).
+// within their digits or, when the user typed one in the food editor (`deltaTyped`), their ± (uniform, a hard bound
+// like amounts). A source's own stored Δ (CIQUAL's range, old imports') is not read: the category's CV covers it.
 const baseCache = new WeakMap()
 function baseNutrients(item) {
   let out = baseCache.get(item)
@@ -101,7 +102,8 @@ function baseNutrients(item) {
     if (!Number.isFinite(n.value)) { out[key] = { value: NaN, v: 0, s: {} }; continue }
     const [bias, cv] = sampling(item.category, key)
     const q = (1 + bias) * n.value
-    const label = n.text ? uniformSd(deltaFromInput(n.text)) : 0
+    const label = n.deltaTyped && Number.isFinite(n.delta) ? uniformSd(Math.abs(n.delta))
+      : n.text ? uniformSd(deltaFromInput(n.text)) : 0
     // Every entry of a food is the same sample (same pack, same bakery, same cut): its error is shared.
     out[key] = { value: q, v: 0, s: { [`food:${item.id}`]: Math.sqrt((cv * q) ** 2 + label ** 2) } }
   }

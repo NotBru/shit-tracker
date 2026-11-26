@@ -622,10 +622,13 @@ async function applyBatch(batch, data) {
       if (!NUTRIENT_KEYS.includes(k)) errors.push(`${where}: unknown nutrient "${k}" (known: ${NUTRIENT_KEYS.join(', ')})`)
       else if (v === null) it.nutrients[k] = { value: null, delta: null, text: '', deltaAuto: true }
       else {
-        // As the app's form: a number, or text keeping its digits ("3.0"), its ± from the digits; the form has no
-        // typed ± for a nutrient (its error is the category's spread).
-        const m = typeof v === 'object' ? { error: 'a nutrient takes a number or its text, no typed ±' } : measured(v)
+        // As the app's form: a number, or text keeping its digits ("3.0"), its ± from the digits; or
+        // { value, delta }, a typed ± (foodForm.js: `deltaTyped`, read instead of the digits; the category's spread
+        // still adds on top).
+        const typed = typeof v === 'object'
+        const m = typed ? measured(v.value, v.delta ?? null) : measured(v)
         if (m.error) errors.push(`${where}: nutrient ${k}: ${m.error}`)
+        else if (typed && v.delta != null) it.nutrients[k] = { value: m.value, text: m.text, delta: m.delta, deltaAuto: false, deltaTyped: true }
         else it.nutrients[k] = { value: m.value, text: m.text, delta: m.delta, deltaAuto: true }
       }
     }
