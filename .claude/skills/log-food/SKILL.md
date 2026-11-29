@@ -39,6 +39,9 @@ error maths in `app/src/calc.js`, categories and their sampling CVs in `app/src/
 
 **Invoked with no dump** (a bare `/log-food`, or "log my notes"): the dump is the user's **temp notes**. In step 1,
 run `sync` then `notes`, and go on with the notes as the dump. If there are none, say so and ask what they ate.
+**Every call fetches anew**: each `/log-food`, even the second in a conversation, runs `notes` again and reads its
+whole output, never an earlier run's. A note just written can take a while to reach the backup (longer with
+pictures): when the user says there is one, run `notes` again.
 
 1. **Sync** first, every time (the phone may have new foods). Read the summary: the user names, the day start.
    Look at `.secrets/backup.json` with `jq` for what helps (only look: changes go through `push`): the user's own foods, their usual portions of a food
