@@ -156,10 +156,16 @@ are searched too). Name the food, then its state: `spinach raw`, `chicken breast
 drink is searched as it (`coca cola` finds the colas); otherwise search the generic name. "With some of the words"
 lists near misses when few foods have them all: drop or reword a word.
 
-**Open Food Facts only when strictly needed**: a branded packaged product the user named, whose values differ a lot
-from any generic food, with no own food for it. Then fetch
-`https://world.openfoodfacts.org/api/v2/product/<barcode>.json` (or ask the user for the barcode or the label's
-values), and add it as a new food with `"attributes": [["database", "OFF"]]` (as the app tags its Open Food Facts foods).
+**A known product: search the web for its label first**, before asking or estimating. A packaged product with no own
+food, whose brand or name you know (a note, a photo's packaging, the user's answer): WebSearch it, e.g. `<brand>
+<product> EAN` or `información nutricional`. Supermarket pages give the barcode; then fetch
+`https://world.openfoodfacts.org/api/v2/product/<barcode>.json` (OFF's search is often down; its barcode API works).
+Add it as a new food from that label, with `"attributes": [["database", "OFF"]]` when it came from Open Food Facts (as
+the app tags its Open Food Facts foods), and log it at ε 0 when it's that product.
+- The product's varieties (regular vs sugar-free) are found the same way: ask which one only after finding them.
+- The brand unknown ("patitas"): find which brands sell it, take the leading or original one's label, and an ε wide
+  enough to cover the others' values that you found.
+- Nothing found: ask for a photo of the label, or estimate it as below.
 
 ## Error margins: wide enough to stay correct
 

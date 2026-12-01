@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-01 | [log-food skill: a known product's label is searched on the web first](2026-12-01-log-food-search-label-first.md) | accepted |
 | 2026-11-25 | [Own foods: the filled-in nutrients removed, labels re-entered as printed](2026-11-25-own-foods-fills-removed.md) | accepted |
 | 2026-11-25 | [The log-food tool in the repo; nutrients with their digits' Δ, never filled in](2026-11-25-log-food-tool.md) | accepted |
 | 2026-11-23 | [Temp notes: Save doesn't wait for a picture being read; date fields take space and ':' (Android 0.2.10)](2026-11-23-note-pictures-save.md) | accepted |
