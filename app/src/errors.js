@@ -108,6 +108,13 @@ const SUPPLEMENTS = {
 }
 const SUPPLEMENTS_BIAS = { protein: -0.05 }
 
+// Iodine in seaweed: one species' products differ several-fold (harvest place and time, blade part, blanching or
+// boiling, which leach it), and the app's produce CV (USDA vegetables) put a kombu at ×/÷ 10 over a 99% range, far
+// past any measured product. Kombu, the richest common one, 241–4,921 µg/g across 10 Taiwanese products: CV 0.62
+// (Chen et al. 2014, J Food Drug Anal 22:189); Norwegian composites: kombu 0.42, wakame 0.37, winged kelp 0.73,
+// sugar kelp 1.19, nori 0.22 (Aakre et al. 2021, Food Nutr Res 65:7584). Kombu's, set from data, not fitted.
+const SEAWEED_IODINE = 0.6
+
 // Caffeine in any other food is an estimate of a brew: moka coffee measured 128–540 mg/100 mL across coffees and
 // brews (Angeloni et al. 2019). Estimated, not fitted.
 const CAFFEINE = 0.3
@@ -156,7 +163,7 @@ export const CATEGORY_GROUPS = [
   ['10', 'Miscellaneous', [
     ['1001', 'sauces', 'dishes'], ['1002', 'condiments', 'seasonings'], ['1003', 'cooking aids', 'seasonings'],
     ['1004', 'salts', 'seasonings'], ['1005', 'spices', 'seasonings'], ['1006', 'herbs', 'produce'],
-    ['1007', 'seaweed', 'produce'], ['1008', 'foods for particular nutritional uses', 'unknown'],
+    ['1007', 'seaweed', 'seaweed'], ['1008', 'foods for particular nutritional uses', 'unknown'],
     ['1009', 'ingredients for vegetarian', 'dishes'], ['1010', 'plant-based spreads', 'dishes'],
   ]],
   ['11', 'Baby food', [
@@ -182,5 +189,6 @@ export function sampling(code, key) {
   const kind = KIND[key] ?? 'other'
   if (cls === 'supplements' && SUPPLEMENTS[kind]) return [SUPPLEMENTS_BIAS[kind] ?? 0, SUPPLEMENTS[kind]]
   if (kind === 'caffeine') return [0, CAFFEINE]
-  return [0, CLASSES[cls]?.[kind] ?? BASE[kind]]
+  if (cls === 'seaweed' && key === 'iodine') return [0, SEAWEED_IODINE]
+  return [0, CLASSES[cls === 'seaweed' ? 'produce' : cls]?.[kind] ?? BASE[kind]]
 }
