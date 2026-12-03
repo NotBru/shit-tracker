@@ -2,13 +2,24 @@
 // behind it (stale-while-revalidate). A launch never waits for the network (a weak signal used to hold it up for
 // as long as the network took); a new version shows from the launch after it was fetched
 // (docs/execution/2026-11-02-fast-start.md).
-const CACHE = 'food-tracker-v1'   // the app's old name, kept: a new name starts with nothing cached (offline)
+const CACHE = 'shit-tracker-v1'
+// The app's name until 2026-12-03: what it cached moves over before this worker takes any request, so the first
+// launch after works offline too; then it's deleted.
+const OLD_CACHE = 'food-tracker-v1'
 
 // Always from the network, never cached: other sites (Open Food Facts), backups, and our copy of Open Food Facts.
 const live = (url) => url.origin !== location.origin || url.pathname.startsWith('/backup/') || url.pathname.startsWith('/off/')
 
 self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
+self.addEventListener('activate', (e) => e.waitUntil(moveOldCache().then(() => self.clients.claim())))
+
+async function moveOldCache() {
+  if (!(await caches.has(OLD_CACHE))) return
+  const old = await caches.open(OLD_CACHE)
+  const cache = await caches.open(CACHE)
+  for (const req of await old.keys()) if (!(await cache.match(req))) await cache.put(req, await old.match(req))
+  await caches.delete(OLD_CACHE)
+}
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)

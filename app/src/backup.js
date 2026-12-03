@@ -138,7 +138,7 @@ function mergeIn(base, cloud) {
     if (!conflicts.length) return null
     await db.sync.put({ key: 'conflicts', list: conflicts })
     return {
-      app: 'food-tracker-conflict', at: new Date().toISOString(), device: navigator.userAgent, conflicts,
+      app: 'shit-tracker-conflict', at: new Date().toISOString(), device: navigator.userAgent, conflicts,
       base: { version: base.version, tables: b }, local: { tables: local }, cloud: { version: cloud.version, tables: c },
     }
   }))

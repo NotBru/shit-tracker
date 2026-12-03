@@ -1,7 +1,7 @@
 # Renamed to shit-tracker
 
 - **Date:** 2026-12-03
-- **Status:** accepted
+- **Status:** accepted; stored names superseded by [rename-stored-names](2026-12-03-rename-stored-names.md)
 - **Instructions:** [`docs/instructions/design.md`](../instructions/design.md)
 
 ## Context

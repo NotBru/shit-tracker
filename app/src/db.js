@@ -4,10 +4,26 @@ import { formatDateTime } from './time'
 import { bodyValues, fieldsToExtra } from './body'
 import { t } from './i18n'
 
-export const db = new Dexie('food-tracker')   // the app's old name, kept: renaming it empties every browser's data
+export const db = new Dexie('shit-tracker')
+
+// The schema's versions, recorded so they apply to `db` and to the database of the app's old name (moveOldDatabase).
+const versions = []
+function version(n) {
+  const v = { n }
+  versions.push(v)
+  const api = { stores: (s) => ((v.stores = s), api), upgrade: (f) => ((v.upgrade = f), api) }
+  return api
+}
+function defineSchema(d) {
+  for (const { n, stores, upgrade } of versions) {
+    const v = d.version(n).stores(stores)
+    if (upgrade) v.upgrade(upgrade)
+  }
+  return d
+}
 
 // v1 had separate ingredients / recipes / concoctions tables.
-db.version(1).stores({
+version(1).stores({
   ingredients: '++id, name',
   recipes: '++id, name',
   concoctions: '++id, name, madeAt',
@@ -17,7 +33,7 @@ db.version(1).stores({
 })
 
 // v2 merges them into one `items` table (see docs/execution/2026-10-15-unified-items.md).
-db.version(2)
+version(2)
   .stores({ items: '++id, name' })
   .upgrade(async (tx) => {
     const old = {}
@@ -30,10 +46,10 @@ db.version(2)
     await tx.table('conversions').bulkAdd(conversions)
   })
 
-db.version(3).stores({ ingredients: null, recipes: null, concoctions: null })
+version(3).stores({ ingredients: null, recipes: null, concoctions: null })
 
 // v4: automatic Δ changed from half a unit of the last digit to one unit (see docs/execution).
-db.version(4).stores({}).upgrade((tx) => tx.table('items').toCollection().modify(refreshAutoDeltas))
+version(4).stores({}).upgrade((tx) => tx.table('items').toCollection().modify(refreshAutoDeltas))
 
 /** Recompute automatic Δs from the typed text (keeps old data and old exports in line with deltaFromInput). */
 export function refreshAutoDeltas(item) {
@@ -44,13 +60,13 @@ export function refreshAutoDeltas(item) {
 }
 
 // v5: unit conversions move into each food (`item.units`); conversions for "any item" are dropped.
-db.version(5).stores({}).upgrade(async (tx) => {
+version(5).stores({}).upgrade(async (tx) => {
   const conversions = await tx.table('conversions').toArray()
   const items = moveConversions(await tx.table('items').toArray(), conversions)
   await tx.table('items').bulkPut(items)
 })
 
-db.version(6).stores({ conversions: null })
+version(6).stores({ conversions: null })
 
 /** Attach each food-specific conversion to its food as a unit; generic ones are dropped. */
 export function moveConversions(items, conversions = []) {
@@ -64,7 +80,7 @@ export function moveConversions(items, conversions = []) {
 }
 
 // v7: targets get their own table, each valid from its timestamp until the next one (design.md: Targets screen).
-db.version(7)
+version(7)
   .stores({ targets: '++id, validFrom' })
   .upgrade(async (tx) => {
     const row = await tx.table('config').get('main')
@@ -88,7 +104,7 @@ export function targetFromOldConfig(config, firstDatetime) {
 
 // v8: a target value becomes a range {min?, max?}. An old single value v becomes 0.9v–1.1v, which is what the
 // dashboard used to count as "on target".
-db.version(8).stores({}).upgrade((tx) => tx.table('targets').toCollection().modify(targetToRange))
+version(8).stores({}).upgrade((tx) => tx.table('targets').toCollection().modify(targetToRange))
 
 export function targetToRange(target) {
   const r = (x) => Math.round(x * 1000) / 1000
@@ -101,7 +117,7 @@ export function targetToRange(target) {
 // v9: every amount's error defaults from its digits, like nutrient values. Amounts also keep their typed text
 // (precision) and an "auto" flag. An explicit Δ > 0 stays; 0/none becomes the digits default, except where the
 // amount is divided by (per amount, units) and ±digits would reach 0 ("1 slice"): those stay exact.
-db.version(9).stores({}).upgrade(async (tx) => {
+version(9).stores({}).upgrade(async (tx) => {
   await tx.table('items').toCollection().modify(itemAmountDeltas)
   await tx.table('logs').toCollection().modify(logAmountDeltas)
 })
@@ -136,7 +152,7 @@ export function logAmountDeltas(log) {
 // v10: users. Consumptions and targets belong to a user; foods and config are shared. Existing data goes to a
 // default user (see docs/execution/2026-10-15-users.md).
 export const DEFAULT_USER = { id: 1, name: 'Default' }
-db.version(10)
+version(10)
   .stores({ users: '++id, name', logs: '++id, datetime, [userId+datetime]', targets: '++id, validFrom, userId' })
   .upgrade(async (tx) => {
     await tx.table('users').add({ ...DEFAULT_USER })
@@ -147,7 +163,7 @@ db.version(10)
 db.on('populate', (tx) => tx.table('users').add({ ...DEFAULT_USER, id: makeId(DEFAULT_USER.id) }))
 
 // v11: amounts in counted units ("u") default to an exact count: their automatic Δ becomes 0. Explicit Δs stay.
-db.version(11).stores({}).upgrade(async (tx) => {
+version(11).stores({}).upgrade(async (tx) => {
   await tx.table('items').toCollection().modify(countUnitDeltas)
   await tx.table('logs').toCollection().modify(countUnitDeltas)
 })
@@ -166,7 +182,7 @@ export function countUnitDeltas(row) {
 
 // v12: foods that are exact repeats (same ID, same values) merge into the oldest one (see
 // docs/execution/2026-10-17-duplicate-foods.md).
-db.version(12).stores({}).upgrade(async (tx) => {
+version(12).stores({}).upgrade(async (tx) => {
   const merged = mergeEqualFoods(await tx.table('items').toArray(), await tx.table('logs').toArray())
   if (!merged.removed.length) return
   await tx.table('items').bulkDelete(merged.removed)
@@ -176,15 +192,15 @@ db.version(12).stores({}).upgrade(async (tx) => {
 
 // v13: body measurements (weight, body fat, waist), per user like consumptions (see
 // docs/execution/2026-10-24-body-measurements.md). Named `weights` from when it held only weight.
-db.version(13).stores({ weights: '++id, [userId+datetime]' })
+version(13).stores({ weights: '++id, [userId+datetime]' })
 
 // v14: each body measurement keeps its ± Δ: {values: {field: {value, text, delta, auto}}}, Δ from the digits for the
 // old ones (see docs/execution/2026-10-24-body-errors.md).
-db.version(14).stores({}).upgrade((tx) => tx.table('weights').toCollection().modify(bodyValues))
+version(14).stores({}).upgrade((tx) => tx.table('weights').toCollection().modify(bodyValues))
 
 // v15: extra body measurements are named per entry, like attributes, instead of shared fields in config (see
 // docs/execution/2026-10-24-body-extra.md).
-db.version(15).stores({}).upgrade(async (tx) => {
+version(15).stores({}).upgrade(async (tx) => {
   const fields = (await tx.table('config').get('bodyFields'))?.value
   if (!fields) return
   await tx.table('weights').toCollection().modify((r) => fieldsToExtra(r, fields))
@@ -196,7 +212,7 @@ const V16_TABLES = ['users', 'items', 'logs', 'targets', 'weights', 'config']
 
 // v16: random ids, so the devices of one backup can add rows without clashing (see docs/execution/2026-10-28-sync.md),
 // and `sync`, the backup's last synced copy (backup.js).
-db.version(16).stores({ sync: 'key' }).upgrade(async (tx) => {
+version(16).stores({ sync: 'key' }).upgrade(async (tx) => {
   const tables = Object.fromEntries(await Promise.all(V16_TABLES.map(async (t) => [t, await tx.table(t).toArray()])))
   const next = randomIds(tables)
   for (const t of V16_TABLES) {
@@ -209,13 +225,39 @@ db.version(16).stores({ sync: 'key' }).upgrade(async (tx) => {
 // pictureNames: { [file id]: the picked file's name }, done: true once taken care of (else absent) } (see
 // docs/execution/2026-11-02-temp-notes.md, 2026-11-02-note-picture-names.md and 2026-11-03-note-done.md). Their pictures are in `files` ({ id, blob, uploaded }), which stays on
 // this device: the backup syncs them as files of their own (backup.js), not in its data.
-db.version(17).stores({ notes: 'id, [userId+datetime], datetime', files: 'id' })
+version(17).stores({ notes: 'id, [userId+datetime], datetime', files: 'id' })
 
 // v18: every unit but a measure (g, ml, cup…) counts, not only "u" ("1 potesito"): its automatic Δ becomes 0 too
 // (see docs/execution/2026-11-06-count-units.md). Explicit Δs stay.
-db.version(18).stores({}).upgrade(async (tx) => {
+version(18).stores({}).upgrade(async (tx) => {
   await tx.table('items').toCollection().modify(countUnitDeltas)
   await tx.table('logs').toCollection().modify(countUnitDeltas)
+})
+
+defineSchema(db)
+
+// Until 2026-12-03 the app was food-tracker, and so was its database (docs/execution/2026-12-03-rename-stored-names.md):
+// on the first launch after, it's brought up to this version, copied into this one in one go and deleted, before
+// anything else reads the database. A copy that committed is marked, so a deletion that didn't finish (another tab
+// still had it open) never copies it over newer data.
+const OLD_NAME = 'food-tracker'
+const MOVED = 'db-moved-from-food-tracker'
+db.on('ready', async () => {
+  if (!(await Dexie.exists(OLD_NAME))) return
+  if (!localStorage.getItem(MOVED)) {
+    const old = defineSchema(new Dexie(OLD_NAME))
+    await old.open()
+    const rows = Object.fromEntries(await Promise.all(old.tables.map(async (t) => [t.name, await t.toArray()])))
+    old.close()
+    await db.transaction('rw', db.tables, async () => {
+      for (const t of db.tables) {
+        await t.clear()
+        await t.bulkAdd(rows[t.name] ?? [])
+      }
+    })
+    localStorage.setItem(MOVED, '1')
+  }
+  Dexie.delete(OLD_NAME).catch(() => {})
 })
 
 // The synced tables: exported, backed up, merged.
@@ -512,8 +554,7 @@ export function searchText(item) {
 export const FORMAT = 9
 
 export async function exportAll() {
-  // 'food-tracker': the app's old name, kept so old and new exports (and backups) read the same
-  const data = { app: 'food-tracker', version: FORMAT, exportedAt: new Date().toISOString(), tables: {} }
+  const data = { app: 'shit-tracker', version: FORMAT, exportedAt: new Date().toISOString(), tables: {} }
   for (const t of TABLES) data.tables[t] = await db[t].toArray()
   return JSON.stringify(data, (_, v) => (typeof v === 'number' && Number.isNaN(v) ? null : v), 2)
 }
@@ -529,7 +570,8 @@ export function revive(v, key) {
 /** An export file's tables, brought up to the current format. */
 export function readImport(text) {
   const data = JSON.parse(text)
-  if (data.app !== 'food-tracker') throw new Error('Not a food-tracker export file')
+  // 'food-tracker': the app's name until 2026-12-03
+  if (data.app !== 'shit-tracker' && data.app !== 'food-tracker') throw new Error('Not a shit-tracker export file')
   let tables = revive(data.tables ?? {})
   if ((data.version ?? 1) < 2) tables = { ...tables, ...migrateV1(tables) }
   if ((data.version ?? 1) < 3) tables.items = moveConversions(tables.items ?? [], tables.conversions)

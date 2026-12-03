@@ -326,7 +326,7 @@ async function syncRound(keys, said) {
     if (conflicts.length) {
       writeJson(CONFLICTS_FILE, conflicts)
       await sendConflictCopy(keys, {
-        app: 'food-tracker-conflict', at: new Date().toISOString(), device: 'log-food tool', conflicts,
+        app: 'shit-tracker-conflict', at: new Date().toISOString(), device: 'log-food tool', conflicts,
         base: { version: base.version, tables: JSON.parse(base.text).tables },
         local: { tables: before }, cloud: { version: cloud.version, tables: JSON.parse(cloud.text).tables },
       })
