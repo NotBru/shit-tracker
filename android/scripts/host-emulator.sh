@@ -4,11 +4,11 @@
 #   android/scripts/host-emulator.sh            # no window: driven and screenshotted over adb
 #   android/scripts/host-emulator.sh --window   # with its window (more memory: may hit the cap)
 #
-# 1. The emulator (AVD food-tracker), unless it's already running, detached (it outlives this terminal), in a
+# 1. The emulator (AVD shit-tracker), unless it's already running, detached (it outlives this terminal), in a
 #    memory cgroup: at most 8 GB and no swap, so the kernel kills it instead of freezing the laptop. It refuses to
 #    start with under 8 GB available, and it's first in line for the kernel's OOM killer if the laptop runs out.
 #    4 GB for the phone (the emulator's minimum for this Android 17 image: it raises any less to that), 2 cores, a
-#    cold boot (no saved RAM image). Its log: /tmp/food-tracker-emulator.log. Start it only when needed and stop it
+#    cold boot (no saved RAM image). Its log: /tmp/shit-tracker-emulator.log. Start it only when needed and stop it
 #    when done: `adb emu kill` (or close its window).
 # 2. adb's server listening on every interface, in the foreground, so the container reaches it at 172.17.0.1:5037
 #    (ADB_SERVER_SOCKET=tcp:172.17.0.1:5037). Anything that can reach that port can drive the emulator: trusted
@@ -17,8 +17,8 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/env.sh"
-AVD=food-tracker
-LOG=/tmp/food-tracker-emulator.log
+AVD=shit-tracker
+LOG=/tmp/shit-tracker-emulator.log
 
 CAP=8G
 NEED_KB=$((8 * 1024 * 1024))

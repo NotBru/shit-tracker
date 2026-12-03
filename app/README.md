@@ -1,4 +1,4 @@
-# Food Tracker (app)
+# Shit Tracker (app)
 
 Vite + React PWA. All data is stored in the browser's IndexedDB on the device that opens it.
 

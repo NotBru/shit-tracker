@@ -39,7 +39,7 @@ const SKEW_MS = 60 * 60 * 1000
 const FILE_DAYS = Number(process.env.FILE_DAYS ?? 10)
 const MAX_FILES_BYTES = Number(process.env.MAX_FILES_BYTES ?? 200 * 1024 * 1024)
 const MAX_CONFLICT_COPIES = 2
-const PREFIX = 'food-tracker-backup/1'
+const PREFIX = 'food-tracker-backup/1'   // the app's old name, kept: it keys every existing backup
 
 const KEY_RE = /^[A-Za-z0-9_-]{43}$/ // raw Ed25519 public key, base64url
 const CODE_RE = /^[A-Za-z0-9_-]{22}$/ // 16 random bytes, base64url

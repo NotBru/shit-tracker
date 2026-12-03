@@ -4,7 +4,7 @@ import { formatDateTime } from './time'
 import { bodyValues, fieldsToExtra } from './body'
 import { t } from './i18n'
 
-export const db = new Dexie('food-tracker')
+export const db = new Dexie('food-tracker')   // the app's old name, kept: renaming it empties every browser's data
 
 // v1 had separate ingredients / recipes / concoctions tables.
 db.version(1).stores({
@@ -512,6 +512,7 @@ export function searchText(item) {
 export const FORMAT = 9
 
 export async function exportAll() {
+  // 'food-tracker': the app's old name, kept so old and new exports (and backups) read the same
   const data = { app: 'food-tracker', version: FORMAT, exportedAt: new Date().toISOString(), tables: {} }
   for (const t of TABLES) data.tables[t] = await db[t].toArray()
   return JSON.stringify(data, (_, v) => (typeof v === 'number' && Number.isNaN(v) ? null : v), 2)

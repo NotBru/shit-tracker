@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-03 | [Renamed to shit-tracker; Android `app.shittracker` (0.2.10); stored identifiers keep the old name](2026-12-03-rename-shit-tracker.md) | accepted |
 | 2026-12-01 | [log-food skill: a known product's label is searched on the web first](2026-12-01-log-food-search-label-first.md) | accepted |
 | 2026-11-25 | [Own foods: the filled-in nutrients removed, labels re-entered as printed](2026-11-25-own-foods-fills-removed.md) | accepted |
 | 2026-11-25 | [The log-food tool in the repo; nutrients with their digits' Δ, never filled in](2026-11-25-log-food-tool.md) | accepted |

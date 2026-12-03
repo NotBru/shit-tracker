@@ -159,5 +159,5 @@ export function eatingSteps(results, days) {
 
 /** The export file's name: local date and time to the second; dashes, since ":" isn't allowed in filenames everywhere. */
 export function exportFileName(now = new Date()) {
-  return `food-tracker-${toDateStr(now)}_${toLocalInput(now).slice(11).replace(':', '-')}-${String(now.getSeconds()).padStart(2, '0')}.json`
+  return `shit-tracker-${toDateStr(now)}_${toLocalInput(now).slice(11).replace(':', '-')}-${String(now.getSeconds()).padStart(2, '0')}.json`
 }

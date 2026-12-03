@@ -8,11 +8,11 @@ plugins {
 }
 
 android {
-    namespace = "app.foodtracker"
+    namespace = "app.shittracker"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.foodtracker"
+        applicationId = "app.shittracker"
         minSdk = 26
         targetSdk = 35
         // Each port: the patch number and versionCode both go up by one (README, Re-porting).

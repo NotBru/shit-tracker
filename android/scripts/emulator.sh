@@ -12,13 +12,13 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
 source "$HERE/env.sh"
-AVD=food-tracker
+AVD=shit-tracker
 IMAGE="system-images;android-37.0;google_apis;x86_64"
 
 install_and_launch() {
   echo "== Building and installing"
   (cd "$ROOT" && ./gradlew -q installDebug)
-  adb shell am start -n app.foodtracker/.MainActivity
+  adb shell am start -n app.shittracker/.MainActivity
   echo "== Launched. Screenshot: adb exec-out screencap -p > screen.png"
 }
 

@@ -1,6 +1,6 @@
 # Error handling
 
-This document outlines how this food tracker handles or should handle errors.
+This document outlines how this shit tracker handles or should handle errors.
 
 ## Model
 

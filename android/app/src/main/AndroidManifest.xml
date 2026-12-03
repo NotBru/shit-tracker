@@ -12,7 +12,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.FoodTracker">
+        android:theme="@style/Theme.ShitTracker">
         <!-- One instance, never recreated on rotation or theme changes: the web app inside keeps running. -->
         <activity
             android:name=".MainActivity"

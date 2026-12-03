@@ -1,4 +1,4 @@
-# Food Tracker
+# Shit Tracker
 
 A personal food and nutrient tracker that runs entirely on your device: no account, no sync, and the server only
 ever holds an encrypted backup if you ask for one.
@@ -35,7 +35,7 @@ npm run dev        # http://localhost:5173, hot reload
 npm run build      # static files in app/dist/
 ```
 
-To have it served all the time from Docker on the host, run `./serve.sh` there: it sets up a `food-tracker`
+To have it served all the time from Docker on the host, run `./serve.sh` there: it sets up a `shit-tracker`
 container on `localhost:5173` that comes back at every boot (`--lan` to reach it from a phone, `--stop` to remove
 it). The comments at the top of the script explain the details.
 

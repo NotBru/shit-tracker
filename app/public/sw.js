@@ -2,7 +2,7 @@
 // behind it (stale-while-revalidate). A launch never waits for the network (a weak signal used to hold it up for
 // as long as the network took); a new version shows from the launch after it was fetched
 // (docs/execution/2026-11-02-fast-start.md).
-const CACHE = 'food-tracker-v1'
+const CACHE = 'food-tracker-v1'   // the app's old name, kept: a new name starts with nothing cached (offline)
 
 // Always from the network, never cached: other sites (Open Food Facts), backups, and our copy of Open Food Facts.
 const live = (url) => url.origin !== location.origin || url.pathname.startsWith('/backup/') || url.pathname.startsWith('/off/')

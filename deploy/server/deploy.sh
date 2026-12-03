@@ -1,6 +1,6 @@
 #!/bin/sh
 # Update track-shit to the latest master and rebuild it. Run over SSH by the
-# reference-transaction hook in the food-tracker clone after each push
+# reference-transaction hook in the shit-tracker clone after each push
 set -eu
 cd /srv/track-shit
 

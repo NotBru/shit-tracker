@@ -20,7 +20,7 @@ import { offCheck } from './offCheck'
 const OFF = 'https://world.openfoodfacts.org'
 // Browsers may not set User-Agent, and a custom header would trigger a CORS preflight that the search endpoint
 // rejects; OFF's app_name/app_version parameters identify the app instead.
-const OFF_APP = 'app_name=food-tracker-pwa&app_version=0.1'
+const OFF_APP = 'app_name=shit-tracker-pwa&app_version=0.1'
 const OFF_FIELDS = [
   'code', 'product_name', 'brands', 'quantity', 'product_quantity', 'product_quantity_unit',
   'serving_quantity', 'serving_quantity_unit', 'nutriments',

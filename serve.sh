@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Serve the food tracker (hot-reloading dev server) on port 5173.
+# Serve the shit tracker (hot-reloading dev server) on port 5173.
 #
-# On the HOST:  ./serve.sh          (re)creates a "food-tracker" container from node:22 with this
+# On the HOST:  ./serve.sh          (re)creates a "shit-tracker" container from node:22 with this
 #                                   repo mounted, publishing localhost:5173. It restarts with
 #                                   Docker, so after running this once it comes back at every boot.
 #               ./serve.sh --stop   removes that container
 #               ./serve.sh --lan    publish on all host interfaces (phone etc.), not just localhost
-#               Logs: docker logs -f food-tracker
+#               Logs: docker logs -f shit-tracker
 #
 # In a CONTAINER (that container, or the devcontainer):
 #               ./serve.sh          start in the background (replaces a running one); log in app/serve.log
@@ -17,7 +17,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PORT=5173
 LOG="$DIR/app/serve.log"
-NAME=food-tracker
+NAME=shit-tracker
 
 if [[ ! -f /.dockerenv ]]; then
   command -v docker >/dev/null || { echo "docker not found" >&2; exit 1; }

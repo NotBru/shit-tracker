@@ -23,7 +23,7 @@ command -v fdroid >/dev/null || die "fdroid not found: run this in the dev conta
 
 CODE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["elements"][0]["versionCode"])' "$META")"
 NAME="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["elements"][0]["versionName"])' "$META")"
-DEST="$ROOT/fdroid/repo/app.foodtracker_$CODE.apk"
+DEST="$ROOT/fdroid/repo/app.shittracker_$CODE.apk"
 mkdir -p "$ROOT/fdroid/repo"
 if [ -f "$DEST" ]; then
   # F-Droid only offers a higher versionCode, so a new build under an old one would never reach the phone.

@@ -19,7 +19,7 @@
 // merge's base) and its version; conflicts.json, conflicts waiting for a pick; notes/<file id>.jpg, temp notes' pictures;
 // conflict-copies/<id>.json, what a device merged when it hit a conflict (its base, its data, the backup).
 //
-// Env: FOOD_TRACKER_URL (default https://track-shit.notbru.xyz), FOOD_TRACKER_SECRET (instead of .secrets/backup).
+// Env: SHIT_TRACKER_URL (default https://track-shit.notbru.xyz), SHIT_TRACKER_SECRET (instead of .secrets/backup).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -34,7 +34,7 @@ const BASE_FILE = path.join(SECRETS, 'base.json')
 const CONFLICTS_FILE = path.join(SECRETS, 'conflicts.json')
 const NOTES_DIR = path.join(SECRETS, 'notes')
 const COPIES_DIR = path.join(SECRETS, 'conflict-copies')
-const BASE = (process.env.FOOD_TRACKER_URL ?? 'https://track-shit.notbru.xyz').replace(/\/$/, '')
+const BASE = (process.env.SHIT_TRACKER_URL ?? 'https://track-shit.notbru.xyz').replace(/\/$/, '')
 
 const die = (msg) => {
   console.error(msg)
@@ -50,7 +50,7 @@ const writeJson = (f, v) => {
 }
 
 function secret() {
-  const s = (process.env.FOOD_TRACKER_SECRET ?? (fs.existsSync(SECRET_FILE) ? fs.readFileSync(SECRET_FILE, 'utf8') : '')).trim()
+  const s = (process.env.SHIT_TRACKER_SECRET ?? (fs.existsSync(SECRET_FILE) ? fs.readFileSync(SECRET_FILE, 'utf8') : '')).trim()
   if (!SECRET_RE.test(s)) die(`No backup secret. Ask the user for it (Config → Backup → Show secret), then: food.mjs secret <secret or link>`)
   return s
 }

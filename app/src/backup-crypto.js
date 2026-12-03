@@ -4,7 +4,7 @@
 // From one random secret come, by HKDF, an AES-GCM key that encrypts the gzipped data, and an Ed25519 key whose public
 // half is the backup's name on the server and signs every request.
 
-const PREFIX = 'food-tracker-backup/1'
+const PREFIX = 'food-tracker-backup/1'   // the app's old name, kept: it keys every existing backup
 const MAGIC = new TextEncoder().encode('FTB1')
 // Ed25519 private keys only import as PKCS#8: this header, then the 32-byte seed.
 const PKCS8_ED25519 = Uint8Array.from([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20])

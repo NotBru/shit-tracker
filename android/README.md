@@ -1,4 +1,4 @@
-# Food Tracker (Android)
+# Shit Tracker (Android)
 
 Native screens over the web app's own logic. The web app (`../app`) runs inside the app, in a WebView: its data,
 calculations and sync are the only copy. Screens that are native (Kotlin + Jetpack Compose) draw over it; the
