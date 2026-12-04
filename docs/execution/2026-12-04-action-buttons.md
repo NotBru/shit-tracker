@@ -35,3 +35,13 @@ tracker. Builds on [tracker-dropdown](2026-12-04-tracker-dropdown.md).
 The dashboard gets the room the time graphs button had. Android: not ported (android/README.md "Next port").
 Dev-server note: Vite's watcher once missed a write to Home.jsx (served stale until touched); if the page doesn't
 match the code, touch the file.
+
+## Update: stacked at the bottom right
+
+Asked for: bottom right, one above the other. The column floats (absolute, in `.home-main`) over the dashboard rather
+than taking a band of the screen: in the flow, a 176 px column would cost the dashboard that height for the width of
+one button. An open list sits to its left, bottom-aligned, on the page background with a shadow.
+
+To keep a scrolling dashboard's last rows reachable, it then ends in 150 px of room (its last line's margin), only
+while it overflows (`useOverflowMark` toggles `.overflows`, measuring without that room): a short dashboard would
+otherwise show an empty band. Buttons 52 px, with a drop shadow since they're over content.

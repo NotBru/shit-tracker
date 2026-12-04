@@ -26,9 +26,9 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too). 
   config -> config screen (only its icon on a phone); current user -> users screen. Sync status is an icon with hover text: grey off, green
   synced, yellow checking or syncing (from opening until the backup answers), waiting, or out of reach (two checks in a row), red failing, violet merge conflict (labelled, unless
   turned off).
-- Below them, the selected tracker; all but food and body measurements: "Not built yet.". Each tracker's bottom: three
-  small round buttons, add (+), modify (✎) and analysis; add and modify open their list above them (upwards, one per
-  row), or do their one thing.
+- Below them, the selected tracker; all but food and body measurements: "Not built yet.". Each tracker's bottom right: three
+  small round buttons, stacked, add (+), modify (✎) and analysis, floating over what scrolls (a scrolling dashboard
+  ends in room to clear them); add and modify open their list to their left (one per row), or do their one thing.
 - Body measurements: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body measurements screen;
   analysis -> time graphs screen (for now).
 - Food:

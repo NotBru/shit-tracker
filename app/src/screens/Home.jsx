@@ -518,6 +518,26 @@ function PieTile({ data }) {
  * it (one column, or gauges too narrow), the pie goes on top, as wide as the dashboard. Measured again at each render
  * and when the dashboard's width changes.
  */
+/**
+ * Marks the dashboard `overflows` while its content doesn't fit (the room it then ends in, for the floating buttons,
+ * left out of the measure): only a scrolling dashboard needs that room, to scroll clear of them.
+ */
+function useOverflowMark(ref) {
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const check = () => {
+      const room = el.classList.contains('overflows') ? parseFloat(getComputedStyle(el.lastElementChild).marginBottom) || 0 : 0
+      el.classList.toggle('overflows', el.scrollHeight - room > el.clientHeight + 1)
+    }
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    for (const c of el.children) ro.observe(c)
+    return () => ro.disconnect()
+  })
+}
+
 function useFitPie(ref, on) {
   const [, setWidth] = useState(0)
   useLayoutEffect(() => {
@@ -733,6 +753,7 @@ function FoodHome({ query }) {
   const data = useLiveQuery(() => loadDashboard({ win, day, picked }), [win, day, picked])
   const dashRef = useRef(null)
   useFitPie(dashRef, !!data?.pie)
+  useOverflowMark(dashRef)
 
   const otherDay = win === 'daily' && back !== 0 && data ? data.first : null
   const openBreakdown = (key) => go(`/breakdown/${key}?from=${data.first}&to=${data.last}&win=${win}`)
