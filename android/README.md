@@ -56,6 +56,9 @@ listed are the web app's screens.
   and analysis (every tab, -> /graphs for now) in the top bar, left of the language; body measurements moved to their own tracker (`BodyHome`: `Body.jsx` `BodySummary` and the buttons).
 - A 🗑 at the right of every list entry (targets, body measurements, temp notes, foods, users; consumptions have it),
   deleting once confirmed (web `components.jsx` `TrashButton`; users: ✎ beside it).
+- The exercise tracker (web `Home.jsx` `ExerciseHome`; screens `Sets.jsx`, `Exercises.jsx`, `ExerciseTargets.jsx`;
+  `exercise.js`, `formula.js`; db v19, export format 10: rebuild before the phone syncs with a format-10 backup).
+  Temp notes per tracker (`?tracker=exercise`); core.js `notes` already lists food's only.
 - Scan the backup secret's QR code in the app.
 - Food editor: each nutrient's ± box beside its value (web `Foods.jsx`, `foodForm.js` `nutrientDeltaPlaceholder`;
   core.js `foodEditor` sends the placeholder, `removeNutrient` clears `delta` too). Until then the native editor

@@ -48,6 +48,8 @@ export function changes(a, b) {
 function uses(t, r) {
   const refs = t === 'logs' ? [`users:${r.userId}`, `items:${r.itemId}`]
     : t === 'targets' || t === 'weights' || t === 'notes' ? [`users:${r.userId}`]
+      : t === 'sets' ? [`users:${r.userId}`, `exercises:${r.exerciseId}`]
+        : t === 'exTargets' ? [`users:${r.userId}`, ...(r.exercises ?? []).map((e) => `exercises:${e.exerciseId}`)]
       : t === 'items' ? (r.components ?? []).map((c) => `items:${c.itemId}`) : []
   return refs.filter((k) => k.split(':').length === 2)
 }

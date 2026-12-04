@@ -188,9 +188,9 @@ export function UnitInput({ value, onChange, placeholder = t('unit') }) {
   return <input value={value ?? ''} placeholder={placeholder} autoCapitalize="none" onChange={(e) => onChange(e.target.value)} />
 }
 
-/** Error of an amount ("± Δ"). Blank = from the digits of `amount` (shown as the placeholder). */
-export function DeltaInput({ value, onChange, amount, unit }) {
-  const auto = autoAmountDelta(amount ?? '', unit)
+/** Error of an amount ("± Δ"). Blank = from the digits of `amount` (shown as the placeholder), or `auto` if given. */
+export function DeltaInput({ value, onChange, amount, unit, auto: given }) {
+  const auto = given !== undefined ? given : autoAmountDelta(amount ?? '', unit)
   return (
     <div className="delta">
       <span aria-hidden="true">±</span>

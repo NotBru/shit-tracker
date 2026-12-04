@@ -477,11 +477,12 @@ async function notes(args) {
   const min = offset != null ? offsetOf(offset) ?? die('The offset is ±HH:MM, e.g. -03:00') : -new Date().getTimezoneOffset()
   await sync({ summary: false })
   const t = localData().tables
-  const list = [...(t.notes ?? [])].sort((a, b) => b.datetime.localeCompare(a.datetime))
+  // Food's notes only: other trackers' (exercise's) carry `tracker`.
+  const list = [...(t.notes ?? [])].filter((n) => (n.tracker ?? 'food') === 'food').sort((a, b) => b.datetime.localeCompare(a.datetime))
   const keys = await keysOf(secret())
   fs.mkdirSync(NOTES_DIR, { recursive: true, mode: 0o700 })
   // Pictures of notes that are gone (expired, deleted) go too.
-  const used = new Set(list.flatMap((n) => n.pictures ?? []))
+  const used = new Set((t.notes ?? []).flatMap((n) => n.pictures ?? []))
   for (const f of fs.readdirSync(NOTES_DIR)) if (!used.has(f.replace(/\.jpg$/, ''))) fs.rmSync(path.join(NOTES_DIR, f))
   if (!list.length) return console.log('No temp notes.')
   const users = new Map(t.users.map((u) => [u.id, u.name]))

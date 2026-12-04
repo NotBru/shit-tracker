@@ -43,6 +43,7 @@ export async function saveNote(note, text, done, pics) {
     pictures: pics.map((p) => p.id ?? p.key),
     pictureNames: Object.fromEntries(pics.filter((p) => p.name).map((p) => [p.id ?? p.key, p.name])),
     ...(done && { done: true }),
+    ...(note.tracker && { tracker: note.tracker }),
   }
   // Pictures first, in the same transaction: no note ever names a picture that isn't here.
   await db.transaction('rw', db.notes, db.files, async () => {

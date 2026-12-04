@@ -22,7 +22,7 @@ node .claude/skills/log-food/scripts/food.mjs <command>     # from the repo root
 | `find <words…>` | Searches own foods (with how often each was eaten), CIQUAL and USDA, best matches first. |
 | `show <id>` | One row in full: `own:<id>` (a recipe with its components' kcal), `log:<id>`, `ciqual:<code>`, `fdc:<id>`. |
 | `day <YYYY-MM-DD> [±HH:MM]` | A day's consumptions (from the day start, at that UTC offset) with their `log:` ids and kcal, and its body measurements (`body:` ids). |
-| `notes [--all] [±HH:MM]` | Syncs, then lists the temp notes not done yet (newest first, times at that offset) and saves their pictures to `.secrets/notes/<id>.jpg` (each listed with its original filename, when known). Done ones follow, one line each; `--all` lists them in full too. |
+| `notes [--all] [±HH:MM]` | Syncs, then lists the food tracker's temp notes not done yet (newest first, times at that offset) and saves their pictures to `.secrets/notes/<id>.jpg` (each listed with its original filename, when known). Done ones follow, one line each; `--all` lists them in full too. |
 | `push <batch.json> [--dry-run]` | Syncs, checks a batch, prints each change with nominal kcal, applies it and syncs. |
 | `conflicts` / `resolve <n> here\|backup` | Rows changed differently here and on a device; keep this copy's or the backup's. |
 | `copies [<id>]` | The conflict copies devices sent the server when they hit a merge conflict (the newest 2): each one's base, data and backup, saved to `.secrets/conflict-copies/`, with what conflicted. For debugging a conflict a device can't show. |

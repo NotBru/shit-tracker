@@ -578,3 +578,15 @@ textarea.note-input:focus { border-color: var(--accent); }
 .scan-view { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 20px; overflow: hidden; background: #000; }
 .scan-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .scan-line { position: absolute; left: 10%; right: 10%; top: 50%; height: 2px; background: var(--prot); box-shadow: 0 0 8px var(--prot); }
+
+/* Exercise tracker: an exercise's fields and formulas, its targets' checks. */
+.n-row.ex-field { grid-template-columns: 1fr 92px 34px; }
+input.formula { width: 100%; font-family: ui-monospace, monospace; font-size: 14px; }
+.list li.component input.formula { background: var(--bg); }
+.ex-check { display: flex; flex-direction: column; gap: 6px; }
+.ex-check .segmented button { padding: 6px; }
+.ex-check .row > input.formula { flex: 1; min-width: 0; }
+.ex-checks { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.ex-checks code { font-family: ui-monospace, monospace; font-size: 13px; }
+.check-ok { color: var(--kcal); }
+.check-no { color: var(--prot); }

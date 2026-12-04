@@ -234,6 +234,10 @@ version(18).stores({}).upgrade(async (tx) => {
   await tx.table('logs').toCollection().modify(countUnitDeltas)
 })
 
+// v19: the exercise tracker: exercises (shared, like foods), sets and their targets (per user) (exercise.js; see
+// docs/execution/2026-12-04-exercise-tracker.md).
+version(19).stores({ exercises: 'id, name', sets: 'id, [userId+datetime], exerciseId', exTargets: 'id, validFrom, userId' })
+
 defineSchema(db)
 
 // Until 2026-12-03 the app was food-tracker, and so was its database (docs/execution/2026-12-03-rename-stored-names.md):
@@ -261,7 +265,7 @@ db.on('ready', async () => {
 })
 
 // The synced tables: exported, backed up, merged.
-export const TABLES = [...V16_TABLES, 'notes']
+export const TABLES = [...V16_TABLES, 'notes', 'exercises', 'sets', 'exTargets']
 // Tables whose rows have an `id` (config's are keyed by name).
 const ID_TABLES = TABLES.filter((t) => t !== 'config')
 
@@ -292,6 +296,9 @@ export function randomIds(tables) {
     targets: rows('targets', user),
     weights: rows('weights', user),
     notes: rows('notes', user),
+    exercises: rows('exercises'),
+    sets: rows('sets', user),
+    exTargets: rows('exTargets', user),
     config: (tables.config ?? []).map((r) => (r.key === 'currentUser' ? { ...r, value: ref('users', r.value) } : r)),
   }
 }
@@ -406,14 +413,16 @@ export function setCurrentUser(id) {
   return db.config.put({ key: 'currentUser', value: id })
 }
 
-/** Deletes a user with their consumptions, targets and weigh-ins. The last user can't be deleted. */
+/** Deletes a user with their consumptions, targets, weigh-ins, notes, sets and exercise targets. The last user can't be deleted. */
 export async function deleteUser(id) {
-  await db.transaction('rw', db.users, db.logs, db.targets, db.weights, db.notes, db.config, async () => {
+  await db.transaction('rw', [db.users, db.logs, db.targets, db.weights, db.notes, db.sets, db.exTargets, db.config], async () => {
     if ((await db.users.count()) <= 1) throw new Error(t("The last user can't be deleted."))
     await db.logs.where('userId').equals(id).delete()
     await db.targets.where('userId').equals(id).delete()
     await db.weights.where('[userId+datetime]').between([id, Dexie.minKey], [id, Dexie.maxKey]).delete()
     await db.notes.where('[userId+datetime]').between([id, Dexie.minKey], [id, Dexie.maxKey]).delete()
+    await db.sets.where('[userId+datetime]').between([id, Dexie.minKey], [id, Dexie.maxKey]).delete()
+    await db.exTargets.where('userId').equals(id).delete()
     await db.users.delete(id)
     if ((await db.config.get('currentUser'))?.value === id) await db.config.delete('currentUser')
   })
@@ -556,8 +565,9 @@ export function searchText(item) {
 // --- Import / export -----------------------------------------------------
 // JSON has no NaN, so it is encoded as null and decoded back on import.
 
-// v8: random ids (randomIds). v9: temp notes (older apps can't hold them, so they're told to update).
-export const FORMAT = 9
+// v8: random ids (randomIds). v9: temp notes, v10: the exercise tracker (older apps can't hold them, so they're told
+// to update).
+export const FORMAT = 10
 
 export async function exportAll() {
   const data = { app: 'shit-tracker', version: FORMAT, exportedAt: new Date().toISOString(), tables: {} }
@@ -646,7 +656,7 @@ function withoutRepeats(kept, added) {
  * Config stays this device's.
  */
 export function mergeTables(cur, inc) {
-  const taken = Object.fromEntries(ID_TABLES.map((t) => [t, new Set(cur[t].map((r) => r.id))]))
+  const taken = Object.fromEntries(ID_TABLES.map((t) => [t, new Set((cur[t] ?? []).map((r) => r.id))]))
   const freeId = (t, id) => (taken[t].has(id) ? makeId() : id)
   const users = [...cur.users]
   const userIds = new Map()
@@ -669,7 +679,20 @@ export function mergeTables(cur, inc) {
   // Foods first, so a consumption of a repeated food points where this device's consumption of it does.
   const merged = mergeEqualFoods(items, [...cur.logs, ...added('logs', (r) => ({ itemId: itemRef(r.itemId) }))])
   const logs = merged.logs.slice(0, cur.logs.length)
-  const mine = (t) => [...cur[t], ...withoutRepeats(cur[t], added(t))]
+  const mine = (t, more) => [...cur[t], ...withoutRepeats(cur[t], added(t, more))]
+  // Exercises: one with the same name and attributes as one here is that one; the rest are added.
+  const exerciseIds = new Map()
+  const exercises = [...(cur.exercises ?? [])]
+  const exKey = (x) => `${fold(x.name.trim())}|${(x.attributes ?? []).map(([k, v]) => `${fold(k)}:${fold(v)}`).sort().join(',')}`
+  for (const x of inc.exercises ?? []) {
+    const same = exercises.find((y) => exKey(y) === exKey(x))
+    if (same) exerciseIds.set(x.id, same.id)
+    else {
+      exerciseIds.set(x.id, freeId('exercises', x.id))
+      exercises.push({ ...x, id: exerciseIds.get(x.id) })
+    }
+  }
+  const exRef = (id) => exerciseIds.get(id) ?? id
   return {
     users,
     items: merged.items,
@@ -677,6 +700,9 @@ export function mergeTables(cur, inc) {
     targets: mine('targets'),
     weights: mine('weights'),
     notes: mine('notes'),
+    exercises,
+    sets: mine('sets', (r) => ({ exerciseId: exRef(r.exerciseId) })),
+    exTargets: mine('exTargets', (r) => ({ exercises: r.exercises.map((e) => ({ ...e, exerciseId: exRef(e.exerciseId) })) })),
     config: cur.config,
   }
 }

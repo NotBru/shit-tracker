@@ -712,7 +712,23 @@ function BodyHome() {
   )
 }
 
-// What the homescreen tracks: the dropdown on top. Only food is built so far; the rest show a placeholder.
+/** The exercise tracker: no dashboard yet; + and ✎ list its sets, targets, temp notes and exercises. */
+function ExerciseHome() {
+  const list = (add) => [
+    [t('Sets'), () => go(add ? '/sets?new' : '/sets')],
+    [t('Targets'), () => go(add ? '/exercise-targets?new' : '/exercise-targets')],
+    [t('Temp notes'), () => go(add ? '/notes?tracker=exercise&new' : '/notes?tracker=exercise')],
+    [t('Exercises'), () => go(add ? '/exercises?new' : '/exercises')],
+  ]
+  return (
+    <main className="home-main body-home">
+      <p className="muted tracker-soon">{t('No dashboard yet.')}</p>
+      <ActionBar add={list(true)} modify={list(false)} />
+    </main>
+  )
+}
+
+// What the homescreen tracks: the dropdown on top. Food, body measurements and exercise are built; the rest show a placeholder.
 // Their Spanish is here, not in es.js: "Food" there is a food (Alimento), not the tracker (Comida).
 const TRACKERS = [
   ['exercise', 'Exercise', 'Ejercicio'],
@@ -750,7 +766,8 @@ export default function Home({ query = {} }) {
           </button>
         </div>
       </div>
-      {tracker === 'food' ? <FoodHome query={query} /> : tracker === 'body' ? <BodyHome /> : <p className="muted tracker-soon">{t('Not built yet.')}</p>}
+      {tracker === 'food' ? <FoodHome query={query} /> : tracker === 'body' ? <BodyHome /> : tracker === 'exercise' ? <ExerciseHome />
+        : <p className="muted tracker-soon">{t('Not built yet.')}</p>}
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { t } from '../i18n'
 // Temp notes: text and pictures (camera or gallery), stamped with when they were made, gone a week later (db.js
 // expireNotes). Mostly for Claude's log-food skill, which reads them from the backup. `done: true` once taken care of
 // (logged, or nothing to log): set here or by the skill once it has logged a note, so it skips it next time.
+// Each tracker has its own: `tracker: 'exercise'` (food's have none, from before trackers); the skill reads food's.
 
 /** An object URL for a Blob, revoked when it changes or the component goes. */
 function useObjectUrl(blob) {
@@ -74,22 +75,23 @@ function Viewer({ pics, at, onClose }) {
   )
 }
 
-export default function Notes({ add }) {
+export default function Notes({ add, tracker = 'food' }) {
   const data = useLiveQuery(async () => {
     const user = await getCurrentUser()
-    const notes = await db.notes.where('[userId+datetime]').between([user.id, Dexie.minKey], [user.id, Dexie.maxKey]).reverse().toArray()
+    const notes = (await db.notes.where('[userId+datetime]').between([user.id, Dexie.minKey], [user.id, Dexie.maxKey]).reverse().toArray())
+      .filter((n) => (n.tracker ?? 'food') === tracker)
     return { user, notes }
-  })
+  }, [tracker])
   const [editing, setEditing] = useState(null)
   const [viewing, setViewing] = useState(null)
-  const newNote = () => setEditing({ userId: data.user.id, text: '', pictures: [], pictureNames: {} })
+  const newNote = () => setEditing({ userId: data.user.id, text: '', pictures: [], pictureNames: {}, ...(tracker !== 'food' && { tracker }) })
   // Opened with ?new (the homescreen's +): straight into a new note, once; the flag leaves the URL.
   const added = useRef(false)
   useEffect(() => {
     if (!add || !data || added.current) return
     added.current = true
     newNote()
-    replace('/notes')
+    replace(tracker === 'food' ? '/notes' : `/notes?tracker=${tracker}`)
   }, [add, data])
 
   if (!data) return null

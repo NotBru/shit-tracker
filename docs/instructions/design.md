@@ -19,7 +19,7 @@ Everything dated is listed newest first. Dates are YYYY-MM-DD.
 Every list of entries (consumptions, foods, targets, body measurements, temp notes, users): a 🗑 at each one's right
 deletes it (once confirmed) without opening it; none on what can't be deleted (a reference database's food, the last user).
 
-Trackers: exercise, body measurements, food, money, prices, debts (shared too). Everything so far is food's.
+Trackers: exercise, body measurements, food, money, prices, debts (shared too).
 
 ### Homescreen
 
@@ -31,10 +31,11 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too). 
   config -> config screen (only its icon on a phone); current user -> users screen. Sync status is an icon with hover text: grey off, green
   synced, yellow checking or syncing (from opening until the backup answers), waiting, or out of reach (two checks in a row), red failing, violet merge conflict (labelled, unless
   turned off). Too narrow for all (a phone with the version shown): the right ones wrap to a row of their own.
-- Below them, the selected tracker; all but food and body measurements: "Not built yet.". Each tracker's bottom right:
+- Below them, the selected tracker; all but exercise, food and body measurements: "Not built yet.". Each tracker's bottom right:
   add (+) above modify (✎), small round buttons floating over what scrolls (a scrolling dashboard ends in room to
   clear them), each opening its list to their left (one per row) or doing its one thing.
 - Body measurements: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body measurements screen.
+- Exercise: no dashboard yet. +: sets, targets, temp notes, exercises (each -> its screen's new one); ✎: the same (-> their screens).
 - Food:
 - Dashboard first, showing in colorful plain text how much has been eaten in the selected time window. Time windows are changed by swiping left/right on a header for the dashboard, which shows the selected time window. Options: daily, last 7 days, last 30 days. Daily has day arrows and a "Today" button, up to tomorrow. Longer windows show per-day averages. If set up, show whether the target is being reached: a gauge or progress bar per nutrient, tinted below min, within range and above max. The error range is a hatched band, and a target only counts as reached if the whole range is within it. Hovering a bar shows the amount under the cursor. Bars: slim rows; every number is a note at its place on the bar: the value and its range's ends above, the target's min and max below, each lane on one line, the notes a minimum distance apart (never overlapping); without a target, a grey bar on the same scale.
 - Energy pie (switch): the dashboard's first tile, only the pie, square, as wide as a bar (or a whole number of
@@ -167,7 +168,33 @@ Notes, latest first: text and pictures (one or many, from the camera or the gall
 with when the note was made. Deleted a week after that, automatically. Synced; Claude's log-food skill reads them (the main use).
 A tapped picture fills the screen; left/right keys or a swipe go through the note's other pictures.
 A note can be marked done (taken care of), by hand or by the skill once it has logged it; the skill skips done notes.
+Each tracker has its own (food's, exercise's); the skill reads food's.
 A new note doesn't open the keyboard on a phone. Save closes it at once, even with a picture still being read: saving and syncing happen behind.
+
+### Sets screen (exercise)
+
+Like the consumptions screen: a day's sets, newest first, day arrows. A set: time, exercise, a value ± Δ per field of
+the exercise (negatives allowed), effort ± Δ if the exercise has it; one entry per set. Rows show the values and the
+formulas' results. Each row: ↻+ (a plus inside a looping arrow): a new set of that exercise, now, its values copied,
+open to edit. Editor "New set" / "Edit set": time, exercise (the user's own, searched; + new exercise), values (the
+exercise's last set as hints). Default Δ: counted units (reps: anything but a measure) exact; measures (kg, s, km…)
+from the digits.
+
+### Exercises screen
+
+The user's own exercises, searchable. An exercise: name; attributes (part of its identity, as foods'); fields (any
+number, each a name and a unit: reps, kg, s…); effort (none, RIR: reps in reserve, or RPE 0–10); formulas (each a
+name, a unit and a formula: + - * /, parentheses, numbers, names in braces: its fields, earlier formulas, effort, and
+bodyweight, the user's latest weight at the set's time; `{distance} / {time} * 60`). Renaming a field keeps the
+formulas and targets using it. Deleting an exercise deletes its sets.
+
+### Exercise targets screen
+
+Like the targets screen: latest first, each valid from its timestamp until the next one's. A target: exercises, each
+with checks: conditions over its sets in a window chosen per check (the day, or the last 7 days). Written with
+( ) + - * /, numbers, comparisons (< <= > >=), && ||, and over the window's sets sum, mean, min, max (of a field, or
+of an expression per set) and count() (how many): `sum({reps}) >= 100`, `max({kg}) >= 20 || count() >= 5`. min and
+max of two or more values: the smaller or bigger. The active target's checks show met or not, now.
 
 ### Users screen
 

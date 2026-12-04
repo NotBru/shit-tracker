@@ -451,7 +451,9 @@ function slot(key) {
 /** screens/Notes.jsx: the user's notes, newest first; `have` says whether a picture is on this device yet. */
 export async function notes() {
   const user = await getCurrentUser()
-  const list = await db.notes.where('[userId+datetime]').between([user.id, Dexie.minKey], [user.id, Dexie.maxKey]).reverse().toArray()
+  // Food's: the native screen is the food tracker's (exercise's notes carry `tracker`).
+  const list = (await db.notes.where('[userId+datetime]').between([user.id, Dexie.minKey], [user.id, Dexie.maxKey]).reverse().toArray())
+    .filter((n) => (n.tracker ?? 'food') === 'food')
   const have = new Set(await db.files.where('id').anyOf(list.flatMap((n) => n.pictures ?? [])).primaryKeys())
   return {
     user: user.name, userId: user.id,

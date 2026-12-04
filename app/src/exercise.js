@@ -1,0 +1,345 @@
+// The exercise tracker's logic (screens Exercises, Sets, ExerciseTargets): exercises with their fields and formulas,
+// sets, and targets' checks. See docs/instructions/design.md (Sets, Exercises, Exercise targets screens) and
+// docs/execution/2026-12-04-exercise-tracker.md.
+//
+// An exercise: { id, name, attributes: [[k, v]], fields: [{ key, name, unit }], effort: '' | 'rir' | 'rpe',
+//   formulas: [{ key, name, unit, formula }] }. Formulas are stored with keys ({@key}), shown with names ({reps}).
+// A set: { id, userId, exerciseId, datetime, values: { [field key | 'effort']: {value, text, delta, auto} } }.
+// A target: { id, userId, validFrom, exercises: [{ exerciseId, checks: [{ formula, window: 'day' | 'week' }] }] }.
+import Dexie from 'dexie'
+import { db, fold, itemLabel } from './db'
+import { BUILTIN_UNITS, deltaFromInput, fmt, normalizeNumber } from './nutrients'
+import { addDays, dayBounds, today } from './time'
+import { FormulaError, evaluate, holds, parse, renameRefs } from './formula'
+import { t } from './i18n'
+
+export const exerciseLabel = itemLabel
+
+// --- Values -------------------------------------------------------------------
+
+// Measures: their default Δ comes from the digits. Any other unit counts (reps), exact by default, as foods' units.
+const MEASURES = new Set([...Object.keys(BUILTIN_UNITS), 's', 'sec', 'min', 'h', 'ms', 'm', 'km', 'cm', 'mm', 'mi', 'ft',
+  'in', 'yd', '%', 'bpm', 'kcal', 'kj', 'w', 'km/h', 'm/s', 'mph', 'rpm', '°'])
+export const isMeasure = (unit) => MEASURES.has(String(unit ?? '').trim().toLowerCase())
+
+/** The default Δ of a set editor's row (setRows) typed as `text` (blank Δ box): from the digits for measures and effort, else 0. */
+export const autoDelta = (text, row) => (row.measure || isMeasure(row.unit) ? deltaFromInput(text) : (normalizeNumber(text) === '' ? NaN : 0))
+
+/** A value as typed: {value, text, delta, auto}; null when blank. Throws on what isn't a number. */
+function reading(text, deltaText, row) {
+  const label = row.label
+  const s = normalizeNumber(String(text ?? '').replace(',', '.'))
+  if (s === '') return null
+  if (!Number.isFinite(Number(s))) throw new Error(t('{name}: not a number.', { name: label }))
+  const auto = String(deltaText ?? '').trim() === ''
+  const delta = auto ? autoDelta(s, row) || 0 : Math.abs(Number(String(deltaText).replace(',', '.')))
+  if (!Number.isFinite(delta)) throw new Error(t('{name}: the ± isn\'t a number.', { name: label }))
+  return { value: Number(s), text: s, delta, auto }
+}
+
+const interval = (r) => r && { value: r.value, lo: r.value - r.delta, hi: r.value + r.delta }
+
+// --- Names in formulas ------------------------------------------------------------
+
+export const EFFORTS = { rir: 'RIR', rpe: 'RPE' }
+// What effort and bodyweight are called in formulas, in either language.
+const EFFORT_NAMES = ['effort', 'esfuerzo']
+const BODYWEIGHT_NAMES = ['bodyweight', 'peso corporal']
+const RESERVED = new Set([...EFFORT_NAMES, ...BODYWEIGHT_NAMES])
+const effortName = () => t('effort')
+const bodyweightName = () => t('bodyweight')
+
+/**
+ * Resolves a name in braces for an exercise (as typed, or stored as @key): its fields, its formulas before `upTo`
+ * (all if not given), its effort, bodyweight.
+ */
+function resolver(ex, upTo = Infinity) {
+  const named = [...ex.fields, ...ex.formulas.slice(0, upTo)]
+  const keys = new Set(named.map((f) => f.key))
+  return (name) => {
+    if (name.startsWith('@')) {
+      const k = name.slice(1)
+      if (k === 'bodyweight' || (k === 'effort' && ex.effort) || keys.has(k)) return k
+      return null
+    }
+    const f = fold(name)
+    if (BODYWEIGHT_NAMES.includes(f)) return 'bodyweight'
+    if (EFFORT_NAMES.includes(f)) return ex.effort ? 'effort' : null
+    return named.find((x) => fold(x.name.trim()) === f)?.key ?? null
+  }
+}
+
+/** A stored formula ({@key}) as shown: {name}. */
+export function shownFormula(ex, formula) {
+  const names = new Map([...ex.fields, ...ex.formulas].map((f) => [f.key, f.name]))
+  return renameRefs(formula, (n) => {
+    if (!n.startsWith('@')) return null
+    const k = n.slice(1)
+    return k === 'bodyweight' ? bodyweightName() : k === 'effort' ? effortName() : names.get(k) ?? '?'
+  })
+}
+
+/** A formula as typed ({name}) as stored: {@key}, once it parses. */
+function storedFormula(text, resolve) {
+  return renameRefs(text, (n) => {
+    const k = resolve(n)
+    return k == null ? null : `@${k}`
+  })
+}
+
+/** A formula error's message, translated. */
+export const formulaError = (e) => (e instanceof FormulaError ? t(e.text, e.params) : e.message)
+
+/** What's wrong with `text` as the formula of an exercise's check (or formula `upTo`), or null. */
+export function formulaProblem(ex, text, mode = 'check', upTo) {
+  try {
+    parse(text, { mode, resolve: resolver(ex, upTo) })
+    return null
+  } catch (e) {
+    return formulaError(e)
+  }
+}
+
+// --- Exercises ----------------------------------------------------------------------
+
+const newKey = () => `k${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => (b % 36).toString(36)).join('')}`
+
+/** The editor's form for an exercise (a new one: blank, with one field). Formulas as shown. */
+export function exerciseForm(ex) {
+  return {
+    name: ex?.name ?? '',
+    attributes: structuredClone(ex?.attributes ?? []),
+    fields: ex ? ex.fields.map((f) => ({ ...f })) : [{ key: newKey(), name: '', unit: '' }],
+    effort: ex?.effort ?? '',
+    formulas: (ex?.formulas ?? []).map((f) => ({ ...f, formula: shownFormula(ex, f.formula) })),
+  }
+}
+export const newField = () => ({ key: newKey(), name: '', unit: '' })
+export const newFormula = () => ({ key: newKey(), name: '', unit: '', formula: '' })
+
+/** The form's formulas' problems (index -> text), for the editor to show live. */
+export function formulaProblems(form) {
+  const ex = { ...form, formulas: form.formulas }
+  return form.formulas.map((f, i) => (f.formula.trim() ? formulaProblem(ex, f.formula, 'formula', i) : null))
+}
+
+const identity = (x) => `${fold(x.name.trim())}|${(x.attributes ?? []).filter(([k]) => k.trim()).map(([k, v]) => `${fold(k.trim())}:${fold(v.trim())}`).sort().join(',')}`
+
+/** Checks and saves an exercise from its form: {alert} if it can't, else {id}. */
+export async function saveExercise(ex, form) {
+  const name = form.name.trim()
+  if (!name) return { alert: t('Give the exercise a name.') }
+  const fields = form.fields.map((f) => ({ ...f, name: f.name.trim(), unit: f.unit.trim() })).filter((f) => f.name || f.unit)
+  const formulas = form.formulas.map((f) => ({ ...f, name: f.name.trim(), unit: f.unit.trim(), formula: f.formula.trim() }))
+    .filter((f) => f.name || f.formula)
+  if (!fields.length) return { alert: t('Give the exercise at least one field (reps, kg, s…).') }
+  const seen = new Set()
+  for (const f of [...fields, ...formulas]) {
+    if (!f.name) return { alert: t('Every field and formula needs a name.') }
+    if (/[{}@]/.test(f.name)) return { alert: t('{name}: names can\'t have braces or @.', { name: f.name }) }
+    if (RESERVED.has(fold(f.name))) return { alert: t('“{name}” is taken: it means the effort or your weight in formulas.', { name: f.name }) }
+    if (seen.has(fold(f.name))) return { alert: t('Two fields or formulas are named “{name}”.', { name: f.name }) }
+    seen.add(fold(f.name))
+  }
+  const draft = { ...form, fields, formulas }
+  for (const [i, f] of formulas.entries()) {
+    if (!f.formula) return { alert: t('{name}: write its formula.', { name: f.name }) }
+    const problem = formulaProblem(draft, f.formula, 'formula', i)
+    if (problem) return { alert: `${f.name}: ${problem}` }
+  }
+  const others = (await db.exercises.toArray()).filter((x) => x.id !== ex?.id)
+  const attributes = form.attributes.map(([k, v]) => [k.trim(), v.trim()]).filter(([k, v]) => k || v)
+  if (others.some((x) => identity(x) === identity({ name, attributes }))) {
+    return { alert: t('There\'s already an exercise “{name}”: change its name or attributes.', { name: exerciseLabel({ name, attributes }) }) }
+  }
+  const rec = {
+    name,
+    attributes,
+    fields: fields.map(({ key, name, unit }) => ({ key, name, unit })),
+    effort: form.effort || '',
+    formulas: formulas.map(({ key, name, unit, formula }, i) => ({ key, name, unit, formula: storedFormula(formula, resolver(draft, i)) })),
+  }
+  if (ex?.id) {
+    await db.exercises.update(ex.id, rec)
+    return { id: ex.id }
+  }
+  return { id: await db.exercises.add(rec) }
+}
+
+/** Deletes an exercise, once confirmed, with its sets; targets drop it. Whether it did. */
+export async function removeExercise(ex) {
+  const n = await db.sets.where('exerciseId').equals(ex.id).count()
+  const text = n
+    ? t('Delete “{name}” and its {n} sets?', { name: exerciseLabel(ex), n })
+    : t('Delete “{name}”?', { name: exerciseLabel(ex) })
+  if (!confirm(text)) return false
+  await db.transaction('rw', db.exercises, db.sets, db.exTargets, async () => {
+    await db.sets.where('exerciseId').equals(ex.id).delete()
+    for (const tg of await db.exTargets.toArray()) {
+      if (!tg.exercises.some((e) => e.exerciseId === ex.id)) continue
+      const exercises = tg.exercises.filter((e) => e.exerciseId !== ex.id)
+      await (exercises.length ? db.exTargets.update(tg.id, { exercises }) : db.exTargets.delete(tg.id))
+    }
+    await db.exercises.delete(ex.id)
+  })
+  return true
+}
+
+/** "reps · kg · RIR": what an exercise records. */
+export const fieldsText = (ex) => [...ex.fields.map((f) => f.name), ex.effort && EFFORTS[ex.effort], ...ex.formulas.map((f) => f.name)].filter(Boolean).join(' · ')
+
+// --- Sets ----------------------------------------------------------------------------
+
+/** The user's weight at `datetime`: their latest weigh-in at or before it, as {value, lo, hi}, or null. */
+export function bodyweightAt(weighIns, datetime) {
+  for (let i = weighIns.length - 1; i >= 0; i--) {
+    if (weighIns[i].datetime <= datetime && weighIns[i].values?.kg) return interval(weighIns[i].values.kg)
+  }
+  return null
+}
+
+/** The user's weigh-ins, oldest first (for bodyweightAt). */
+export const loadWeighIns = (userId) =>
+  db.weights.where('[userId+datetime]').between([userId, Dexie.minKey], [userId, Dexie.maxKey]).toArray()
+
+/** A set's values with its formulas' worked out: key -> {value, lo, hi} (formulas missing an input left out). */
+export function setValues(ex, set, weighIns) {
+  const env = Object.fromEntries(Object.entries(set.values ?? {}).map(([k, r]) => [k, interval(r)]))
+  const bw = bodyweightAt(weighIns, set.datetime)
+  if (bw) env.bodyweight = bw
+  for (const f of ex?.formulas ?? []) {
+    try {
+      const v = evaluate(parse(f.formula, { resolve: resolver(ex) }), env)
+      if (v) env[f.key] = v
+    } catch { /* a broken formula shows nothing */ }
+  }
+  return env
+}
+
+const pmOf = (v) => {
+  const d = Math.max(v.hi - v.value, v.value - v.lo)
+  return Number.isFinite(d) ? d : NaN
+}
+/** "10.2 ±0.3", a formula's result. */
+export const resultText = (v) => {
+  const d = pmOf(v)
+  return `${fmt(v.value, 2)}${d > 0 ? ` ±${fmt(d, 2)}` : !Number.isFinite(d) ? ' ±?' : ''}`
+}
+
+/** "12 reps · 20 kg · RIR 2", a set's values as typed; then its formulas' results, apart. */
+export function setText(ex, set, values) {
+  if (!ex) return { main: '', formulas: '' }
+  const pm = (r) => (r.auto ? '' : ` ±${r.delta}`)
+  const v = set.values ?? {}
+  const main = [
+    ...ex.fields.filter((f) => v[f.key]).map((f) => `${v[f.key].text}${pm(v[f.key])} ${f.unit || f.name}`.trim()),
+    ex.effort && v.effort && `${EFFORTS[ex.effort]} ${v.effort.text}${pm(v.effort)}`,
+  ].filter(Boolean).join(' · ')
+  const formulas = ex.formulas.filter((f) => values[f.key]).map((f) => `${f.name} ${resultText(values[f.key])} ${f.unit}`.trim()).join(' · ')
+  return { main, formulas }
+}
+
+/** The editor's texts for a set's values: key -> {value, delta}. */
+export function setTexts(set) {
+  return Object.fromEntries(Object.entries(set?.values ?? {}).map(([k, r]) => [k, { value: r.text ?? String(r.value), delta: r.auto ? '' : String(r.delta) }]))
+}
+
+/** The rows of a set's editor for an exercise: its fields, then effort. */
+export const setRows = (ex) => [
+  ...ex.fields.map((f) => ({ key: f.key, label: f.name, unit: f.unit })),
+  ...(ex.effort ? [{ key: 'effort', label: EFFORTS[ex.effort], unit: '', measure: true, hint: ex.effort === 'rir' ? t('reps in reserve') : t('0–10') }] : []),
+]
+
+/** A set's values from the editor's texts (throws an Error to show, on what isn't a number). */
+export function readSet(ex, texts) {
+  const values = {}
+  for (const r of setRows(ex)) {
+    const x = reading(texts[r.key]?.value, texts[r.key]?.delta, r)
+    if (x) values[r.key] = x
+  }
+  return values
+}
+
+/** Saves a set: {alert} if it can't. */
+export async function saveSet(set, { exercise, texts, datetime }) {
+  if (!exercise) return { alert: t('Pick an exercise.') }
+  let values
+  try {
+    values = readSet(exercise, texts)
+  } catch (e) {
+    return { alert: e.message }
+  }
+  if (!Object.keys(values).length) return { alert: t('Fill in at least one value.') }
+  const rec = { userId: set.userId, exerciseId: exercise.id, datetime: new Date(datetime).toISOString(), values }
+  if (set.id) await db.sets.update(set.id, rec)
+  else await db.sets.add(rec)
+  return null
+}
+
+// --- Targets -----------------------------------------------------------------------------
+
+export const WINDOWS = { day: 'today', week: 'last 7 days' }
+
+/** The checks to edit: per exercise, its checks as shown. */
+export function targetForm(target, exercises) {
+  const byId = new Map(exercises.map((e) => [e.id, e]))
+  return (target.exercises ?? []).map((e) => ({
+    exerciseId: e.exerciseId,
+    checks: e.checks.map((c) => ({ formula: byId.get(e.exerciseId) ? shownFormula(byId.get(e.exerciseId), c.formula) : c.formula, window: c.window })),
+  }))
+}
+
+/** A new target: from now, with the latest's checks. */
+export const newExTarget = (userId, latest) => ({ validFrom: new Date().toISOString(), userId, exercises: structuredClone(latest?.exercises ?? []) })
+
+/** Checks and saves a target: {alert} if it can't. */
+export async function saveExTarget(target, validFrom, blocks, exercises) {
+  const byId = new Map(exercises.map((e) => [e.id, e]))
+  const out = []
+  for (const b of blocks) {
+    const ex = byId.get(b.exerciseId)
+    const checks = b.checks.filter((c) => c.formula.trim())
+    if (!ex) {
+      if (checks.length) return { alert: t('Pick the exercise of every check.') }
+      continue
+    }
+    if (out.some((o) => o.exerciseId === ex.id)) return { alert: t('“{name}” is in the target twice.', { name: exerciseLabel(ex) }) }
+    for (const c of checks) {
+      const problem = formulaProblem(ex, c.formula)
+      if (problem) return { alert: `${exerciseLabel(ex)}: ${c.formula.trim()}: ${problem}` }
+    }
+    if (checks.length) out.push({ exerciseId: ex.id, checks: checks.map((c) => ({ formula: storedFormula(c.formula.trim(), resolver(ex)), window: c.window })) })
+  }
+  if (!out.length) return { alert: t('Add at least one check.') }
+  const rec = { validFrom: new Date(validFrom).toISOString(), userId: target.userId, exercises: out }
+  if (target.id) await db.exTargets.update(target.id, rec)
+  else await db.exTargets.add(rec)
+  return null
+}
+
+/**
+ * Whether each check of `target` holds now: [exercise index][check index] -> true, false, or null (broken: the
+ * exercise or a field it uses is gone).
+ */
+export async function targetStatus(target, dayStart) {
+  const day = today(dayStart)
+  const end = dayBounds(day, dayStart)[1].toISOString()
+  const starts = { day: dayBounds(day, dayStart)[0].toISOString(), week: dayBounds(addDays(day, -6), dayStart)[0].toISOString() }
+  const sets = await db.sets.where('[userId+datetime]').between([target.userId, starts.week], [target.userId, end], true, false).toArray()
+  const weighIns = await loadWeighIns(target.userId)
+  const exercises = new Map((await db.exercises.bulkGet(target.exercises.map((e) => e.exerciseId))).filter(Boolean).map((e) => [e.id, e]))
+  return target.exercises.map((b) => {
+    const ex = exercises.get(b.exerciseId)
+    return b.checks.map((c) => {
+      if (!ex) return null
+      try {
+        const tree = parse(c.formula, { mode: 'check', resolve: resolver(ex) })
+        const rows = sets.filter((s) => s.exerciseId === ex.id && s.datetime >= starts[c.window])
+          .map((s) => Object.fromEntries(Object.entries(setValues(ex, s, weighIns)).map(([k, v]) => [k, v.value])))
+        return holds(tree, rows)
+      } catch {
+        return null
+      }
+    })
+  })
+}
