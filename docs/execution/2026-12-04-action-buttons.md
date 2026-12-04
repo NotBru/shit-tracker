@@ -66,3 +66,16 @@ were everything (`exportAll` / `importAll`: every table in db.js `TABLES`; note 
 sync as files of their own). What changed: tabs not built yet get `ActionBar` too, with only data (add, modify and
 analyze optional), and data keeps its place when a tab has no analysis (an empty slot), so it doesn't move between
 tabs. New trackers' tables must join `TABLES` to be in exports.
+
+## Update: data and analysis to the top bar
+
+Asked for: both to the top right, left of what's there (language, config, user). The top bar is now a left group
+(sync, version, tracker) and a right group (`.home-top-right`: data, analysis, language, config, user), as pill icons
+like their neighbours; the open data button fills grey, as the tracker toggle does. Data's sign (`DataMenu`) drops
+below it like the tracker list; import / export moved there from `ActionBar`, which is back to + and ✎ only.
+Analysis per tracker (`ANALYSIS`: food and body -> /graphs); without one its slot stays empty, so data doesn't move.
+
+Room on a phone: the right group needs ~208 px. The bar wraps (`flex-wrap`): with the version pill shown at 390 px,
+the right group takes a second row; without it, one row (at 340 px, always two). On a phone the tracker pill has a
+fixed width (100vw − 278 px), so a long tracker name doesn't squeeze the user's name and shift the buttons: data sits
+at the same x on every tab (checked at 340, 390 and 1000 px).

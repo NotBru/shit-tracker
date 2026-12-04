@@ -608,7 +608,7 @@ function ImportSheet({ file, onClose }) {
   )
 }
 
-// The homescreen's open button group (Add, Modify or Data), kept while the app is open so coming back finds it as it was.
+// The homescreen's open button group (Add or Modify), kept while the app is open so coming back finds it as it was.
 let openGroup = null
 
 const PlusIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -621,21 +621,57 @@ const DatabaseIcon = () => (
 )
 
 /**
- * A tracker's buttons, floating at the bottom of its homescreen. Right: add (+) and modify (✎), each an action or a
- * list of [label, action]: then it opens that list to their left. Left: data and analysis (`analyze`, an action);
- * data's list opens to their right. One list open at a time. A tracker without add, modify or analyze (not built
- * yet) lacks that button. Data is the same on every tab: import / export are the whole app's (db.js TABLES).
+ * A tracker's add (+) and modify (✎) buttons, stacked and floating at the bottom right of its homescreen. Each is an
+ * action, or a list of [label, action]: then it opens that list to their left. One list open at a time.
  */
-function ActionBar({ add, modify, analyze }) {
+function ActionBar({ add, modify }) {
   const [group, setGroupState] = useState(openGroup)
   const setGroup = (g) => setGroupState((openGroup = g))
-  const fileRef = useRef(null)
-  const [importing, setImporting] = useState(null) // the file picked, until merge or replace is chosen
-  const lists = { add, modify, data: [[t('Import'), () => fileRef.current.click()], [t('Export'), doExport]] }
+  const lists = { add, modify }
   const press = (g) => (typeof lists[g] === 'function' ? lists[g]() : setGroup(group === g ? null : g))
   const open = Array.isArray(lists[group]) ? group : null
+  const button = (g, label, Icon) => (
+    <button className={open === g ? 'open' : ''} onClick={() => press(g)} aria-label={t(label)} title={t(label)}
+      {...(Array.isArray(lists[g]) && { 'aria-expanded': open === g, 'aria-controls': `menu-${g}` })}>
+      <Icon />
+    </button>
+  )
+  return (
+    <nav className="menu">
+      {open && (
+        <div className="menu-group" id={`menu-${open}`}>
+          {lists[open].map(([label, action]) => <button key={label} className="menu-entry" onClick={action}>{label}</button>)}
+        </div>
+      )}
+      <div className="action-bar">
+        {button('add', 'Add', PlusIcon)}
+        {button('modify', 'Modify', PencilIcon)}
+      </div>
+    </nav>
+  )
+}
 
+/** Closes a popup on Escape while it's open. */
+function useEscape(open, close) {
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e) => e.key === 'Escape' && close()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+}
+
+/**
+ * The top bar's data button, the same on every tab: a sign, "Data", drops below it with Import and Export, both of
+ * everything (db.js TABLES: every tracker's). A tap outside or Escape closes it.
+ */
+function DataMenu() {
+  const [open, setOpen] = useState(false)
+  useEscape(open, () => setOpen(false))
+  const fileRef = useRef(null)
+  const [importing, setImporting] = useState(null) // the file picked, until merge or replace is chosen
   async function doExport() {
+    setOpen(false)
     const text = await exportAll()
     await saveFile(new File([text], exportFileName(), { type: 'application/json' }))
   }
@@ -644,41 +680,23 @@ function ActionBar({ add, modify, analyze }) {
     e.target.value = ''
     if (f) setImporting(f)
   }
-
-  const button = (g, label, Icon) => (
-    <button key={g} className={open === g ? 'open' : ''} onClick={() => press(g)} aria-label={t(label)} title={t(label)}
-      {...(Array.isArray(lists[g]) && { 'aria-expanded': open === g, 'aria-controls': `menu-${g}` })}>
-      <Icon />
-    </button>
-  )
-  const list = (g, title) => open === g && (
-    <div className="menu-group" id={`menu-${g}`}>
-      {title && <h3 className="menu-title">{title}</h3>}
-      {lists[g].map(([label, action]) => <button key={label} className="menu-entry" onClick={action}>{label}</button>)}
-    </div>
-  )
   return (
-    <>
-      <nav className="menu menu-left">
-        <div className="action-bar">
-          {button('data', 'Data', DatabaseIcon)}
-          {/* Without analysis, its place stays: data doesn't move between tabs. */}
-          {analyze ? <button onClick={analyze} aria-label={t('Analysis')} title={t('Analysis')}><ChartIcon /></button> : <span className="action-gap" />}
-        </div>
-        {list('data', t('Data'))}
-      </nav>
-      {(add || modify) && (
-        <nav className="menu menu-right">
-          {(open === 'add' || open === 'modify') && list(open)}
-          <div className="action-bar">
-            {add && button('add', 'Add', PlusIcon)}
-            {modify && button('modify', 'Modify', PencilIcon)}
+    <div className="top-popup">
+      <button className={`user-btn top-icon${open ? ' open' : ''}`} onClick={() => setOpen(!open)}
+        aria-haspopup="menu" aria-expanded={open} aria-label={t('Data')} title={t('Data')}><DatabaseIcon /></button>
+      {open && (
+        <>
+          <div className="tracker-backdrop" onClick={() => setOpen(false)} />
+          <div className="data-menu" role="menu">
+            <h3 className="menu-title">{t('Data')}</h3>
+            <button className="menu-entry" role="menuitem" onClick={() => { setOpen(false); fileRef.current.click() }}>{t('Import')}</button>
+            <button className="menu-entry" role="menuitem" onClick={doExport}>{t('Export')}</button>
           </div>
-        </nav>
+        </>
       )}
       <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={pickImport} />
       {importing && <ImportSheet file={importing} onClose={() => setImporting(null)} />}
-    </>
+    </div>
   )
 }
 
@@ -689,7 +707,7 @@ function BodyHome() {
   return (
     <main className="home-main body-home">
       {data && <BodySummary weeks={data.weeks} maint={data.maint} />}
-      <ActionBar add={() => go('/body?new')} modify={() => go('/body')} analyze={() => go('/graphs')} />
+      <ActionBar add={() => go('/body?new')} modify={() => go('/body')} />
     </main>
   )
 }
@@ -715,27 +733,32 @@ export default function Home({ query = {} }) {
         <SyncStatus />
         {config?.showVersion && <span className="app-version" title={t('App version (when it was built)')}>v{versionStamp(__BUILT_AT__)}</span>}
         <TrackerPicker tracker={tracker} />
-        {/* The language (this device's own): shows the current one, a tap switches to the next. */}
-        <button className="user-btn lang-btn" aria-label="Language · Idioma"
-          onClick={() => setLanguage(LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length])}>
-          {getLang().toUpperCase()}
-        </button>
-        <button className="user-btn config-btn" onClick={() => go('/config')} aria-label={t('Config')}>
-          <span aria-hidden="true">⚙️</span><span className="config-label"> {t('Config')}</span>
-        </button>
-        <button className="user-btn" onClick={() => go('/users')} aria-label={t('Users')}>
-          <span aria-hidden="true">👤</span> {user?.name ?? '…'}
-        </button>
+        {/* Right: data and analysis (its place kept on a tab without one, so nothing moves), then the app's own. */}
+        <div className="home-top-right">
+          <DataMenu />
+          {ANALYSIS[tracker]
+            ? <button className="user-btn top-icon" onClick={() => go(ANALYSIS[tracker])} aria-label={t('Analysis')} title={t('Analysis')}><ChartIcon /></button>
+            : <span className="top-icon-gap" />}
+          {/* The language (this device's own): shows the current one, a tap switches to the next. */}
+          <button className="user-btn lang-btn" aria-label="Language · Idioma"
+            onClick={() => setLanguage(LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length])}>
+            {getLang().toUpperCase()}
+          </button>
+          <button className="user-btn config-btn" onClick={() => go('/config')} aria-label={t('Config')}>
+            <span aria-hidden="true">⚙️</span><span className="config-label"> {t('Config')}</span>
+          </button>
+          <button className="user-btn user-name-btn" onClick={() => go('/users')} aria-label={t('Users')}>
+            <span aria-hidden="true">👤</span> {user?.name ?? '…'}
+          </button>
+        </div>
       </div>
-      {tracker === 'food' ? <FoodHome query={query} /> : tracker === 'body' ? <BodyHome /> : (
-        <main className="home-main">
-          <p className="muted tracker-soon">{t('Not built yet.')}</p>
-          <ActionBar />
-        </main>
-      )}
+      {tracker === 'food' ? <FoodHome query={query} /> : tracker === 'body' ? <BodyHome /> : <p className="muted tracker-soon">{t('Not built yet.')}</p>}
     </div>
   )
 }
+
+// Each tracker's analysis (the top bar's chart button): for now, the time graphs (they have the weight chart too).
+const ANALYSIS = { food: '/graphs', body: '/graphs' }
 
 const trackerName = ([, en, es]) => (getLang() === 'es' ? es : en)
 
@@ -743,12 +766,7 @@ const trackerName = ([, en, es]) => (getLang() === 'es' ? es : en)
 // below it, one button per tracker (the current one ringed, like the toggle). A tap outside or Escape closes it.
 function TrackerPicker({ tracker }) {
   const [open, setOpen] = useState(false)
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
+  useEscape(open, () => setOpen(false))
   const pick = (k) => { setOpen(false); if (k !== tracker) setTracker(k) }
   return (
     <div className="tracker-picker">
@@ -773,7 +791,7 @@ function TrackerPicker({ tracker }) {
   )
 }
 
-// The food tracker: the dashboard, and its add, modify and analysis buttons.
+// The food tracker: the dashboard, and its add and modify buttons.
 function FoodHome({ query }) {
   const win = WINDOWS.includes(query.win) ? query.win : WINDOWS[0]
   const winIdx = WINDOWS.indexOf(win)
@@ -858,7 +876,6 @@ function FoodHome({ query }) {
             [t('Temp notes'), () => go('/notes')],
             [t('Foods'), () => go('/foods')],
           ]}
-          analyze={() => go('/graphs')}
         />
       </main>
     </>

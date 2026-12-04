@@ -24,15 +24,16 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too). 
 ### Homescreen
 
 - Buttons on top: sync status -> backup screen; tracker (a dropdown shaped like the Logs and Database buttons, in the sync icon's grey; right of the sync status and app
-  version: what the homescreen shows; this device's own, not synced); language (EN | ES, this device's own, not synced; a tap switches);
+  version: what the homescreen shows; this device's own, not synced). Right, in order: data (on every tab, in the
+  same place; a sign, "Data", drops below it: import, merging into the current data or replacing it; export, filename
+  with date and time, to the second; both of everything, every tracker's); analysis (the tracker's; its place kept
+  where there's none); language (EN | ES, this device's own, not synced; a tap switches);
   config -> config screen (only its icon on a phone); current user -> users screen. Sync status is an icon with hover text: grey off, green
   synced, yellow checking or syncing (from opening until the backup answers), waiting, or out of reach (two checks in a row), red failing, violet merge conflict (labelled, unless
-  turned off).
-- Below them, the selected tracker; all but food and body measurements: "Not built yet." (and only data). Each tracker's bottom: small round
-  buttons, stacked, floating over what scrolls (a scrolling dashboard ends in room to clear them). Right: add (+) and
-  modify (✎), each opening its list to their left (one per row) or doing its one thing. Left: data (on every tab, in
-  the same place; a sign, "Data": import, merging into the current data or replacing it; export, filename with date
-  and time, to the second; both of everything, every tracker's) above analysis; data's list opens to their right.
+  turned off). Too narrow for all (a phone with the version shown): the right ones wrap to a row of their own.
+- Below them, the selected tracker; all but food and body measurements: "Not built yet.". Each tracker's bottom right:
+  add (+) above modify (✎), small round buttons floating over what scrolls (a scrolling dashboard ends in room to
+  clear them), each opening its list to their left (one per row) or doing its one thing.
 - Body measurements: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body measurements screen;
   analysis -> time graphs screen (for now).
 - Food:

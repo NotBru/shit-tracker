@@ -56,8 +56,20 @@ main { padding: 0 16px 32px; }
 .topbar h1 { font-size: 18px; text-align: center; margin: 0; }
 .topbar h1 .subtitle { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 
-/* Homescreen: the current user, on top. */
-.home-top { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 12px 0; flex: none; }
+/* Homescreen's top bar: sync, version and tracker on the left; data, analysis, language, config and user on the right.
+   Too narrow for both (a phone with the version shown): the right group wraps to a row of its own. */
+.home-top { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; flex: none; }
+.home-top-right { flex: 1 1 208px; min-width: 208px; display: flex; justify-content: flex-end; gap: inherit; }
+.user-btn.top-icon { flex: none; max-width: none; display: inline-grid; place-items: center; padding: 6px 9px; }
+.top-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.user-btn.top-icon.open { background: var(--muted); color: #0b0f14; }
+.top-icon-gap { flex: none; width: 36px; }
+/* The data button's sign: drops below it, from its left edge (room on a phone: the button is mid-bar). */
+.top-popup { position: relative; display: flex; flex: none; }
+.data-menu {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 21; width: 200px;
+  display: grid; gap: 8px; padding: 8px; border-radius: 22px; background: var(--bg); box-shadow: 0 8px 24px #000a;
+}
 .user-btn { background: var(--panel); color: var(--text); font-weight: 500; padding: 6px 14px; font-size: 14px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-row .list-main { align-items: center; }
 .user-row .list-main > span:first-child { flex: 1; }
@@ -65,7 +77,7 @@ main { padding: 0 16px 32px; }
 .screen.home > .window-header { padding-top: 4px; }
 .sync-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; }
 .sync-btn svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.lang-btn { margin-left: auto; padding: 6px 10px; }
+.lang-btn { padding: 6px 10px; }
 /* What the homescreen tracks (food, exercise, …): the Logs and Database buttons' shape, in the sync icon's grey; the list drops below. */
 .tracker-picker { position: relative; flex: 0 1 auto; min-width: 88px; display: flex; }
 .tracker-toggle {
@@ -85,12 +97,15 @@ main { padding: 0 16px 32px; }
 .tracker-menu > button { padding: 12px 18px; font-size: 17px; background: var(--muted); color: #0b0f14; text-align: left; }
 .tracker-menu > button.current { background: var(--panel); color: var(--muted); box-shadow: inset 0 0 0 1px var(--muted); }
 /* A phone: Config is only its icon, to leave the dropdown room. */
-@media (max-width: 480px) { .home-top { gap: 4px; } .config-btn { padding: 6px 10px; } .config-label { display: none; } }
+@media (max-width: 480px) {
+  .home-top { gap: 4px; } .config-btn { padding: 6px 10px; } .config-label { display: none; }
+  .tracker-picker { flex: none; width: calc(100vw - 278px); } /* fixed: the right group keeps its room and places (no wrap without the version) */
+}
 .tracker-soon { padding: 24px 16px; text-align: center; }
 /* On a narrow phone the "Merge conflict" label gives way first, then the user's name, then the tracker dropdown; the
    version and Config don't. */
 .sync-btn { min-width: 38px; flex-shrink: 100; } /* the cloud stays */
-.home-top > .user-btn:last-child { min-width: 44px; flex-shrink: 50; }
+.user-name-btn { min-width: 44px; flex-shrink: 50; }
 .sync-btn > span { overflow: hidden; text-overflow: ellipsis; }
 .config-btn, .lang-btn { flex-shrink: 0; }
 .app-version {
@@ -190,27 +205,23 @@ h3 { margin: 8px 0 0; font-size: 16px; }
 .c-fat { color: var(--fat); }
 .c-kcal { color: var(--kcal); }
 
-/* A tracker's buttons: two columns floating at the bottom corners of its homescreen, over what scrolls; an open list
-   beside its column (towards the middle), one per row, its bottom level with theirs. The dashboard ends in room for
-   them, to scroll clear of them. */
-.menu { position: absolute; bottom: 12px; z-index: 5; display: flex; align-items: flex-end; gap: 10px; }
-.menu-right { right: 16px; }
-.menu-left { left: 16px; }
+/* A tracker's + and ✎: a column floating at the bottom right of its homescreen, over what scrolls; an open list to
+   its left, one per row, its bottom level with theirs. The dashboard ends in room for them, to scroll clear of them. */
+.menu { position: absolute; right: 16px; bottom: 12px; z-index: 5; display: flex; align-items: flex-end; gap: 10px; }
 .menu-title { margin: 2px 0 0; text-align: center; font-size: 15px; font-weight: 600; color: var(--muted); }
 .menu-group {
-  width: min(360px, calc(100vw - 32px - 2 * 62px)); /* between the two columns */
+  width: min(360px, calc(100vw - 32px - 62px));
   display: grid; grid-template-columns: 1fr; gap: 8px;
   padding: 8px; border-radius: 30px; background: var(--bg); box-shadow: 0 8px 24px #000a;
 }
 .home-main > .dashboard.overflows > p:last-child { margin-bottom: 104px; }
-.menu-group > .menu-entry { padding: 14px; font-size: 17px; background: var(--mustard); }
+.menu-entry { padding: 14px; font-size: 17px; background: var(--mustard); }
 /* A tracker's buttons: small, round, stacked; mustard-ringed, filled while its list is open. */
 .action-bar { display: flex; flex-direction: column; gap: 10px; }
 .action-bar > button {
   width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center;
   background: var(--panel); color: var(--mustard); box-shadow: 0 4px 12px #0008, inset 0 0 0 1px var(--mustard);
 }
-.action-bar > .action-gap { width: 52px; height: 52px; }
 .action-bar > button.open { background: var(--mustard); color: #0b0f14; }
 .action-bar svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
