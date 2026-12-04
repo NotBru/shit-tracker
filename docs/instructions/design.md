@@ -26,16 +26,15 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too). 
 - Buttons on top: sync status -> backup screen; tracker (a dropdown shaped like the Logs and Database buttons, in the sync icon's grey; right of the sync status and app
   version: what the homescreen shows; this device's own, not synced). Right, in order: data (on every tab, in the
   same place; a sign, "Data", drops below it: import, merging into the current data or replacing it; export, filename
-  with date and time, to the second; both of everything, every tracker's); analysis (the tracker's; its place kept
-  where there's none); language (EN | ES, this device's own, not synced; a tap switches);
+  with date and time, to the second; both of everything, every tracker's); analysis (on every tab; for now ->
+  time graphs screen); language (EN | ES, this device's own, not synced; a tap switches);
   config -> config screen (only its icon on a phone); current user -> users screen. Sync status is an icon with hover text: grey off, green
   synced, yellow checking or syncing (from opening until the backup answers), waiting, or out of reach (two checks in a row), red failing, violet merge conflict (labelled, unless
   turned off). Too narrow for all (a phone with the version shown): the right ones wrap to a row of their own.
 - Below them, the selected tracker; all but food and body measurements: "Not built yet.". Each tracker's bottom right:
   add (+) above modify (✎), small round buttons floating over what scrolls (a scrolling dashboard ends in room to
   clear them), each opening its list to their left (one per row) or doing its one thing.
-- Body measurements: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body measurements screen;
-  analysis -> time graphs screen (for now).
+- Body measurements: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body measurements screen.
 - Food:
 - Dashboard first, showing in colorful plain text how much has been eaten in the selected time window. Time windows are changed by swiping left/right on a header for the dashboard, which shows the selected time window. Options: daily, last 7 days, last 30 days. Daily has day arrows and a "Today" button, up to tomorrow. Longer windows show per-day averages. If set up, show whether the target is being reached: a gauge or progress bar per nutrient, tinted below min, within range and above max. The error range is a hatched band, and a target only counts as reached if the whole range is within it. Hovering a bar shows the amount under the cursor. Bars: slim rows; every number is a note at its place on the bar: the value and its range's ends above, the target's min and max below, each lane on one line, the notes a minimum distance apart (never overlapping); without a target, a grey bar on the same scale.
 - Energy pie (switch): the dashboard's first tile, only the pie, square, as wide as a bar (or a whole number of
@@ -60,7 +59,6 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too). 
 - Tapping a nutrient -> breakdown screen
 - +: consumptions, targets, temp notes, foods (plural, as ✎ has them; each -> its screen's new one)
 - ✎: consumptions, targets, temp notes, foods (-> their screens)
-- Analysis -> time graphs screen (for now)
 
 ### Consumptions screen
 

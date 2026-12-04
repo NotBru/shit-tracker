@@ -733,12 +733,10 @@ export default function Home({ query = {} }) {
         <SyncStatus />
         {config?.showVersion && <span className="app-version" title={t('App version (when it was built)')}>v{versionStamp(__BUILT_AT__)}</span>}
         <TrackerPicker tracker={tracker} />
-        {/* Right: data and analysis (its place kept on a tab without one, so nothing moves), then the app's own. */}
+        {/* Right: data and analysis (on every tab), then the app's own. */}
         <div className="home-top-right">
           <DataMenu />
-          {ANALYSIS[tracker]
-            ? <button className="user-btn top-icon" onClick={() => go(ANALYSIS[tracker])} aria-label={t('Analysis')} title={t('Analysis')}><ChartIcon /></button>
-            : <span className="top-icon-gap" />}
+          <button className="user-btn top-icon" onClick={() => go('/graphs')} aria-label={t('Analysis')} title={t('Analysis')}><ChartIcon /></button>
           {/* The language (this device's own): shows the current one, a tap switches to the next. */}
           <button className="user-btn lang-btn" aria-label="Language · Idioma"
             onClick={() => setLanguage(LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length])}>
@@ -756,9 +754,6 @@ export default function Home({ query = {} }) {
     </div>
   )
 }
-
-// Each tracker's analysis (the top bar's chart button): for now, the time graphs (they have the weight chart too).
-const ANALYSIS = { food: '/graphs', body: '/graphs' }
 
 const trackerName = ([, en, es]) => (getLang() === 'es' ? es : en)
 

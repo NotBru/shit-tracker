@@ -53,7 +53,7 @@ listed are the web app's screens.
   `time.js` `WINDOWS`.)
 - Homescreen: Logs, Database and Time graphs replaced by small round buttons, + / ✎ stacked at the bottom right (lists
   opening to their left; web `Home.jsx` `ActionBar`, `useOverflowMark`); data (a "Data" sign: Import, Export; `DataMenu`)
-  and analysis (`ANALYSIS`) in the top bar, left of the language; body measurements moved to their own tracker (`BodyHome`: `Body.jsx` `BodySummary` and the buttons).
+  and analysis (every tab, -> /graphs for now) in the top bar, left of the language; body measurements moved to their own tracker (`BodyHome`: `Body.jsx` `BodySummary` and the buttons).
 - A 🗑 at the right of every list entry (targets, body measurements, temp notes, foods, users; consumptions have it),
   deleting once confirmed (web `components.jsx` `TrashButton`; users: ✎ beside it).
 - Scan the backup secret's QR code in the app.

@@ -63,7 +63,6 @@ main { padding: 0 16px 32px; }
 .user-btn.top-icon { flex: none; max-width: none; display: inline-grid; place-items: center; padding: 6px 9px; }
 .top-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .user-btn.top-icon.open { background: var(--muted); color: #0b0f14; }
-.top-icon-gap { flex: none; width: 36px; }
 /* The data button's sign: drops below it, from its left edge (room on a phone: the button is mid-bar). */
 .top-popup { position: relative; display: flex; flex: none; }
 .data-menu {

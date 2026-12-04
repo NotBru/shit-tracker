@@ -79,3 +79,8 @@ Room on a phone: the right group needs ~208 px. The bar wraps (`flex-wrap`): wit
 the right group takes a second row; without it, one row (at 340 px, always two). On a phone the tracker pill has a
 fixed width (100vw − 278 px), so a long tracker name doesn't squeeze the user's name and shift the buttons: data sits
 at the same x on every tab (checked at 340, 390 and 1000 px).
+
+## Update: analysis on every tab
+
+Asked for: the analysis button on every tab. Unbuilt trackers have nothing to analyse yet, so for now it opens the time
+graphs there too, as everywhere (`ANALYSIS` and the empty slot dropped).
