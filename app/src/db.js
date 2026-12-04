@@ -376,7 +376,13 @@ export async function getConfig() {
   if (c.dashboard === 'pie') Object.assign(c, { dashboard: 'bars', pie: row.value.pie ?? true })
   // The app's language is this device's own (i18n.js): a row of its own, like the selected user.
   c.language = (await db.config.get('language'))?.value ?? 'en'
+  // The tracker the homescreen shows (food, exercise, …): this device's own too.
+  c.tracker = (await db.config.get('tracker'))?.value ?? 'food'
   return c
+}
+
+export function setTracker(tracker) {
+  return db.config.put({ key: 'tracker', value: tracker })
 }
 
 export function setLanguage(language) {

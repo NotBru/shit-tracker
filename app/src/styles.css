@@ -67,8 +67,15 @@ main { padding: 0 16px 32px; }
 .sync-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; }
 .sync-btn svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .lang-btn { margin-left: auto; padding: 6px 10px; }
-/* On a narrow phone the "Merge conflict" label gives way first, then the user's name; the version and Config don't. */
+/* What the homescreen tracks (food, exercise, …): a pill like the buttons beside it. */
+.tracker-select { width: auto; flex: 0 1 auto; min-width: 88px; text-overflow: ellipsis; padding: 6px 12px; font-size: 14px; font-weight: 500; cursor: pointer; }
+/* A phone: Config is only its icon, to leave the dropdown room. */
+@media (max-width: 480px) { .home-top { gap: 4px; } .config-btn { padding: 6px 10px; } .config-label { display: none; } }
+.tracker-soon { padding: 24px 16px; text-align: center; }
+/* On a narrow phone the "Merge conflict" label gives way first, then the user's name, then the tracker dropdown; the
+   version and Config don't. */
 .sync-btn { min-width: 38px; flex-shrink: 100; } /* the cloud stays */
+.home-top > .user-btn:last-child { min-width: 44px; flex-shrink: 50; }
 .sync-btn > span { overflow: hidden; text-overflow: ellipsis; }
 .config-btn, .lang-btn { flex-shrink: 0; }
 .app-version {

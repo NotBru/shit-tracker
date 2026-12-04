@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { exportAll, importAll, setLanguage } from '../db'
+import { exportAll, getConfig, getCurrentUser, importAll, setLanguage, setTracker } from '../db'
 import { barScale, targetBar } from '../calc'
 import { calories, fmt, pmText, rangeLabel, rangeText } from '../nutrients'
 import { bounds, sdOf, zero } from '../stats'
@@ -589,7 +589,48 @@ function ImportSheet({ file, onClose }) {
 // The homescreen's open button group (Logs or Database), kept while the app is open so coming back finds it as it was.
 let openGroup = null
 
+// What the homescreen tracks: the dropdown on top. Only food is built so far; the rest show a placeholder.
+// Their Spanish is here, not in es.js: "Food" there is a food (Alimento), not the tracker (Comida).
+const TRACKERS = [
+  ['exercise', 'Exercise', 'Ejercicio'],
+  ['body', 'Body measurements', 'Medidas corporales'],
+  ['food', 'Food', 'Comida'],
+  ['money', 'Money', 'Plata'],
+  ['prices', 'Prices', 'Precios'],
+  ['debts', 'Debts', 'Deudas'],
+]
+
 export default function Home({ query = {} }) {
+  const config = useLiveQuery(getConfig)
+  const user = useLiveQuery(getCurrentUser)
+  const tracker = TRACKERS.some(([k]) => k === config?.tracker) ? config.tracker : 'food'
+  return (
+    <div className="screen home">
+      <div className="home-top">
+        <SyncStatus />
+        {config?.showVersion && <span className="app-version" title={t('App version (when it was built)')}>v{versionStamp(__BUILT_AT__)}</span>}
+        <select className="tracker-select" value={tracker} onChange={(e) => setTracker(e.target.value)} aria-label={t('Tracker')}>
+          {TRACKERS.map(([k, en, es]) => <option key={k} value={k}>{getLang() === 'es' ? es : en}</option>)}
+        </select>
+        {/* The language (this device's own): shows the current one, a tap switches to the next. */}
+        <button className="user-btn lang-btn" aria-label="Language · Idioma"
+          onClick={() => setLanguage(LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length])}>
+          {getLang().toUpperCase()}
+        </button>
+        <button className="user-btn config-btn" onClick={() => go('/config')} aria-label={t('Config')}>
+          <span aria-hidden="true">⚙️</span><span className="config-label"> {t('Config')}</span>
+        </button>
+        <button className="user-btn" onClick={() => go('/users')} aria-label={t('Users')}>
+          <span aria-hidden="true">👤</span> {user?.name ?? '…'}
+        </button>
+      </div>
+      {tracker === 'food' ? <FoodHome query={query} /> : <p className="muted tracker-soon">{t('Not built yet.')}</p>}
+    </div>
+  )
+}
+
+// The food tracker: the dashboard, time graphs, and the Logs and Database menus.
+function FoodHome({ query }) {
   const win = WINDOWS.includes(query.win) ? query.win : WINDOWS[0]
   const winIdx = WINDOWS.indexOf(win)
   const touchX = useRef(null)
@@ -634,22 +675,7 @@ export default function Home({ query = {} }) {
   }
 
   return (
-    <div className="screen home">
-      <div className="home-top">
-        <SyncStatus />
-        {data?.showVersion && <span className="app-version" title={t('App version (when it was built)')}>v{versionStamp(__BUILT_AT__)}</span>}
-        {/* The language (this device's own): shows the current one, a tap switches to the next. */}
-        <button className="user-btn lang-btn" aria-label="Language · Idioma"
-          onClick={() => setLanguage(LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length])}>
-          {getLang().toUpperCase()}
-        </button>
-        <button className="user-btn config-btn" onClick={() => go('/config')}>
-          <span aria-hidden="true">⚙️</span> {t('Config')}
-        </button>
-        <button className="user-btn" onClick={() => go('/users')} aria-label={t('Users')}>
-          <span aria-hidden="true">👤</span> {data?.user.name ?? '…'}
-        </button>
-      </div>
+    <>
       <header
         className="window-header"
         onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
@@ -738,6 +764,6 @@ export default function Home({ query = {} }) {
         </nav>
       </main>
       {importing && <ImportSheet file={importing} onClose={() => setImporting(null)} />}
-    </div>
+    </>
   )
 }

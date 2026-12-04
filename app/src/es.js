@@ -15,6 +15,8 @@ export default {
   "deletes everything here and puts the file's data in its place.": 'borra todo lo de acá y pone los datos del archivo en su lugar.',
   'Cancel': 'Cancelar',
   'App version (when it was built)': 'Versión de la app (cuándo se compiló)',
+  'Tracker': 'Qué seguir',
+  'Not built yet.': 'Todavía no está hecho.',
   'Config': 'Config.',
   'Users': 'Usuarios',
   'Previous window': 'Período anterior',
