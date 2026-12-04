@@ -8,13 +8,20 @@ import { DEFAULT_ENTRY_ERROR } from '../errors'
 import { CATEGORY_OPTIONS, CORE, deleteQuestion, autoAmount as fillAuto, componentUnits, editorState, initialForm, newComponent, newUnit, nutrientDeltaPlaceholder, nutrientRowsShown, pickComponent, round, sameIdAs, save as saveFood, saveProblem, withCreated } from '../foodForm'
 import { clearPendingDraft, peekPendingDraft, sourceLabel } from '../external'
 import { newFoodSaved } from '../consumptionForm'
-import { AttributesEditor, DateTimeInput, DeltaInput, EntryErrorButton, Field, ItemPicker, MadeTag, MacroLine, NutrientAdder, PrinterIcon, Screen, Select, pressable, UnitCombo, UnitInput, enterSaves, enterTo, go, replace } from '../components'
+import { AttributesEditor, DateTimeInput, DeltaInput, EntryErrorButton, Field, ItemPicker, MacroLine, MadeTag, NutrientAdder, PrinterIcon, Screen, Select, TrashButton, UnitCombo, UnitInput, enterSaves, enterTo, go, pressable, replace } from '../components'
 import FoodInfo from './FoodInfo'
 import { t } from '../i18n'
 
 // A food is anything you can eat: an ingredient, a recipe (has components) or a concoction (has a made-at time).
 // One list, one editor; what kind a food is follows from its fields. CIQUAL's and USDA's foods are listed too (while searching,
 // after the user's own), read-only: editing one saves a copy.
+
+/** Deletes one of the user's foods, once confirmed: whether it did. */
+async function removeFood(item) {
+  if (!confirm(deleteQuestion())) return false
+  await db.items.delete(item.id)
+  return true
+}
 
 export function FoodList() {
   const [query, setQuery] = useState('')
@@ -31,15 +38,19 @@ export function FoodList() {
           const [amt, unit] = baseAmount(r)
           const n = nutrientsFor(ctx, r.id, amt, unit)
           return (
-            <li key={r.id} onClick={() => go(`/foods/${r.id}`)}>
-              <div className="list-main">
-                <span>
-                  {label}{kindOf(r) === 'recipe' && <small className="muted"> · {t('recipe')}</small>} <MadeTag item={r} />
-                  {conflicts.has(r.id) && <small className="warn" title={t('Another food has the same ID with different values')}> · ⚠ {t('same ID')}</small>}
-                </span>
-                <span className="muted">{t('per')} {r.amount > 0 ? amountText(amt, r.amountText) : amt}{r.amountDeltaAuto === false && r.amountDelta > 0 && ` ±${r.amountDelta}`} {unit}</span>
+            <li key={r.id} className="with-trash" onClick={() => go(`/foods/${r.id}`)}>
+              <div className="list-body">
+                <div className="list-main">
+                  <span>
+                    {label}{kindOf(r) === 'recipe' && <small className="muted"> · {t('recipe')}</small>} <MadeTag item={r} />
+                    {conflicts.has(r.id) && <small className="warn" title={t('Another food has the same ID with different values')}> · ⚠ {t('same ID')}</small>}
+                  </span>
+                  <span className="muted">{t('per')} {r.amount > 0 ? amountText(amt, r.amountText) : amt}{r.amountDeltaAuto === false && r.amountDelta > 0 && ` ±${r.amountDelta}`} {unit}</span>
+                </div>
+                <MacroLine nutrients={n.nutrients} ok={n.ok} />
               </div>
-              <MacroLine nutrients={n.nutrients} ok={n.ok} />
+              {/* A reference database's food is read-only: nothing to delete (its slot kept, so the rows line up). */}
+              {r.readOnly ? <span className="trash-gap" /> : <TrashButton onDelete={() => removeFood(r)} />}
             </li>
           )
         })}
@@ -178,10 +189,7 @@ function FoodForm({ ctx, dayStart, initial, prefill, copy, nested, name, forLog 
     history.back()
   }
   async function remove() {
-    if (confirm(deleteQuestion())) {
-      await db.items.delete(initial.id)
-      history.back()
-    }
+    if (await removeFood(initial)) history.back()
   }
 
   // Into a new component and back: the form slides in (from the right / left), so the switch is seen.

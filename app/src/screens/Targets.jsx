@@ -4,7 +4,7 @@ import { db, getCurrentUser } from '../db'
 import { NUTRIENTS } from '../nutrients'
 import { inOrder, newTarget as makeTarget, nutrientByKey, saveTarget, targetRows, targetText } from '../forms'
 import { formatDateTime, toLocalInput } from '../time'
-import { DateTimeInput, Field, NutrientAdder, Screen, enterSaves, enterTo, replace } from '../components'
+import { DateTimeInput, Field, NutrientAdder, Screen, TrashButton, enterSaves, enterTo, replace } from '../components'
 import { t } from '../i18n'
 
 // design.md: targets are listed latest first; each holds user-chosen nutrients (energy included) and is valid
@@ -41,22 +41,32 @@ export default function Targets({ add }) {
       <ul className="list">
         <li className="add" onClick={newTarget}>{t('+ add target')}</li>
         {targets.map((tg, i) => (
-          <li key={tg.id} onClick={() => setEditing(tg)}>
-            <div className="list-main">
-              <span>{t('From {when}', { when: when(tg.validFrom) })}</span>
-              {tg.id === activeId ? <span className="tag ok">{t('active')}</span> : tg.validFrom > now ? <span className="tag">{t('upcoming')}</span> : null}
+          <li key={tg.id} className="with-trash" onClick={() => setEditing(tg)}>
+            <div className="list-body">
+              <div className="list-main">
+                <span>{t('From {when}', { when: when(tg.validFrom) })}</span>
+                {tg.id === activeId ? <span className="tag ok">{t('active')}</span> : tg.validFrom > now ? <span className="tag">{t('upcoming')}</span> : null}
+              </div>
+              {i > 0 && <span className="muted">{t('until {when}', { when: when(targets[i - 1].validFrom) })}</span>}
+              <span className="macros">
+                {targetText(tg)}
+                <span className="muted"> {t('per day')}</span>
+              </span>
             </div>
-            {i > 0 && <span className="muted">{t('until {when}', { when: when(targets[i - 1].validFrom) })}</span>}
-            <span className="macros">
-              {targetText(tg)}
-              <span className="muted"> {t('per day')}</span>
-            </span>
+            <TrashButton onDelete={() => removeTarget(tg)} />
           </li>
         ))}
       </ul>
       {editing && <TargetEditor target={editing} onClose={() => setEditing(null)} />}
     </Screen>
   )
+}
+
+/** Deletes a target, once confirmed: whether it did. */
+async function removeTarget(target) {
+  if (!confirm(t('Delete this target?'))) return false
+  await db.targets.delete(target.id)
+  return true
 }
 
 function TargetEditor({ target, onClose }) {
@@ -80,10 +90,7 @@ function TargetEditor({ target, onClose }) {
     onClose()
   }
   async function remove() {
-    if (confirm(t('Delete this target?'))) {
-      await db.targets.delete(target.id)
-      onClose()
-    }
+    if (await removeTarget(target)) onClose()
   }
 
   return (

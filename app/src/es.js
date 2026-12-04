@@ -238,6 +238,7 @@ export default {
   'Remove {name}': 'Quitar {name}',
   'Category (how much its values vary)': 'Categoría (cuánto varían sus valores)',
   'Delete': 'Borrar',
+  'Delete {name}?': '¿Borrar a {name}?',
   'mixed salads': 'ensaladas compuestas',
   'soups': 'sopas',
   'dishes': 'platos',

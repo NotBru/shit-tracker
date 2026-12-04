@@ -438,11 +438,12 @@ input.invalid, input.invalid:focus { border-color: var(--prot); }
 .label-presets { flex-wrap: wrap; gap: 8px; }
 .label-presets > button { flex: 0 1 auto; padding: 8px 14px; font-size: 14px; }
 .label-preview { display: block; width: 100%; max-width: 420px; margin: 0 auto; border-radius: 12px; outline: 1px solid var(--line); }
-/* Consumptions list: a trash button at the right of each entry */
+/* Lists of entries (consumptions, foods, targets, body measurements, notes, users): a trash button at each one's right */
 .list li.with-trash { flex-direction: row; align-items: center; gap: 10px; padding-right: 10px; }
 .list li.with-trash > .list-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 button.icon.trash { flex: none; background: var(--bg); color: var(--muted); }
 button.icon.trash:hover { color: var(--prot); }
+.list li.with-trash > .trash-gap { flex: none; width: 40px; }
 
 /* Explore (screens/Explore.jsx): the window's height, split between the picked food's chart, the foods (what's left)
    and the databases; each scrolls on its own. */

@@ -54,6 +54,8 @@ listed are the web app's screens.
 - Homescreen: Logs, Database and Time graphs replaced by small round buttons, + / ✎ stacked at the bottom right (lists
   opening to their left), data (a "Data" sign: Import, Export) / analysis at the bottom left (web `Home.jsx` `ActionBar`,
   `useOverflowMark`); body measurements moved to their own tracker (`BodyHome`: `Body.jsx` `BodySummary` and the buttons).
+- A 🗑 at the right of every list entry (targets, body measurements, temp notes, foods, users; consumptions have it),
+  deleting once confirmed (web `components.jsx` `TrashButton`; users: ✎ beside it).
 - Scan the backup secret's QR code in the app.
 - Food editor: each nutrient's ± box beside its value (web `Foods.jsx`, `foodForm.js` `nutrientDeltaPlaceholder`;
   core.js `foodEditor` sends the placeholder, `removeNutrient` clears `delta` too). Until then the native editor

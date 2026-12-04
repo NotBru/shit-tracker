@@ -16,6 +16,8 @@ A backup server beside it, holding only ciphertext. A copy of Open Food Facts be
 ## UI
 
 Everything dated is listed newest first. Dates are YYYY-MM-DD.
+Every list of entries (consumptions, foods, targets, body measurements, temp notes, users): a 🗑 at each one's right
+deletes it (once confirmed) without opening it; none on what can't be deleted (a reference database's food, the last user).
 
 Trackers: exercise, body measurements, food, money, prices, debts (shared too). Everything so far is food's.
 

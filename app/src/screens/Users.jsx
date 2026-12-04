@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getCurrentUser, setCurrentUser } from '../db'
 import { deleteUserText, removeUser, saveUser } from '../forms'
-import { Field, Screen } from '../components'
+import { Field, Screen, TrashButton } from '../components'
 import { plural, t } from '../i18n'
 
 // Users, opened from the button on top of the homescreen. Tapping a user switches to them; ✎ edits the name.
@@ -24,13 +24,21 @@ export default function Users() {
       <ul className="list">
         <li className="add" onClick={() => setEditing({ name: '' })}>{t('+ add user')}</li>
         {users.map((u) => (
-          <li key={u.id} className="user-row" onClick={() => setCurrentUser(u.id)}>
-            <div className="list-main">
-              <span>{u.name}</span>
-              {u.id === current?.id && <span className="tag ok">{t('current')}</span>}
-              <button className="icon small" onClick={(e) => { e.stopPropagation(); setEditing(u) }} aria-label={t('Edit {name}', { name: u.name })}>✎</button>
+          <li key={u.id} className="user-row with-trash" onClick={() => setCurrentUser(u.id)}>
+            <div className="list-body">
+              <div className="list-main">
+                <span>{u.name}</span>
+                {u.id === current?.id && <span className="tag ok">{t('current')}</span>}
+              </div>
+              <span className="muted">{plural(counts[u.id], '{n} consumption', '{n} consumptions')}</span>
             </div>
-            <span className="muted">{plural(counts[u.id], '{n} consumption', '{n} consumptions')}</span>
+            <button className="icon" onClick={(e) => { e.stopPropagation(); setEditing(u) }} aria-label={t('Edit {name}', { name: u.name })}>✎</button>
+            {/* The last user can't be deleted. */}
+            {users.length > 1 && <TrashButton onDelete={async () => {
+              if (!confirm(`${deleteUserText(u, counts[u.id])}\n${t('Delete {name}?', { name: u.name })}`)) return
+              const problem = await removeUser(u.id)
+              if (problem) alert(problem.alert)
+            }} />}
           </li>
         ))}
       </ul>

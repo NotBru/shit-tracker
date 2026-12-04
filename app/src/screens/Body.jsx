@@ -4,7 +4,7 @@ import { db } from '../db'
 import { fmt, pmText } from '../nutrients'
 import { entryForm, entryText, loadBody, maintenanceText, saveEntry } from '../forms'
 import { formatDateTime, toLocalInput } from '../time'
-import { DateTimeInput, DeltaInput, Screen, enterSaves, pressable, replace, useListNav, useToday } from '../components'
+import { DateTimeInput, DeltaInput, Screen, TrashButton, enterSaves, pressable, replace, useListNav, useToday } from '../components'
 import { BUILTIN_FIELDS, lookalike, nameKey, nameMatches } from '../body'
 import { t } from '../i18n'
 
@@ -35,17 +35,27 @@ export default function Body({ add }) {
       <ul className="list">
         <li className="add" onClick={newEntry}>{t('+ add measurements')}</li>
         {rows.map((r) => (
-          <li key={r.id} onClick={() => setEditing(r)}>
-            <div className="list-main">
-              <b>{entryText(r)}</b>
-              <span className="muted nowrap">{formatDateTime(r.datetime)}</span>
+          <li key={r.id} className="with-trash" onClick={() => setEditing(r)}>
+            <div className="list-body">
+              <div className="list-main">
+                <b>{entryText(r)}</b>
+                <span className="muted nowrap">{formatDateTime(r.datetime)}</span>
+              </div>
             </div>
+            <TrashButton onDelete={() => removeEntry(r)} />
           </li>
         ))}
       </ul>
       {editing && <EntryEditor entry={editing} known={known} last={lastOf} onClose={() => setEditing(null)} />}
     </Screen>
   )
+}
+
+/** Deletes body measurements, once confirmed: whether it did. */
+async function removeEntry(entry) {
+  if (!confirm(t('Delete these measurements?'))) return false
+  await db.weights.delete(entry.id)
+  return true
 }
 
 /** The 7-day averages and maintenance calories: on top of this screen, and the body tracker's homescreen. */
@@ -98,10 +108,7 @@ function EntryEditor({ entry, known, last, onClose }) {
     onClose()
   }
   async function remove() {
-    if (confirm(t('Delete these measurements?'))) {
-      await db.weights.delete(entry.id)
-      onClose()
-    }
+    if (await removeEntry(entry)) onClose()
   }
   // Enter moves to the next field's value; on the last, saves.
   const onKey = (i) => (e) => {

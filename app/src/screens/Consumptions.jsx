@@ -6,7 +6,7 @@ import { addDays, dayBounds, prettyDay, toLocalInput, today } from '../time'
 import { amountText, fmt, pmText } from '../nutrients'
 import { DEFAULT_ENTRY_ERROR } from '../errors'
 import { componentUnits, deleteQuestion, detailRows, dropStash, editorState, emptyComponent, initialForm, newConsumption as newConsumptionAt, pickComponent, pickItem, restoredForm, save as saveForm, saveProblem, setComponent, stashForNewFood, stashHere, takeMax, toggleConcoction, unitsOf } from '../consumptionForm'
-import { AttributesEditor, Chevron, DateTimeInput, MadeTag, DeltaInput, EntryErrorButton, Field, enterSaves, ItemPicker, MacroLine, Screen, TrashIcon, UnitCombo, go, pressable, replace, useToday } from '../components'
+import { AttributesEditor, Chevron, DateTimeInput, MadeTag, DeltaInput, EntryErrorButton, Field, enterSaves, ItemPicker, MacroLine, Screen, TrashButton, UnitCombo, go, pressable, replace, useToday } from '../components'
 import { t } from '../i18n'
 
 export default function Consumptions({ day: dayParam, add }) {
@@ -72,8 +72,7 @@ export default function Consumptions({ day: dayParam, add }) {
               </div>
               <MacroLine nutrients={n.nutrients} ok={n.ok} deltas />
             </div>
-            <button className="icon trash" aria-label={t('Delete')}
-              onClick={(e) => { e.stopPropagation(); remove(consumption, item) }}><TrashIcon /></button>
+            <TrashButton onDelete={() => remove(consumption, item)} />
           </li>
         ))}
       </ul>

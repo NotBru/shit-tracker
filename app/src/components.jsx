@@ -73,6 +73,14 @@ export function TrashIcon() {
   )
 }
 
+/** A list entry's 🗑, at its right (the li gets `with-trash`, its content a `list-body`): deletes without opening it. */
+export function TrashButton({ onDelete }) {
+  return (
+    <button className="icon trash" aria-label={t('Delete')} title={t('Delete')}
+      onClick={(e) => { e.stopPropagation(); onDelete() }}><TrashIcon /></button>
+  )
+}
+
 /** Printer, for the food Info tab's nutrition label; an SVG for the same reason as Chevron. */
 export function PrinterIcon() {
   return (

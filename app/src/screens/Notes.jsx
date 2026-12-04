@@ -4,7 +4,7 @@ import Dexie from 'dexie'
 import { db, getCurrentUser, makeId, NOTE_DAYS } from '../db'
 import { deleteNote, leftText, saveNote, shrink } from '../notes'
 import { formatDateTime } from '../time'
-import { Screen, replace, useComputer } from '../components'
+import { Screen, TrashButton, replace, useComputer } from '../components'
 import { t } from '../i18n'
 
 // Temp notes: text and pictures (camera or gallery), stamped with when they were made, gone a week later (db.js
@@ -99,22 +99,25 @@ export default function Notes({ add }) {
       <ul className="list">
         <li className="add" onClick={newNote}>{t('+ add note')}</li>
         {data.notes.map((n) => (
-          <li key={n.id} className={n.done ? 'note-done' : undefined} onClick={() => setEditing(n)}>
-            <div className="list-main">
-              <span className="muted nowrap">{formatDateTime(n.datetime)}{n.done && <span className="done-mark"> · ✓ {t('done')}</span>}</span>
-              <span className="muted small nowrap">{leftText(n)}</span>
-            </div>
-            {n.text && <p className="note-text">{n.text}</p>}
-            {n.pictures?.length > 0 && (
-              <div className="note-pics">
-                {n.pictures.map((id, i) => (
-                  <Picture key={id} id={id} name={n.pictureNames?.[id]} onClick={(e) => {
-                    e.stopPropagation()
-                    setViewing({ pics: n.pictures.map((id) => ({ id, name: n.pictureNames?.[id] })), at: i })
-                  }} />
-                ))}
+          <li key={n.id} className={`with-trash${n.done ? ' note-done' : ''}`} onClick={() => setEditing(n)}>
+            <div className="list-body">
+              <div className="list-main">
+                <span className="muted nowrap">{formatDateTime(n.datetime)}{n.done && <span className="done-mark"> · ✓ {t('done')}</span>}</span>
+                <span className="muted small nowrap">{leftText(n)}</span>
               </div>
-            )}
+              {n.text && <p className="note-text">{n.text}</p>}
+              {n.pictures?.length > 0 && (
+                <div className="note-pics">
+                  {n.pictures.map((id, i) => (
+                    <Picture key={id} id={id} name={n.pictureNames?.[id]} onClick={(e) => {
+                      e.stopPropagation()
+                      setViewing({ pics: n.pictures.map((id) => ({ id, name: n.pictureNames?.[id] })), at: i })
+                    }} />
+                  ))}
+                </div>
+              )}
+            </div>
+            <TrashButton onDelete={() => removeNote(n)} />
           </li>
         ))}
       </ul>
@@ -125,6 +128,13 @@ export default function Notes({ add }) {
 }
 
 /** A note's text and pictures. A new one is stamped with the time it's saved; an edited one keeps its time. */
+/** Deletes a note (and its pictures), once confirmed: whether it did. */
+async function removeNote(note) {
+  if (!confirm(t('Delete this note?'))) return false
+  await deleteNote(note)
+  return true
+}
+
 function NoteEditor({ note, onView, onClose }) {
   const [text, setText] = useState(note.text ?? '')
   const [done, setDone] = useState(!!note.done)
@@ -185,9 +195,7 @@ function NoteEditor({ note, onView, onClose }) {
   }
 
   async function remove() {
-    if (!confirm(t('Delete this note?'))) return
-    await deleteNote(note)
-    onClose()
+    if (await removeNote(note)) onClose()
   }
 
   return (
