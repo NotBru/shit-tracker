@@ -29,6 +29,16 @@ only ⚙️ and the gaps are 4 px; the user's name gives way before the dropdown
 the version pill on everything fits; at 340 px with it on, the row still overflows on the left (as it nearly did
 before).
 
+## Update: the Logs and Database look; weekly and monthly gone
+
+The native `<select>` looked out of place ("looks like shit"); asked for the Logs and Database buttons' look instead.
+`TrackerPicker`: a toggle ringed in mustard (filled when open, chevron down / up), its list dropping below as mustard
+buttons, one per row, the current one ringed like the toggle; a tap outside (a transparent backdrop) or Escape closes
+it. Smaller than Logs and Database in the bar (14 px, as the pills beside it); the list's buttons at their size.
+
+Weekly and monthly windows removed (the user won't use them): `WINDOWS` is daily, last 7, last 30; their date ranges,
+titles and Spanish went too. A stored `?win=weekly` URL falls back to daily.
+
 ## Alternatives considered
 
 - **Tracker in the URL** (`/?tracker=money`): reopening the app would always land on food. Could be added beside the

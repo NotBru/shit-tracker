@@ -47,8 +47,9 @@ listed are the web app's screens.
 
 ## Next port
 
-- Homescreen: the tracker dropdown right of the sync status and version (web `Home.jsx` `TRACKERS`, `db.js`
-  `setTracker`, config row `tracker`); every tracker but food shows "Not built yet.".
+- Homescreen: the tracker dropdown right of the sync status and version, in the Logs and Database buttons' mustard,
+  its list dropping below (web `Home.jsx` `TRACKERS`, `TrackerPicker`; `db.js` `setTracker`, config row `tracker`);
+  every tracker but food shows "Not built yet.". (The weekly and monthly windows are gone: `time.js` `WINDOWS`.)
 - Scan the backup secret's QR code in the app.
 - Food editor: each nutrient's ± box beside its value (web `Foods.jsx`, `foodForm.js` `nutrientDeltaPlaceholder`;
   core.js `foodEditor` sends the placeholder, `removeNutrient` clears `delta` too). Until then the native editor

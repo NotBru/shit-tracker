@@ -58,9 +58,7 @@ export function barNotes(row, val, range = {}) {
 
 export function windowTitle(win, first, last, back = 0) {
   if (win === 'daily') return `${back === 0 ? t('Today') : back === 1 ? t('Yesterday') : back === -1 ? t('Tomorrow') : t('{n} days ago', { n: back })} · ${prettyDay(first)}`
-  if (ROLLING[win]) return `${t('Last {n} days', { n: ROLLING[win] })} · ${first} → ${last}`
-  if (win === 'weekly') return `${t('This week')} · ${first} → ${last}`
-  return `${t('This month')} · ${first.slice(0, 7)}`
+  return `${t('Last {n} days', { n: ROLLING[win] })} · ${first} → ${last}`
 }
 
 // --- Fill pieces ---------------------------------------------------------------
@@ -107,7 +105,7 @@ export async function loadDashboard({ win, day, picked }) {
   const ctx = await loadContext()
   const results = logs.map((l) => consumptionNutrients(ctx, l))
   const allTargets = await db.targets.where('userId').equals(user.id).toArray()
-  // Weekly/monthly: per-day averages over the days that have consumptions (a day with none is no data, not 0 kcal);
+  // Longer windows: per-day averages over the days that have consumptions (a day with none is no data, not 0 kcal);
   // with no such day yet, the targets average over the whole window.
   const logged = [...new Set(logs.map((l) => logicalDay(l.datetime, config.dayStart)))].sort()
   const windowList = []

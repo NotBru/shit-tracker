@@ -67,8 +67,24 @@ main { padding: 0 16px 32px; }
 .sync-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; }
 .sync-btn svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .lang-btn { margin-left: auto; padding: 6px 10px; }
-/* What the homescreen tracks (food, exercise, …): a pill like the buttons beside it. */
-.tracker-select { width: auto; flex: 0 1 auto; min-width: 88px; text-overflow: ellipsis; padding: 6px 12px; font-size: 14px; font-weight: 500; cursor: pointer; }
+/* What the homescreen tracks (food, exercise, …): in the Logs and Database buttons' mustard; the list drops below. */
+.tracker-picker { position: relative; flex: 0 1 auto; min-width: 88px; display: flex; }
+.tracker-toggle {
+  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 6px 10px 6px 14px; font-size: 14px; white-space: nowrap;
+  background: var(--panel); color: var(--mustard); box-shadow: inset 0 0 0 1px var(--mustard);
+}
+.tracker-toggle > span { overflow: hidden; text-overflow: ellipsis; }
+.tracker-toggle.open { background: var(--mustard); color: #0b0f14; }
+.tracker-toggle .chevron { flex: none; width: 16px; height: 16px; transform: rotate(90deg); transition: transform .15s; }
+.tracker-toggle.open .chevron { transform: rotate(-90deg); }
+.tracker-backdrop { position: fixed; inset: 0; z-index: 20; }
+.tracker-menu {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 21; width: max-content; min-width: max(100%, 200px);
+  display: grid; gap: 8px; padding: 8px; border-radius: 22px; background: var(--bg); box-shadow: 0 8px 24px #000a;
+}
+.tracker-menu > button { padding: 12px 18px; font-size: 17px; background: var(--mustard); color: #0b0f14; text-align: left; }
+.tracker-menu > button.current { background: var(--panel); color: var(--mustard); box-shadow: inset 0 0 0 1px var(--mustard); }
 /* A phone: Config is only its icon, to leave the dropdown room. */
 @media (max-width: 480px) { .home-top { gap: 4px; } .config-btn { padding: 6px 10px; } .config-label { display: none; } }
 .tracker-soon { padding: 24px 16px; text-align: center; }

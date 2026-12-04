@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { exportAll, getConfig, getCurrentUser, importAll, setLanguage, setTracker } from '../db'
 import { barScale, targetBar } from '../calc'
@@ -552,7 +552,7 @@ function useFitPie(ref, on) {
 }
 
 /**
- * The window and the picked day live in the URL (`#/?win=weekly&day=2026-10-15`), so going back from a screen
+ * The window and the picked day live in the URL (`#/?win=last7`, `#/?day=2026-10-15`), so going back from a screen
  * opened here (breakdown, consumptions) returns to the same view. No `day` = today, following midnight.
  */
 /** Import: merge the file into what's here, or replace everything with it. */
@@ -609,9 +609,7 @@ export default function Home({ query = {} }) {
       <div className="home-top">
         <SyncStatus />
         {config?.showVersion && <span className="app-version" title={t('App version (when it was built)')}>v{versionStamp(__BUILT_AT__)}</span>}
-        <select className="tracker-select" value={tracker} onChange={(e) => setTracker(e.target.value)} aria-label={t('Tracker')}>
-          {TRACKERS.map(([k, en, es]) => <option key={k} value={k}>{getLang() === 'es' ? es : en}</option>)}
-        </select>
+        <TrackerPicker tracker={tracker} />
         {/* The language (this device's own): shows the current one, a tap switches to the next. */}
         <button className="user-btn lang-btn" aria-label="Language · Idioma"
           onClick={() => setLanguage(LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length])}>
@@ -625,6 +623,42 @@ export default function Home({ query = {} }) {
         </button>
       </div>
       {tracker === 'food' ? <FoodHome query={query} /> : <p className="muted tracker-soon">{t('Not built yet.')}</p>}
+    </div>
+  )
+}
+
+const trackerName = ([, en, es]) => (getLang() === 'es' ? es : en)
+
+// The tracker dropdown, in the Logs and Database buttons' style: a mustard-ringed toggle; its list drops below it,
+// one mustard button per tracker (the current one ringed, like the toggle). A tap outside or Escape closes it.
+function TrackerPicker({ tracker }) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+  const pick = (k) => { setOpen(false); if (k !== tracker) setTracker(k) }
+  return (
+    <div className="tracker-picker">
+      <button className={`tracker-toggle${open ? ' open' : ''}`} onClick={() => setOpen(!open)}
+        aria-haspopup="menu" aria-expanded={open} aria-label={t('Tracker')}>
+        <span>{trackerName(TRACKERS.find(([k]) => k === tracker))}</span> <Chevron dir="right" />
+      </button>
+      {open && (
+        <>
+          <div className="tracker-backdrop" onClick={() => setOpen(false)} />
+          <div className="tracker-menu" role="menu">
+            {TRACKERS.map((tr) => (
+              <button key={tr[0]} role="menuitemradio" aria-checked={tr[0] === tracker}
+                className={tr[0] === tracker ? 'current' : ''} onClick={() => pick(tr[0])}>
+                {trackerName(tr)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   )
 }

@@ -5,11 +5,10 @@
  "dots": [
   true,
   false,
-  false,
   false
  ],
  "daily": true,
- "prevWin": "/?win=monthly",
+ "prevWin": "/?win=last30",
  "nextWin": "/?win=last7",
  "prevDay": "/?day=2026-11-01",
  "nextDay": "/?day=2026-11-03",
