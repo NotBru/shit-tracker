@@ -55,7 +55,7 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too). 
   ring, so curved like the targets' edges) on it, as the bars' error range: its colour see-through, hatched lighter. Pointing reads a ring (over the pie). Square (switch): the pie's right half unrolled, calories up, the macros' shares across.
 - Daily calories: the target moves by what the 6 days before missed, so the 7 days average to it, within caps (config). Optionally a grey ghost of the uncapped correction. Δ Budget: what's left to eat (bars: a segment from the range's high end to the max).
 - Tapping a nutrient -> breakdown screen
-- +: consumption, target, temp note, food (each -> its screen's new one)
+- +: consumptions, targets, temp notes, foods (plural, as ✎ has them; each -> its screen's new one)
 - ✎: consumptions, targets, temp notes, foods (-> their screens)
 - Analysis -> time graphs screen (for now)
 

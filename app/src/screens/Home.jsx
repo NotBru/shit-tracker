@@ -835,12 +835,13 @@ function FoodHome({ query }) {
             </p>
           </section>
         )}
+        {/* + and ✎ list the same words (plural), so switching between them changes nothing's size. */}
         <ActionBar
           add={[
-            [t('Consumption'), () => go(`/consumptions?${otherDay ? `day=${otherDay}&` : ''}new`)],
-            [t('Target'), () => go('/targets?new')],
-            [t('Temp note'), () => go('/notes?new')],
-            [t('Food'), () => go('/foods/new')],
+            [t('Consumptions'), () => go(`/consumptions?${otherDay ? `day=${otherDay}&` : ''}new`)],
+            [t('Targets'), () => go('/targets?new')],
+            [t('Temp notes'), () => go('/notes?new')],
+            [t('Foods'), () => go('/foods/new')],
           ]}
           modify={[
             [t('Consumptions'), () => go(`/consumptions${otherDay ? `?day=${otherDay}` : ''}`)],

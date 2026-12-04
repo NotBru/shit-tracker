@@ -53,3 +53,8 @@ Import / export left ✎'s list. `ActionBar` now draws two columns (`.menu-left`
 towards the middle, titled "Data", the same mustard buttons. Import / export (and the import sheet) moved into
 `ActionBar`: they're the whole app's data, so every tracker has them (body measurements too). Lists are as wide as the
 gap between the columns on a phone (≤ 360 px). The dashboard's end room is now 104 px: both columns are two buttons.
+
+## Update: + lists in plural
+
++'s entries now read like ✎'s (Consumptions, Targets, Temp notes, Foods), so switching between the two lists changes
+no size or wording: asked for.
