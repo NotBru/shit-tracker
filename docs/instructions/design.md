@@ -26,7 +26,12 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too). 
   config -> config screen (only its icon on a phone); current user -> users screen. Sync status is an icon with hover text: grey off, green
   synced, yellow checking or syncing (from opening until the backup answers), waiting, or out of reach (two checks in a row), red failing, violet merge conflict (labelled, unless
   turned off).
-- Below them, the selected tracker; all but food: "Not built yet.". Food's:
+- Below them, the selected tracker; all but food and body measurements: "Not built yet.". Each tracker's bottom: three
+  small round buttons, add (+), modify (✎) and analysis; add and modify open their list above them (upwards, one per
+  row), or do their one thing.
+- Body measurements: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body measurements screen;
+  analysis -> time graphs screen (for now).
+- Food:
 - Dashboard first, showing in colorful plain text how much has been eaten in the selected time window. Time windows are changed by swiping left/right on a header for the dashboard, which shows the selected time window. Options: daily, last 7 days, last 30 days. Daily has day arrows and a "Today" button, up to tomorrow. Longer windows show per-day averages. If set up, show whether the target is being reached: a gauge or progress bar per nutrient, tinted below min, within range and above max. The error range is a hatched band, and a target only counts as reached if the whole range is within it. Hovering a bar shows the amount under the cursor. Bars: slim rows; every number is a note at its place on the bar: the value and its range's ends above, the target's min and max below, each lane on one line, the notes a minimum distance apart (never overlapping); without a target, a grey bar on the same scale.
 - Energy pie (switch): the dashboard's first tile, only the pie, square, as wide as a bar (or a whole number of
   gauges); the tiles beside it fill its height, all tiles one height, never shrunk; one column: the pie on top. Radius = kcal; each ring split by the share of its energy (4/9/4 kcal/g) the protein, fat and
@@ -48,16 +53,10 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too). 
   ring, so curved like the targets' edges) on it, as the bars' error range: its colour see-through, hatched lighter. Pointing reads a ring (over the pie). Square (switch): the pie's right half unrolled, calories up, the macros' shares across.
 - Daily calories: the target moves by what the 6 days before missed, so the 7 days average to it, within caps (config). Optionally a grey ghost of the uncapped correction. Δ Budget: what's left to eat (bars: a segment from the range's high end to the max).
 - Tapping a nutrient -> breakdown screen
-- Button: time graphs -> time graphs screen
-- Button: logs, expands (upwards, one per row) to:
-  - Button: consumptions (+) -> consumptions screen
-  - Button: targets (+) -> targets screen
-  - Button: body measurements (+) -> body measurements screen
-  - Button: temp notes (+) -> temp notes screen
-- Button: database, expands to:
-  - Button: foods (+) -> foods screen
-  - Button: import databases (merge into the current data, or replace it)
-  - Button: export databases (filename with date and time, to the second)
+- +: consumption, target, temp note, food (each -> its screen's new one)
+- ✎: consumptions, targets, temp notes, foods (-> their screens); import databases (merge into the current data, or
+  replace it), export databases (filename with date and time, to the second)
+- Analysis -> time graphs screen (for now)
 
 ### Consumptions screen
 

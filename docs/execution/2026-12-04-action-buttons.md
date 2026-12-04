@@ -1,0 +1,37 @@
+# Homescreen: add, modify and analysis buttons; body measurements their own tracker
+
+- **Date:** 2026-12-04
+- **Status:** accepted
+- **Instructions:** [`docs/instructions/design.md`](../instructions/design.md) (UI, Homescreen)
+
+## Context
+
+Asked for: what Logs, Database and "Time graphs" opened, relocated behind three small buttons: add (+), modify, and
+one for data analysis that for now opens the time graphs. Body measurements out of Food, into the Body measurements
+tracker. Builds on [tracker-dropdown](2026-12-04-tracker-dropdown.md).
+
+## Decision
+
+- `ActionBar` (`Home.jsx`), shared by trackers: three round 56 px buttons, centred at the bottom, icons (+, pencil, bar
+  chart; aria-label and title Add / Modify / Analysis). Mustard ring, filled while its list is open: the Logs and
+  Database toggles' look, which the user had. `add` / `modify` take either an action or a list of [label, action];
+  a list opens above the buttons, one mustard button per row, one list open at a time (kept while the app is open,
+  as Logs / Database were).
+- Food: + lists consumption, target, temp note, food (each straight into a new one: the old `+`s). ✎ lists the
+  screens (consumptions, targets, temp notes, foods) and import / export under them: changing what's stored. Both
+  consumption entries keep the old behaviour of opening the day being looked at. Analysis -> /graphs.
+- Body measurements: `BodyHome`, the Body screen's top (7-day averages, maintenance: `BodySummary`, now exported) as
+  its dashboard; + -> /body?new, ✎ -> /body (the entries), analysis -> /graphs (it has the weight chart).
+- Temp notes stay in Food: their use is the log-food skill.
+- es.js keeps "Add consumption", "Logs", "Database" etc.: the Android homescreen still uses them.
+
+## Alternatives considered
+
+- **Labels under the icons**: clearer at first, but "small buttons" was asked; the icons are the usual ones.
+- **Import / export in Config**: they're database actions; kept with modify, where Database had them.
+
+## Consequences
+
+The dashboard gets the room the time graphs button had. Android: not ported (android/README.md "Next port").
+Dev-server note: Vite's watcher once missed a write to Home.jsx (served stale until touched); if the page doesn't
+match the code, touch the file.

@@ -10,6 +10,8 @@ import { pieFull, pieModel, pieReadout, piePalette, pieScene, rgbOf } from '../p
 import { Chevron, go, replace, saveFile, useToday } from '../components'
 import { getState } from '../backup'
 import { SyncStatus } from './Backup'
+import { BodySummary } from './Body'
+import { loadBody } from '../forms'
 import { LANGS, getLang, plural, t } from '../i18n'
 
 // What the dashboard loads and its bars' layout are in dashboard.js (shared with the Android app's native screen).
@@ -586,8 +588,56 @@ function ImportSheet({ file, onClose }) {
   )
 }
 
-// The homescreen's open button group (Logs or Database), kept while the app is open so coming back finds it as it was.
+// The homescreen's open button group (Add or Modify), kept while the app is open so coming back finds it as it was.
 let openGroup = null
+
+const PlusIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+const PencilIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg>
+const ChartIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6" /></svg>
+
+/**
+ * A tracker's three buttons, at the bottom of its homescreen: add (+), modify (✎) and analyse. `add` and `modify` are
+ * an action, or a list of [label, action]: then the button opens that list above the buttons (one open at a time),
+ * so it stays under the thumb; `modifyExtra` goes under modify's list. `analyze` is an action.
+ */
+function ActionBar({ add, modify, modifyExtra, analyze }) {
+  const [group, setGroupState] = useState(openGroup)
+  const setGroup = (g) => setGroupState((openGroup = g))
+  const lists = { add, modify }
+  const press = (g) => (typeof lists[g] === 'function' ? lists[g]() : setGroup(group === g ? null : g))
+  const open = Array.isArray(lists[group]) ? group : null
+  return (
+    <nav className="menu">
+      {open && (
+        <div className="menu-group" id={`menu-${open}`}>
+          {lists[open].map(([label, action]) => <button key={label} className="menu-entry" onClick={action}>{label}</button>)}
+          {open === 'modify' && modifyExtra}
+        </div>
+      )}
+      <div className="action-bar">
+        {[['add', 'Add', PlusIcon], ['modify', 'Modify', PencilIcon]].map(([g, label, Icon]) => (
+          <button key={g} className={open === g ? 'open' : ''} onClick={() => press(g)} aria-label={t(label)} title={t(label)}
+            {...(Array.isArray(lists[g]) && { 'aria-expanded': open === g, 'aria-controls': `menu-${g}` })}>
+            <Icon />
+          </button>
+        ))}
+        <button onClick={analyze} aria-label={t('Analysis')} title={t('Analysis')}><ChartIcon /></button>
+      </div>
+    </nav>
+  )
+}
+
+/** The body measurements tracker: the 7-day averages and maintenance calories; + adds measurements, ✎ lists them. */
+function BodyHome() {
+  const day = useToday()
+  const data = useLiveQuery(() => (day ? loadBody(day) : null), [day])
+  return (
+    <main className="home-main body-home">
+      {data && <BodySummary weeks={data.weeks} maint={data.maint} />}
+      <ActionBar add={() => go('/body?new')} modify={() => go('/body')} analyze={() => go('/graphs')} />
+    </main>
+  )
+}
 
 // What the homescreen tracks: the dropdown on top. Only food is built so far; the rest show a placeholder.
 // Their Spanish is here, not in es.js: "Food" there is a food (Alimento), not the tracker (Comida).
@@ -622,15 +672,15 @@ export default function Home({ query = {} }) {
           <span aria-hidden="true">👤</span> {user?.name ?? '…'}
         </button>
       </div>
-      {tracker === 'food' ? <FoodHome query={query} /> : <p className="muted tracker-soon">{t('Not built yet.')}</p>}
+      {tracker === 'food' ? <FoodHome query={query} /> : tracker === 'body' ? <BodyHome /> : <p className="muted tracker-soon">{t('Not built yet.')}</p>}
     </div>
   )
 }
 
 const trackerName = ([, en, es]) => (getLang() === 'es' ? es : en)
 
-// The tracker dropdown, in the Logs and Database buttons' style: a mustard-ringed toggle; its list drops below it,
-// one mustard button per tracker (the current one ringed, like the toggle). A tap outside or Escape closes it.
+// The tracker dropdown, shaped like the homescreen's menus, in the sync icon's grey: a ringed toggle; its list drops
+// below it, one button per tracker (the current one ringed, like the toggle). A tap outside or Escape closes it.
 function TrackerPicker({ tracker }) {
   const [open, setOpen] = useState(false)
   useEffect(() => {
@@ -663,16 +713,13 @@ function TrackerPicker({ tracker }) {
   )
 }
 
-// The food tracker: the dashboard, time graphs, and the Logs and Database menus.
+// The food tracker: the dashboard, and its add, modify and analysis buttons.
 function FoodHome({ query }) {
   const win = WINDOWS.includes(query.win) ? query.win : WINDOWS[0]
   const winIdx = WINDOWS.indexOf(win)
   const touchX = useRef(null)
   const fileRef = useRef(null)
   const [importing, setImporting] = useState(null) // the file picked, until merge or replace is chosen
-  const [group, setGroupState] = useState(openGroup)
-  const setGroup = (g) => setGroupState((openGroup = g))
-  const toggle = (g) => setGroup(group === g ? null : g)
   const day = useToday()
   // Daily window only: the day shown (the day arrows); at most tomorrow, to preview its (weekly-corrected) bounds.
   const inRange = (d) => d && day && d !== day && d <= addDays(day, 1)
@@ -750,52 +797,28 @@ function FoodHome({ query }) {
             </p>
           </section>
         )}
-        <button className="secondary time-graphs" onClick={() => go('/graphs')}>{t('Time graphs')}</button>
-
-        {/* Two buttons; each opens its group above them, so they stay under the thumb. One group open at a time. */}
-        <nav className="menu">
-          {group === 'logs' && (
-            <div className="menu-group" id="menu-logs">
-              {/* Looking at another day (past, or tomorrow): open that day's consumptions (+: add one on that day). */}
-              <div className="menu-item">
-                <button onClick={() => go(`/consumptions${otherDay ? `?day=${otherDay}` : ''}`)}>{t('Consumptions')}</button>
-                <button className="plus" onClick={() => go(`/consumptions?${otherDay ? `day=${otherDay}&` : ''}new`)} aria-label={t('Add consumption')}>+</button>
-              </div>
-              <div className="menu-item">
-                <button onClick={() => go('/targets')}>{t('Targets')}</button>
-                <button className="plus" onClick={() => go('/targets?new')} aria-label={t('Add target')}>+</button>
-              </div>
-              <div className="menu-item">
-                <button onClick={() => go('/body')}>{t('Body measurements')}</button>
-                <button className="plus" onClick={() => go('/body?new')} aria-label={t('Add body measurements')}>+</button>
-              </div>
-              <div className="menu-item">
-                <button onClick={() => go('/notes')}>{t('Temp notes')}</button>
-                <button className="plus" onClick={() => go('/notes?new')} aria-label={t('Add temp note')}>+</button>
-              </div>
+        <ActionBar
+          add={[
+            [t('Consumption'), () => go(`/consumptions?${otherDay ? `day=${otherDay}&` : ''}new`)],
+            [t('Target'), () => go('/targets?new')],
+            [t('Temp note'), () => go('/notes?new')],
+            [t('Food'), () => go('/foods/new')],
+          ]}
+          modify={[
+            [t('Consumptions'), () => go(`/consumptions${otherDay ? `?day=${otherDay}` : ''}`)],
+            [t('Targets'), () => go('/targets')],
+            [t('Temp notes'), () => go('/notes')],
+            [t('Foods'), () => go('/foods')],
+          ]}
+          modifyExtra={
+            <div className="row">
+              <button className="secondary" onClick={() => fileRef.current.click()}>{t('Import databases')}</button>
+              <button className="secondary" onClick={doExport}>{t('Export databases')}</button>
             </div>
-          )}
-          {group === 'database' && (
-            <div className="menu-group" id="menu-database">
-              <div className="menu-item">
-                <button onClick={() => go('/foods')}>{t('Foods')}</button>
-                <button className="plus" onClick={() => go('/foods/new')} aria-label={t('Add food')}>+</button>
-              </div>
-              <div className="row">
-                <button className="secondary" onClick={() => fileRef.current.click()}>{t('Import databases')}</button>
-                <button className="secondary" onClick={doExport}>{t('Export databases')}</button>
-              </div>
-            </div>
-          )}
-          <div className="menu-toggles">
-            {[['logs', 'Logs'], ['database', 'Database']].map(([g, label]) => (
-              <button key={g} className={group === g ? 'open' : ''} onClick={() => toggle(g)} aria-expanded={group === g} aria-controls={`menu-${g}`}>
-                {t(label)} <Chevron dir="right" />
-              </button>
-            ))}
-          </div>
-          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={pickImport} />
-        </nav>
+          }
+          analyze={() => go('/graphs')}
+        />
+        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={pickImport} />
       </main>
       {importing && <ImportSheet file={importing} onClose={() => setImporting(null)} />}
     </>

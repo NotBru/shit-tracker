@@ -31,16 +31,7 @@ export default function Body({ add }) {
   const lastOf = Object.fromEntries(BUILTIN_FIELDS.map((f) => [f.key, rows.find((r) => r.values?.[f.key])?.values[f.key].text]))
   return (
     <Screen title={t('Body measurements')} subtitle={user.name}>
-      <section className="weight-sum">
-        <p className="muted small">{t('7-day averages')}</p>
-        {weeks.map((m) => (
-          <p key={m.key}>
-            <span className="muted">{m.label} · </span>
-            {m.week ? <><b>{fmt(m.week.value, 1)}</b> {m.unit} {m.week.v > 0 && <span className="muted">{pmText(m.week)}</span>}</> : <span className="muted">{t('none this week')}</span>}
-          </p>
-        ))}
-        <Maintenance maint={maint} />
-      </section>
+      <BodySummary weeks={weeks} maint={maint} />
       <ul className="list">
         <li className="add" onClick={newEntry}>{t('+ add measurements')}</li>
         {rows.map((r) => (
@@ -54,6 +45,22 @@ export default function Body({ add }) {
       </ul>
       {editing && <EntryEditor entry={editing} known={known} last={lastOf} onClose={() => setEditing(null)} />}
     </Screen>
+  )
+}
+
+/** The 7-day averages and maintenance calories: on top of this screen, and the body tracker's homescreen. */
+export function BodySummary({ weeks, maint }) {
+  return (
+    <section className="weight-sum">
+      <p className="muted small">{t('7-day averages')}</p>
+      {weeks.map((m) => (
+        <p key={m.key}>
+          <span className="muted">{m.label} · </span>
+          {m.week ? <><b>{fmt(m.week.value, 1)}</b> {m.unit} {m.week.v > 0 && <span className="muted">{pmText(m.week)}</span>}</> : <span className="muted">{t('none this week')}</span>}
+        </p>
+      ))}
+      <Maintenance maint={maint} />
+    </section>
   )
 }
 

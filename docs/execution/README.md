@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-04 | [Homescreen: add, modify and analysis buttons; body measurements their own tracker](2026-12-04-action-buttons.md) | accepted |
 | 2026-12-04 | [Trackers: a dropdown on the homescreen, everything so far is food's](2026-12-04-tracker-dropdown.md) | accepted |
 | 2026-12-03 | [Seaweed: its own error class, iodine at CV 0.6 (kombu's spread between products)](2026-12-03-seaweed-iodine-cv.md) | accepted |
 | 2026-12-03 | [Renamed to shit-tracker: the browser's stored names too (Android 0.2.11)](2026-12-03-rename-stored-names.md) | accepted |

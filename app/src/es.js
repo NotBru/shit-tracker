@@ -381,6 +381,8 @@ export default {
   "Entry error, % (how far the food may be from what's eaten; 0 if it's the product on the label)": 'Error de registro, % (cuánto puede diferir el alimento de lo comido; 0 si es el producto de la etiqueta)',
   'Max: {amount} {unit} left': 'Máx: quedan {amount} {unit}',
   'Add': 'Agregar',
+  'Analysis': 'Análisis',
+  'Modify': 'Modificar',
   'Details': 'Detalles',
   "Some components don't list it": 'Algunos componentes no lo tienen',
   'No nutrients known': 'No se conocen nutrientes',

@@ -49,7 +49,10 @@ listed are the web app's screens.
 
 - Homescreen: the tracker dropdown right of the sync status and version, shaped like the Logs and Database buttons
   but in the sync icon's grey (`--muted`), its list dropping below (web `Home.jsx` `TRACKERS`, `TrackerPicker`; `db.js` `setTracker`, config row `tracker`);
-  every tracker but food shows "Not built yet.". (The weekly and monthly windows are gone: `time.js` `WINDOWS`.)
+  every tracker but food and body measurements shows "Not built yet.". (The weekly and monthly windows are gone:
+  `time.js` `WINDOWS`.)
+- Homescreen: Logs, Database and Time graphs replaced by three small round buttons, + / ✎ / analysis (web `Home.jsx`
+  `ActionBar`); body measurements moved to their own tracker (`BodyHome`: `Body.jsx` `BodySummary` and the buttons).
 - Scan the backup secret's QR code in the app.
 - Food editor: each nutrient's ± box beside its value (web `Foods.jsx`, `foodForm.js` `nutrientDeltaPlaceholder`;
   core.js `foodEditor` sends the placeholder, `removeNutrient` clears `delta` too). Until then the native editor
