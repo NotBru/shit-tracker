@@ -58,3 +58,11 @@ gap between the columns on a phone (≤ 360 px). The dashboard's end room is now
 
 +'s entries now read like ✎'s (Consumptions, Targets, Temp notes, Foods), so switching between the two lists changes
 no size or wording: asked for.
+
+## Update: data on every tab
+
+Asked for: the database button independent of the tab, importing and exporting everything. Import / export already
+were everything (`exportAll` / `importAll`: every table in db.js `TABLES`; note pictures excepted as before, they
+sync as files of their own). What changed: tabs not built yet get `ActionBar` too, with only data (add, modify and
+analyze optional), and data keeps its place when a tab has no analysis (an empty slot), so it doesn't move between
+tabs. New trackers' tables must join `TABLES` to be in exports.

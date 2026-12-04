@@ -622,8 +622,9 @@ const DatabaseIcon = () => (
 
 /**
  * A tracker's buttons, floating at the bottom of its homescreen. Right: add (+) and modify (✎), each an action or a
- * list of [label, action]: then it opens that list to their left. Left: data (import / export, the whole app's) and
- * analysis (`analyze`, an action); data's list opens to their right. One list open at a time.
+ * list of [label, action]: then it opens that list to their left. Left: data and analysis (`analyze`, an action);
+ * data's list opens to their right. One list open at a time. A tracker without add, modify or analyze (not built
+ * yet) lacks that button. Data is the same on every tab: import / export are the whole app's (db.js TABLES).
  */
 function ActionBar({ add, modify, analyze }) {
   const [group, setGroupState] = useState(openGroup)
@@ -661,17 +662,20 @@ function ActionBar({ add, modify, analyze }) {
       <nav className="menu menu-left">
         <div className="action-bar">
           {button('data', 'Data', DatabaseIcon)}
-          <button onClick={analyze} aria-label={t('Analysis')} title={t('Analysis')}><ChartIcon /></button>
+          {/* Without analysis, its place stays: data doesn't move between tabs. */}
+          {analyze ? <button onClick={analyze} aria-label={t('Analysis')} title={t('Analysis')}><ChartIcon /></button> : <span className="action-gap" />}
         </div>
         {list('data', t('Data'))}
       </nav>
-      <nav className="menu menu-right">
-        {(open === 'add' || open === 'modify') && list(open)}
-        <div className="action-bar">
-          {button('add', 'Add', PlusIcon)}
-          {button('modify', 'Modify', PencilIcon)}
-        </div>
-      </nav>
+      {(add || modify) && (
+        <nav className="menu menu-right">
+          {(open === 'add' || open === 'modify') && list(open)}
+          <div className="action-bar">
+            {add && button('add', 'Add', PlusIcon)}
+            {modify && button('modify', 'Modify', PencilIcon)}
+          </div>
+        </nav>
+      )}
       <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={pickImport} />
       {importing && <ImportSheet file={importing} onClose={() => setImporting(null)} />}
     </>
@@ -723,7 +727,12 @@ export default function Home({ query = {} }) {
           <span aria-hidden="true">👤</span> {user?.name ?? '…'}
         </button>
       </div>
-      {tracker === 'food' ? <FoodHome query={query} /> : tracker === 'body' ? <BodyHome /> : <p className="muted tracker-soon">{t('Not built yet.')}</p>}
+      {tracker === 'food' ? <FoodHome query={query} /> : tracker === 'body' ? <BodyHome /> : (
+        <main className="home-main">
+          <p className="muted tracker-soon">{t('Not built yet.')}</p>
+          <ActionBar />
+        </main>
+      )}
     </div>
   )
 }
