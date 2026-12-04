@@ -2,3 +2,4 @@
 - Camera should open default back camera
 - Android: "+ add unit", "+ measurement" and "+ add component" should put the cursor in the new row (like the web; a component also scrolls up)
 - Try a CV model inside the app
+- Energy chart: every component needs two lines traced (from least to more energy), which are the minimum and maximum fraction they hold as computed by scaling the (prots, fats, carbs) vector to fit the energy level, and setting the least and greatest value of the nutrient while keeping the rest fixed at their mean. Don't color the middle, but rather only the lines. The rest should be black (or white, according to the theme)
