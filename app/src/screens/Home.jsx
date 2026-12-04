@@ -608,42 +608,73 @@ function ImportSheet({ file, onClose }) {
   )
 }
 
-// The homescreen's open button group (Add or Modify), kept while the app is open so coming back finds it as it was.
+// The homescreen's open button group (Add, Modify or Data), kept while the app is open so coming back finds it as it was.
 let openGroup = null
 
 const PlusIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
 const PencilIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg>
 const ChartIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6" /></svg>
+const DatabaseIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <ellipse cx="12" cy="6" rx="7" ry="2.8" /><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8" />
+  </svg>
+)
 
 /**
- * A tracker's three buttons, at the bottom of its homescreen: add (+), modify (✎) and analyse. `add` and `modify` are
- * an action, or a list of [label, action]: then the button opens that list above the buttons (one open at a time),
- * so it stays under the thumb; `modifyExtra` goes under modify's list. `analyze` is an action.
+ * A tracker's buttons, floating at the bottom of its homescreen. Right: add (+) and modify (✎), each an action or a
+ * list of [label, action]: then it opens that list to their left. Left: data (import / export, the whole app's) and
+ * analysis (`analyze`, an action); data's list opens to their right. One list open at a time.
  */
-function ActionBar({ add, modify, modifyExtra, analyze }) {
+function ActionBar({ add, modify, analyze }) {
   const [group, setGroupState] = useState(openGroup)
   const setGroup = (g) => setGroupState((openGroup = g))
-  const lists = { add, modify }
+  const fileRef = useRef(null)
+  const [importing, setImporting] = useState(null) // the file picked, until merge or replace is chosen
+  const lists = { add, modify, data: [[t('Import'), () => fileRef.current.click()], [t('Export'), doExport]] }
   const press = (g) => (typeof lists[g] === 'function' ? lists[g]() : setGroup(group === g ? null : g))
   const open = Array.isArray(lists[group]) ? group : null
+
+  async function doExport() {
+    const text = await exportAll()
+    await saveFile(new File([text], exportFileName(), { type: 'application/json' }))
+  }
+  function pickImport(e) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (f) setImporting(f)
+  }
+
+  const button = (g, label, Icon) => (
+    <button key={g} className={open === g ? 'open' : ''} onClick={() => press(g)} aria-label={t(label)} title={t(label)}
+      {...(Array.isArray(lists[g]) && { 'aria-expanded': open === g, 'aria-controls': `menu-${g}` })}>
+      <Icon />
+    </button>
+  )
+  const list = (g, title) => open === g && (
+    <div className="menu-group" id={`menu-${g}`}>
+      {title && <h3 className="menu-title">{title}</h3>}
+      {lists[g].map(([label, action]) => <button key={label} className="menu-entry" onClick={action}>{label}</button>)}
+    </div>
+  )
   return (
-    <nav className="menu">
-      {open && (
-        <div className="menu-group" id={`menu-${open}`}>
-          {lists[open].map(([label, action]) => <button key={label} className="menu-entry" onClick={action}>{label}</button>)}
-          {open === 'modify' && modifyExtra}
+    <>
+      <nav className="menu menu-left">
+        <div className="action-bar">
+          {button('data', 'Data', DatabaseIcon)}
+          <button onClick={analyze} aria-label={t('Analysis')} title={t('Analysis')}><ChartIcon /></button>
         </div>
-      )}
-      <div className="action-bar">
-        {[['add', 'Add', PlusIcon], ['modify', 'Modify', PencilIcon]].map(([g, label, Icon]) => (
-          <button key={g} className={open === g ? 'open' : ''} onClick={() => press(g)} aria-label={t(label)} title={t(label)}
-            {...(Array.isArray(lists[g]) && { 'aria-expanded': open === g, 'aria-controls': `menu-${g}` })}>
-            <Icon />
-          </button>
-        ))}
-        <button onClick={analyze} aria-label={t('Analysis')} title={t('Analysis')}><ChartIcon /></button>
-      </div>
-    </nav>
+        {list('data', t('Data'))}
+      </nav>
+      <nav className="menu menu-right">
+        {(open === 'add' || open === 'modify') && list(open)}
+        <div className="action-bar">
+          {button('add', 'Add', PlusIcon)}
+          {button('modify', 'Modify', PencilIcon)}
+        </div>
+      </nav>
+      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={pickImport} />
+      {importing && <ImportSheet file={importing} onClose={() => setImporting(null)} />}
+    </>
   )
 }
 
@@ -738,8 +769,6 @@ function FoodHome({ query }) {
   const win = WINDOWS.includes(query.win) ? query.win : WINDOWS[0]
   const winIdx = WINDOWS.indexOf(win)
   const touchX = useRef(null)
-  const fileRef = useRef(null)
-  const [importing, setImporting] = useState(null) // the file picked, until merge or replace is chosen
   const day = useToday()
   // Daily window only: the day shown (the day arrows); at most tomorrow, to preview its (weekly-corrected) bounds.
   const inRange = (d) => d && day && d !== day && d <= addDays(day, 1)
@@ -762,18 +791,6 @@ function FoodHome({ query }) {
   const onTouchEnd = (e) => {
     const dx = e.changedTouches[0].clientX - (touchX.current ?? 0)
     if (Math.abs(dx) > 40) shift(dx < 0 ? 1 : -1)
-  }
-
-  async function doExport() {
-    const text = await exportAll()
-    const name = exportFileName()
-    await saveFile(new File([text], name, { type: 'application/json' }))
-  }
-
-  function pickImport(e) {
-    const f = e.target.files?.[0]
-    e.target.value = ''
-    if (f) setImporting(f)
   }
 
   return (
@@ -831,17 +848,9 @@ function FoodHome({ query }) {
             [t('Temp notes'), () => go('/notes')],
             [t('Foods'), () => go('/foods')],
           ]}
-          modifyExtra={
-            <div className="row">
-              <button className="secondary" onClick={() => fileRef.current.click()}>{t('Import databases')}</button>
-              <button className="secondary" onClick={doExport}>{t('Export databases')}</button>
-            </div>
-          }
           analyze={() => go('/graphs')}
         />
-        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={pickImport} />
       </main>
-      {importing && <ImportSheet file={importing} onClose={() => setImporting(null)} />}
     </>
   )
 }

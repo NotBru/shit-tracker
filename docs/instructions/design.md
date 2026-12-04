@@ -26,9 +26,11 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too). 
   config -> config screen (only its icon on a phone); current user -> users screen. Sync status is an icon with hover text: grey off, green
   synced, yellow checking or syncing (from opening until the backup answers), waiting, or out of reach (two checks in a row), red failing, violet merge conflict (labelled, unless
   turned off).
-- Below them, the selected tracker; all but food and body measurements: "Not built yet.". Each tracker's bottom right: three
-  small round buttons, stacked, add (+), modify (✎) and analysis, floating over what scrolls (a scrolling dashboard
-  ends in room to clear them); add and modify open their list to their left (one per row), or do their one thing.
+- Below them, the selected tracker; all but food and body measurements: "Not built yet.". Each tracker's bottom: small round
+  buttons, stacked, floating over what scrolls (a scrolling dashboard ends in room to clear them). Right: add (+) and
+  modify (✎), each opening its list to their left (one per row) or doing its one thing. Left: data (a sign, "Data":
+  import, merging into the current data or replacing it; export, filename with date and time, to the second) above
+  analysis; data's list opens to their right.
 - Body measurements: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body measurements screen;
   analysis -> time graphs screen (for now).
 - Food:
@@ -54,8 +56,7 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too). 
 - Daily calories: the target moves by what the 6 days before missed, so the 7 days average to it, within caps (config). Optionally a grey ghost of the uncapped correction. Δ Budget: what's left to eat (bars: a segment from the range's high end to the max).
 - Tapping a nutrient -> breakdown screen
 - +: consumption, target, temp note, food (each -> its screen's new one)
-- ✎: consumptions, targets, temp notes, foods (-> their screens); import databases (merge into the current data, or
-  replace it), export databases (filename with date and time, to the second)
+- ✎: consumptions, targets, temp notes, foods (-> their screens)
 - Analysis -> time graphs screen (for now)
 
 ### Consumptions screen

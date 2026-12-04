@@ -45,3 +45,11 @@ one button. An open list sits to its left, bottom-aligned, on the page backgroun
 To keep a scrolling dashboard's last rows reachable, it then ends in 150 px of room (its last line's margin), only
 while it overflows (`useOverflowMark` toggles `.overflows`, measuring without that room): a short dashboard would
 otherwise show an empty band. Buttons 52 px, with a drop shadow since they're over content.
+
+## Update: data and analysis at the bottom left
+
+Asked for: analysis to the bottom left, a database button above it popping up a sign "Data" with Import and Export.
+Import / export left ✎'s list. `ActionBar` now draws two columns (`.menu-left`, `.menu-right`); the data list opens
+towards the middle, titled "Data", the same mustard buttons. Import / export (and the import sheet) moved into
+`ActionBar`: they're the whole app's data, so every tracker has them (body measurements too). Lists are as wide as the
+gap between the columns on a phone (≤ 360 px). The dashboard's end room is now 104 px: both columns are two buttons.

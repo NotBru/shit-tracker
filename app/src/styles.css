@@ -190,17 +190,21 @@ h3 { margin: 8px 0 0; font-size: 16px; }
 .c-fat { color: var(--fat); }
 .c-kcal { color: var(--kcal); }
 
-/* A tracker's buttons: a column floating at the bottom right of its homescreen, over what scrolls; an open list to
-   their left, one per row, its bottom level with theirs. The dashboard ends in room for them, to scroll clear of them. */
-.menu { position: absolute; right: 16px; bottom: 12px; z-index: 5; display: flex; align-items: flex-end; gap: 10px; }
+/* A tracker's buttons: two columns floating at the bottom corners of its homescreen, over what scrolls; an open list
+   beside its column (towards the middle), one per row, its bottom level with theirs. The dashboard ends in room for
+   them, to scroll clear of them. */
+.menu { position: absolute; bottom: 12px; z-index: 5; display: flex; align-items: flex-end; gap: 10px; }
+.menu-right { right: 16px; }
+.menu-left { left: 16px; }
+.menu-title { margin: 2px 0 0; text-align: center; font-size: 15px; font-weight: 600; color: var(--muted); }
 .menu-group {
-  width: min(360px, calc(100vw - 32px - 62px)); display: grid; grid-template-columns: 1fr; gap: 8px;
+  width: min(360px, calc(100vw - 32px - 2 * 62px)); /* between the two columns */
+  display: grid; grid-template-columns: 1fr; gap: 8px;
   padding: 8px; border-radius: 30px; background: var(--bg); box-shadow: 0 8px 24px #000a;
 }
-.home-main > .dashboard.overflows > p:last-child { margin-bottom: 150px; }
-.menu-group > .row > button { padding: 10px; font-size: 15px; }
+.home-main > .dashboard.overflows > p:last-child { margin-bottom: 104px; }
 .menu-group > .menu-entry { padding: 14px; font-size: 17px; background: var(--mustard); }
-/* A tracker's add, modify and analysis buttons: small, round, stacked; mustard-ringed, filled while its list is open. */
+/* A tracker's buttons: small, round, stacked; mustard-ringed, filled while its list is open. */
 .action-bar { display: flex; flex-direction: column; gap: 10px; }
 .action-bar > button {
   width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center;
