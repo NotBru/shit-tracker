@@ -21,7 +21,7 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too). 
 
 ### Homescreen
 
-- Buttons on top: sync status -> backup screen; tracker (a dropdown in the Logs and Database buttons' style, right of the sync status and app
+- Buttons on top: sync status -> backup screen; tracker (a dropdown shaped like the Logs and Database buttons, in the sync icon's grey; right of the sync status and app
   version: what the homescreen shows; this device's own, not synced); language (EN | ES, this device's own, not synced; a tap switches);
   config -> config screen (only its icon on a phone); current user -> users screen. Sync status is an icon with hover text: grey off, green
   synced, yellow checking or syncing (from opening until the backup answers), waiting, or out of reach (two checks in a row), red failing, violet merge conflict (labelled, unless

@@ -48,3 +48,8 @@ titles and Spanish went too. A stored `?win=weekly` URL falls back to daily.
 ## Consequences
 
 Android: its native homescreen doesn't have the dropdown yet (android/README.md "Next port").
+
+## Update: grey
+
+The dropdown takes the sync icon's grey (`--muted`, as when sync is off) where it had the mustard: Logs and Database
+keep the mustard, the tracker picker reads as part of the top bar.
