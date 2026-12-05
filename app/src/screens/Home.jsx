@@ -730,7 +730,7 @@ function ExerciseHome() {
 
 // What the homescreen tracks: the dropdown on top. Food, body measurements and exercise are built; the rest show a placeholder.
 // Their Spanish is here, not in es.js: "Food" there is a food (Alimento), not the tracker (Comida).
-const TRACKERS = [
+export const TRACKERS = [
   ['exercise', 'Exercise', 'Ejercicio'],
   ['body', 'Body measurements', 'Medidas corporales'],
   ['food', 'Food', 'Comida'],
@@ -772,7 +772,7 @@ export default function Home({ query = {} }) {
   )
 }
 
-const trackerName = ([, en, es]) => (getLang() === 'es' ? es : en)
+export const trackerName = ([, en, es]) => (getLang() === 'es' ? es : en)
 
 // The tracker dropdown, shaped like the homescreen's menus, in the sync icon's grey: a ringed toggle; its list drops
 // below it, one button per tracker (the current one ringed, like the toggle). A tap outside or Escape closes it.

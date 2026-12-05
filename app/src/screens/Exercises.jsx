@@ -8,7 +8,8 @@ import { t } from '../i18n'
 
 // The user's own exercises (design.md, Exercises screen): name, attributes, fields (name and unit), effort, formulas.
 
-const matches = (list, query) => {
+/** The exercises whose label holds every word of `query`, by label. */
+export const matches = (list, query) => {
   const words = fold(query ?? '').split(/\s+/).filter(Boolean)
   return list.filter((x) => words.every((w) => fold(exerciseLabel(x)).includes(w)))
     .sort((a, b) => exerciseLabel(a).localeCompare(exerciseLabel(b)))

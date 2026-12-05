@@ -1,5 +1,14 @@
 package app.shittracker.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -56,6 +65,24 @@ import kotlinx.serialization.json.JsonPrimitive
 // The state lives in the web app (not in its database): read again whenever the sync status changes, and after
 // each action.
 
+private val qr = svgPath("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM18 18h2v2h-2zM14 19.5h1M19.5 14v1M7 7h.01M17 7h.01M7 17h.01")
+
+/** Scans the other device's secret QR (zxing-android-embedded's scanner screen). */
+@Composable
+private fun QrButton(onClick: () -> Unit) = RoundIconButton(tr("Scan the QR code"), onClick) {
+    Canvas(Modifier.size(20.dp)) {
+        scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+            drawPath(qr, C.text, style = Stroke(width = 2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}
+
+private val qrOptions get() = ScanOptions()
+    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+    .setPrompt(tr("Point it at the QR of the other device's secret."))
+    .setBeepEnabled(false)
+    .setOrientationLocked(false)
+
 @Composable
 fun BackupScreen(core: Core, sync: SyncStatus?, linked: String?) {
     var refresh by remember { mutableIntStateOf(0) }
@@ -85,14 +112,17 @@ fun BackupScreen(core: Core, sync: SyncStatus?, linked: String?) {
         }
         ask = if (r.switching) Asking(tr("This device is backed up under another secret. It will switch to this one (the old backup stays on the server). Continue?"), tr("Continue")) { ask = go } else go
     }
+    // The other device's QR, scanned here: into the box, and restoring starts (it asks first).
+    val scanner = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { pasted = it; restore(it) } }
 
     ScreenFrame(tr("Backup"), onBack = core::back, gap = 14.dp) {
         val v = view ?: return@ScreenFrame
         val restoreSection: @Composable () -> Unit = {
             Field(if (v.on) tr("Restore a backup from another secret") else tr("Restore a backup from another device")) {
-                Muted(tr("On the other device, open Backup and show its secret. Scan the QR with this phone's camera, or paste the secret or link here."), size = 13.sp)
+                Muted(tr("On the other device, open Backup and show its secret. Scan its QR with the button, or paste the secret or link here."), size = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextBox(pasted, { pasted = it }, Modifier.weight(1f), placeholder = tr("Secret or link"), capitalize = false)
+                    QrButton { scanner.launch(qrOptions) }
                     PillButton(tr("Restore"), { restore(pasted) }, enabled = !busy && pasted.isNotBlank(), bg = C.panel, fg = C.text)
                 }
             }

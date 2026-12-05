@@ -67,6 +67,8 @@ import kotlinx.serialization.json.jsonObject
 /** The Foods list: a search box, tr("+ add new food"), the foods found. */
 @Composable
 fun FoodsScreen(view: FoodsView?, query: String, onQuery: (String) -> Unit, core: Core) {
+    var ask by remember { mutableStateOf<Asking?>(null) }
+    val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().background(C.bg)) {
         TopBar(tr("Foods"), onBack = core::back)
         LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -74,7 +76,12 @@ fun FoodsScreen(view: FoodsView?, query: String, onQuery: (String) -> Unit, core
             item { TextBox(query, onQuery, Modifier.padding(bottom = 4.dp), placeholder = tr("Search foods…"), imeAction = androidx.compose.ui.text.input.ImeAction.Search) }
             item { AddRow(tr("+ add new food"), { core.go("/foods/new") }) }
             items(view?.rows ?: emptyList(), key = { it.id }) { r ->
-                ListCard({ core.go("/foods/${r.id}") }) {
+                // A reference database's food is read-only: nothing to delete (its slot kept, so the rows line up).
+                ListCard({ core.go("/foods/${r.id}") }, onDelete = if (r.readOnly) null else ({
+                    ask = Asking(tr("Delete this food? Consumptions and recipes using it will show it as missing."), tr("Delete")) {
+                        scope.launch { runCatching { core.call("deleteFood", JsonPrimitive(r.id)) } }
+                    }
+                }), trashGap = r.readOnly) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(buildAnnotatedString {
                             append(r.label)
@@ -89,6 +96,7 @@ fun FoodsScreen(view: FoodsView?, query: String, onQuery: (String) -> Unit, core
             }
         }
     }
+    ask?.Show { ask = null }
 }
 
 /**
@@ -307,10 +315,13 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
                             append(n.label)
                             withStyle(SpanStyle(color = C.muted, fontSize = 12.sp)) { append(" ${n.unit}") }
                         }, Modifier.weight(1f), color = C.text, fontSize = 14.sp)
-                        val text = (nutrients[n.key] as? JsonObject)?.str("text") ?: ""
-                        TextBox(text, { t -> form = f.with("nutrients", JsonObject(nutrients + (n.key to js("text" to t)))) }, Modifier.width(120.dp),
+                        val cur = nutrients[n.key] as? JsonObject ?: JsonObject(emptyMap())
+                        fun setN(part: String, t: String) { form = f.with("nutrients", JsonObject(nutrients + (n.key to cur.with(part, t)))) }
+                        TextBox(cur.str("text"), { setN("text", it) }, Modifier.width(96.dp),
                             placeholder = n.placeholder, decimal = true, focusRequester = requesters.getOrPut(n.key) { FocusRequester() },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp), textStyle = androidx.compose.ui.text.TextStyle(color = C.text, fontSize = 14.sp))
+                        // Blank: from the digits. Typed: replaces them (the category's spread still adds on top).
+                        DeltaBox(cur.str("delta"), n.deltaPlaceholder, { setN("delta", it) }, Modifier.width(80.dp), small = true)
                         if (n.core) Box(Modifier.size(34.dp)) else SmallIconButton(tr("Remove {name}", "name" to n.label), {
                             extraShown = extraShown - n.key
                             event("removeNutrient", n.key)

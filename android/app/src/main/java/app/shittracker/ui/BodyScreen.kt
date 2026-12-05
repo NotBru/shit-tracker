@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import app.shittracker.BodyWeek
+import app.shittracker.Maintenance
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -56,34 +61,16 @@ import kotlinx.serialization.json.JsonPrimitive
 
 @Composable
 fun BodyScreen(view: BodyView?, core: Core, editing: JsonObject?, onEdit: (JsonObject?) -> Unit) {
+    var ask by remember { mutableStateOf<Asking?>(null) }
+    val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
         ScreenFrame(tr("Body measurements"), view?.user, onBack = core::back) {
             if (view == null) return@ScreenFrame
-            Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Muted(tr("7-day averages"), size = 13.sp)
-                for (w in view.weeks) Text(buildAnnotatedString {
-                    withStyle(SpanStyle(color = C.muted)) { append("${w.label} · ") }
-                    if (w.value == null) withStyle(SpanStyle(color = C.muted)) { append(tr("none this week")) }
-                    else {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.value) }
-                        append(" ${w.unit}")
-                        w.pm?.let { withStyle(SpanStyle(color = C.muted)) { append(" $it") } }
-                    }
-                }, color = C.text)
-                val m = view.maint
-                if (m.need != null) Muted(m.need, size = 16.sp)
-                else {
-                    Text(buildAnnotatedString {
-                        withStyle(SpanStyle(color = C.muted)) { append("${tr("Maintenance")} ≈ ") }
-                        withStyle(SpanStyle(color = C.kcal, fontWeight = FontWeight.Bold)) { append(m.value ?: "") }
-                        append(" ${tr("kcal/day")}")
-                        withStyle(SpanStyle(color = C.muted)) { append(" (${m.range})") }
-                    }, color = C.text)
-                    Muted(m.detail ?: "", size = 13.sp)
-                }
-            }
+            BodySummary(view.weeks, view.maint, Modifier.padding(bottom = 4.dp))
             AddRow(tr("+ add measurements"), { onEdit(newBodyEntry(view)) })
-            for (r in view.rows) ListCard({ onEdit(r.entry) }) {
+            for (r in view.rows) ListCard({ onEdit(r.entry) }, onDelete = {
+                ask = Asking(tr("Delete these measurements?"), tr("Delete")) { scope.launch { runCatching { core.call("deleteBody", r.entry["id"]!!) } } }
+            }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(r.text, Modifier.weight(1f), color = C.text, fontWeight = FontWeight.Bold)
                     Text(r.`when`, color = C.muted)
@@ -91,6 +78,35 @@ fun BodyScreen(view: BodyView?, core: Core, editing: JsonObject?, onEdit: (JsonO
             }
         }
         if (editing != null && view != null) BodyEditor(core, editing, view) { onEdit(null) }
+    }
+    ask?.Show { ask = null }
+}
+
+/** Body.jsx BodySummary (`.weight-sum`): the 7-day averages and maintenance calories, on top of this screen and the body tracker's homescreen. */
+@Composable
+fun BodySummary(weeks: List<BodyWeek>, m: Maintenance, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.panel).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Muted(tr("7-day averages"), size = 13.sp)
+        for (w in weeks) Text(buildAnnotatedString {
+            withStyle(SpanStyle(color = C.muted)) { append("${w.label} · ") }
+            if (w.value == null) withStyle(SpanStyle(color = C.muted)) { append(tr("none this week")) }
+            else {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.value) }
+                append(" ${w.unit}")
+                w.pm?.let { withStyle(SpanStyle(color = C.muted)) { append(" $it") } }
+            }
+        }, color = C.text)
+        if (m.need != null) Muted(m.need, size = 16.sp)
+        else {
+            Text(buildAnnotatedString {
+                withStyle(SpanStyle(color = C.muted)) { append("${tr("Maintenance")} ≈ ") }
+                withStyle(SpanStyle(color = C.kcal, fontWeight = FontWeight.Bold)) { append(m.value ?: "") }
+                append(" ${tr("kcal/day")}")
+                withStyle(SpanStyle(color = C.muted)) { append(" (${m.range})") }
+            }, color = C.text)
+            Muted(m.detail ?: "", size = 13.sp)
+        }
     }
 }
 

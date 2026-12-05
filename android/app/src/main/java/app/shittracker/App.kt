@@ -26,7 +26,10 @@ import app.shittracker.ui.ConsumptionInfoScreen
 import app.shittracker.ui.ConsumptionStash
 import app.shittracker.ui.ConsumptionsScreen
 import app.shittracker.ui.HomeActions
+import app.shittracker.ui.ExerciseTargetsScreen
+import app.shittracker.ui.ExercisesScreen
 import app.shittracker.ui.ExploreScreen
+import app.shittracker.ui.SetsScreen
 import app.shittracker.ui.ExternalScreen
 import app.shittracker.ui.FoodScreen
 import app.shittracker.ui.FoodsScreen
@@ -71,6 +74,9 @@ fun App(activity: MainActivity) {
             parts == listOf("notes") -> NotesRoute(activity, r)
             parts == listOf("foods") -> FoodsRoute(activity)
             parts == listOf("targets") -> TargetsRoute(activity, r)
+            parts == listOf("sets") -> SetsRoute(activity, r)
+            parts == listOf("exercises") -> ExercisesRoute(activity, r)
+            parts == listOf("exercise-targets") -> ExTargetsRoute(activity, r)
             parts == listOf("body") -> BodyRoute(activity, r)
             parts == listOf("users") -> UsersScreen(watchView(activity, "users", emptyList(), UsersView.serializer()), engine)
             parts == listOf("config") -> ConfigScreen(engine)
@@ -142,6 +148,7 @@ private fun HomeRoute(activity: MainActivity, r: Route) {
             override fun pickImport() = activity.pickImport()
             override suspend fun importFile(text: String, merge: Boolean) { engine.call("importFile", JsonPrimitive(text), JsonPrimitive(merge)) }
             override fun nextLanguage() { activity.lifecycleScope.launch { runCatching { engine.call("nextLanguage") } } }
+            override fun setTracker(key: String) { activity.lifecycleScope.launch { runCatching { engine.call("setTracker", JsonPrimitive(key)) } } }
             override suspend fun backupOn() = (engine.call("backupOn") as? JsonPrimitive)?.content == "true"
             override suspend fun pieScene(n: Int, k: Float) =
                 runCatching { engine.get(PieScene.serializer().nullable, "pieScene", JsonPrimitive(n), JsonPrimitive(k)) }.getOrNull()
@@ -181,14 +188,16 @@ private fun FoodsRoute(activity: MainActivity) {
 @Composable
 private fun NotesRoute(activity: MainActivity, r: Route) {
     val engine = activity.engine
-    val view = watchView(activity, "notes", emptyList(), NotesView.serializer())
+    // Each tracker its own notes (?tracker=exercise; food's without it).
+    val tracker = r.query["tracker"] ?: "food"
+    val view = watchView(activity, "notes", listOf(JsonPrimitive(tracker)), NotesView.serializer())
     var editing by remember { mutableStateOf<JsonObject?>(null) }
     // ?new (the homescreen's +): straight into a new note, once.
     val adding = "new" in r.query
     LaunchedEffect(adding, view != null) {
         if (!adding || view == null) return@LaunchedEffect
-        editing = js("userId" to view.userId, "text" to "", "pictures" to emptyList<String>(), "pictureNames" to emptyMap<String, String>())
-        engine.replace("/notes")
+        editing = view.new
+        engine.replace(if (tracker == "food") "/notes" else "/notes?tracker=$tracker")
     }
     NotesScreen(view, engine, PicturePicker(activity::pickPictures), editing) { editing = it }
 }
@@ -201,7 +210,7 @@ private fun TargetsRoute(activity: MainActivity, r: Route) {
     val adding = "new" in r.query
     LaunchedEffect(adding, view != null) {
         if (!adding || view == null) return@LaunchedEffect
-        editing = view.new
+        editing = view.new.stamped("validFrom")
         activity.engine.replace("/targets")
     }
     TargetsScreen(view, activity.engine, editing) { editing = it }
@@ -219,6 +228,50 @@ private fun BodyRoute(activity: MainActivity, r: Route) {
         activity.engine.replace("/body")
     }
     BodyScreen(view, activity.engine, editing) { editing = it }
+}
+
+@Composable
+private fun SetsRoute(activity: MainActivity, r: Route) {
+    val day = r.query["day"]
+    val view = watchView(activity, "sets", listOf(js("day" to day, "exercise" to r.query["exercise"])), SetsView.serializer())
+    var editing by remember { mutableStateOf<JsonObject?>(null) }
+    // ?new (the homescreen's +): straight into a new set, once; the flag leaves the route.
+    val adding = "new" in r.query
+    LaunchedEffect(adding, view != null) {
+        if (!adding || view == null) return@LaunchedEffect
+        editing = view.newSet()
+        activity.engine.replace("/sets${if (day != null) "?day=$day" else ""}")
+    }
+    SetsScreen(view, activity.engine, editing) { editing = it }
+}
+
+@Composable
+private fun ExercisesRoute(activity: MainActivity, r: Route) {
+    var query by remember { mutableStateOf("") }
+    val view = watchView(activity, "exercises", listOf(JsonPrimitive(query)), ExercisesView.serializer(), snapshot = query.isEmpty())
+    var editing by remember { mutableStateOf<JsonObject?>(null) }
+    // ?new: straight into a new exercise ({}), once.
+    val adding = "new" in r.query
+    LaunchedEffect(adding) {
+        if (!adding) return@LaunchedEffect
+        editing = JsonObject(emptyMap())
+        activity.engine.replace("/exercises")
+    }
+    ExercisesScreen(view, query, { query = it }, activity.engine, editing) { editing = it }
+}
+
+@Composable
+private fun ExTargetsRoute(activity: MainActivity, r: Route) {
+    val view = watchView(activity, "exTargets", emptyList(), ExTargetsView.serializer())
+    var editing by remember { mutableStateOf<JsonObject?>(null) }
+    // ?new: straight into a new target (from now, with the latest one's checks), once.
+    val adding = "new" in r.query
+    LaunchedEffect(adding, view != null) {
+        if (!adding || view == null) return@LaunchedEffect
+        editing = view.new.stamped("validFrom")
+        activity.engine.replace("/exercise-targets")
+    }
+    ExerciseTargetsScreen(view, activity.engine, editing) { editing = it }
 }
 
 /** The last view of each native screen, kept between runs so the app shows something at once. */

@@ -69,7 +69,8 @@ fun PillButton(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (content != null) content() else Text(text, color = fg, fontSize = fontSize, fontWeight = weight, maxLines = maxLines, textAlign = TextAlign.Center)
+        if (content != null) content() else Text(text, color = fg, fontSize = fontSize, fontWeight = weight, maxLines = maxLines, textAlign = TextAlign.Center,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

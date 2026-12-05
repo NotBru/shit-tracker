@@ -34,23 +34,35 @@ import kotlinx.serialization.json.JsonPrimitive
 @Composable
 fun UsersScreen(view: UsersView?, core: Core) {
     var editing by remember { mutableStateOf<JsonObject?>(null) }
+    var ask by remember { mutableStateOf<Asking?>(null) }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
         ScreenFrame(tr("Users"), onBack = core::back) {
             if (view == null) return@ScreenFrame
             AddRow(tr("+ add user"), { editing = js("name" to "") })
-            for (r in view.rows) ListCard({ scope.launch { runCatching { core.call("useUser", r.user["id"]!!) } } }) {
+            // ✎ beside the 🗑; the last user can't be deleted.
+            for (r in view.rows) ListCard({ scope.launch { runCatching { core.call("useUser", r.user["id"]!!) } } },
+                onDelete = if (!view.canDelete) null else ({
+                    ask = Asking("${r.deleteText}\n${tr("Delete {name}?", "name" to r.name)}", tr("Delete")) {
+                        scope.launch {
+                            val reply = runCatching { core.get(SaveReply.serializer(), "deleteUser", r.user["id"]!!) }
+                                .getOrElse { SaveReply(alert = tr("Couldn't save: {error}", "error" to it.message)) }
+                            reply.alert?.let { ask = Asking(it) }
+                        }
+                    }
+                }),
+                actions = { ListIconButton(tr("Edit {name}", "name" to r.name), { editing = r.user }) { Text("✎", color = C.text, fontSize = 16.sp) } },
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(r.name, color = C.text, fontSize = 16.sp)
                     if (r.current) Tag(tr("current"), C.kcal)
-                    Box(Modifier.weight(1f))
-                    SmallIconButton(tr("Edit {name}", "name" to r.name), { editing = r.user }) { Text("✎", color = C.text, fontSize = 15.sp) }
                 }
                 Muted(r.count)
             }
         }
         editing?.let { u -> UserEditor(core, u, view?.rows?.firstOrNull { it.user["id"] == u["id"] }, view?.canDelete == true) { editing = null } }
     }
+    ask?.Show { ask = null }
 }
 
 @Composable

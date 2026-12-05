@@ -12,17 +12,20 @@ Design: `../docs/instructions/design.md` · Decisions: `../docs/execution/2026-1
 
 | Route | Screen | Ports (layout) | Its data (shared with the web) |
 |-------|--------|----------------|--------------------------------|
-| `/` | `ui/HomeScreen.kt` | `app/src/screens/Home.jsx` | `app/src/dashboard.js`, `app/src/pie.js`, `app/src/native/core.js` `home`, `pieScene`, `pieReadout` |
+| `/` | `ui/HomeScreen.kt` | `app/src/screens/Home.jsx` (food, body and exercise homes; `ui/BodyScreen.kt` `BodySummary`) | `app/src/dashboard.js`, `app/src/pie.js`, `app/src/native/core.js` `home`, `setTracker`, `pieScene`, `pieReadout` |
 | `/consumptions` | `ui/ConsumptionsScreen.kt` | `app/src/screens/Consumptions.jsx` | `app/src/consumptionForm.js`, core.js `consumptions`, `consumptionEditor` |
 | `/foods` | `ui/FoodsScreen.kt` `FoodsScreen` | `app/src/screens/Foods.jsx` FoodList | `search.js foodListMatches`, core.js `foods` |
 | `/foods/external` | `ui/ExternalScreen.kt` | `app/src/screens/External.jsx`, `ScanSheet.jsx` | `app/src/external.js`, core.js `offSearch`, `offPick`; the scanner: zxing-android-embedded |
 | `/foods/:id` | `ui/FoodsScreen.kt` `FoodScreen` | `Foods.jsx` FoodEditor, FoodForm; `FoodInfo.jsx` (Info tab); `LabelSheet.jsx` (🖨, `ui/LabelSheet.kt`) | `app/src/foodForm.js`, `app/src/label.js`, core.js `foodEditor`, `foodInfo`, `labelSheet`, `labelImage` |
-| `/notes` | `ui/NotesScreen.kt` | `app/src/screens/Notes.jsx` | `app/src/notes.js`, core.js `notes`, `notePick`, `notePicture`, `saveNote` |
+| `/notes` | `ui/NotesScreen.kt` | `app/src/screens/Notes.jsx` (`?tracker=exercise`: that tracker's) | `app/src/notes.js`, core.js `notes`, `notePick`, `notePicture`, `saveNote` |
 | `/targets` | `ui/TargetsScreen.kt` | `app/src/screens/Targets.jsx` | `app/src/forms.js`, core.js `targets`, `targetEditor`, `saveTarget` |
 | `/body` | `ui/BodyScreen.kt` | `app/src/screens/Body.jsx` | `app/src/forms.js`, core.js `body`, `bodyEditor`, `bodyNames`, `saveBody` |
 | `/users` | `ui/UsersScreen.kt` | `app/src/screens/Users.jsx` | `app/src/forms.js`, core.js `users`, `saveUser`, `deleteUser` |
 | `/config` | `ui/ConfigScreen.kt` | `app/src/screens/Config.jsx` | `app/src/forms.js`, core.js `config`, `saveConfig` |
-| `/backup` | `ui/BackupScreen.kt` | `app/src/screens/Backup.jsx` | `app/src/backup.js`, core.js `backup`, `backupConflicts`, `backupSecret`, `backupFetch`, `backupRestore`, … |
+| `/backup` | `ui/BackupScreen.kt` | `app/src/screens/Backup.jsx` (+ scanning the secret's QR: zxing-android-embedded) | `app/src/backup.js`, core.js `backup`, `backupConflicts`, `backupSecret`, `backupFetch`, `backupRestore`, … |
+| `/sets` | `ui/ExerciseScreens.kt` `SetsScreen`, `SetEditor` | `app/src/screens/Sets.jsx` | `app/src/exercise.js`, `app/src/formula.js`, core.js `sets`, `setEditor`, `saveSet`, `deleteSet`, `exerciseSearch` |
+| `/exercises` | `ui/ExerciseScreens.kt` `ExercisesScreen`, `ExerciseEditor` | `app/src/screens/Exercises.jsx` | `app/src/exercise.js`, core.js `exercises`, `exerciseEditor`, `saveExercise`, `deleteExerciseQuestion`, `deleteExercise` |
+| `/exercise-targets` | `ui/ExerciseScreens.kt` `ExerciseTargetsScreen`, `ExTargetEditor` | `app/src/screens/ExerciseTargets.jsx` | `app/src/exercise.js`, core.js `exTargets`, `exTargetEditor`, `saveExTarget`, `deleteExTarget` |
 | `/graphs` | `ui/GraphsScreen.kt` | `app/src/screens/Graphs.jsx` | `app/src/graphs.js`, core.js `graphs`, `graphsReadout` |
 | `/breakdown/:nutrient` | `ui/BreakdownScreen.kt` | `app/src/screens/Breakdown.jsx` | `app/src/breakdown.js`, core.js `breakdown`, `breakdownGroup`, `renameGroup`, `ungroup` |
 | `/explore/:nutrient` | `ui/ExploreScreen.kt` | `app/src/screens/Explore.jsx` | `app/src/explore.js`, core.js `explore`, `exploreFind`, `explorePicked` |
@@ -47,22 +50,7 @@ listed are the web app's screens.
 
 ## Next port
 
-- Homescreen: the tracker dropdown right of the sync status and version, shaped like the Logs and Database buttons
-  but in the sync icon's grey (`--muted`), its list dropping below (web `Home.jsx` `TRACKERS`, `TrackerPicker`; `db.js` `setTracker`, config row `tracker`);
-  every tracker but food and body measurements shows "Not built yet.". (The weekly and monthly windows are gone:
-  `time.js` `WINDOWS`.)
-- Homescreen: Logs, Database and Time graphs replaced by small round buttons, + / ✎ stacked at the bottom right (lists
-  opening to their left; web `Home.jsx` `ActionBar`, `useOverflowMark`); data (a "Data" sign: Import, Export; `DataMenu`)
-  and analysis (every tab, -> /graphs for now) in the top bar, left of the language; body measurements moved to their own tracker (`BodyHome`: `Body.jsx` `BodySummary` and the buttons).
-- A 🗑 at the right of every list entry (targets, body measurements, temp notes, foods, users; consumptions have it),
-  deleting once confirmed (web `components.jsx` `TrashButton`; users: ✎ beside it).
-- The exercise tracker (web `Home.jsx` `ExerciseHome`; screens `Sets.jsx`, `Exercises.jsx`, `ExerciseTargets.jsx`;
-  `exercise.js`, `formula.js`; db v19, export format 10: rebuild before the phone syncs with a format-10 backup).
-  Temp notes per tracker (`?tracker=exercise`); core.js `notes` already lists food's only.
-- Scan the backup secret's QR code in the app.
-- Food editor: each nutrient's ± box beside its value (web `Foods.jsx`, `foodForm.js` `nutrientDeltaPlaceholder`;
-  core.js `foodEditor` sends the placeholder, `removeNutrient` clears `delta` too). Until then the native editor
-  replaces a nutrient with `{text}` when its value is typed, dropping a typed ±.
+Nothing yet (ported up to 0.2.12).
 
 ## Build, install, update
 

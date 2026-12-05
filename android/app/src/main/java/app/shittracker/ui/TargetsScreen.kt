@@ -33,6 +33,7 @@ import app.shittracker.TargetEditorView
 import app.shittracker.TargetsView
 import app.shittracker.get
 import app.shittracker.jsOf
+import app.shittracker.stamped
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -41,11 +42,15 @@ import kotlinx.serialization.json.JsonPrimitive
 
 @Composable
 fun TargetsScreen(view: TargetsView?, core: Core, editing: JsonObject?, onEdit: (JsonObject?) -> Unit) {
+    var ask by remember { mutableStateOf<Asking?>(null) }
+    val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
         ScreenFrame(tr("Targets"), view?.user, onBack = core::back) {
             if (view == null) return@ScreenFrame
-            AddRow(tr("+ add target"), { onEdit(view.new) })
-            for (r in view.rows) ListCard({ onEdit(r.target) }) {
+            AddRow(tr("+ add target"), { onEdit(view.new.stamped("validFrom")) })
+            for (r in view.rows) ListCard({ onEdit(r.target) }, onDelete = {
+                ask = Asking(tr("Delete this target?"), tr("Delete")) { scope.launch { runCatching { core.call("deleteTarget", r.target["id"]!!) } } }
+            }) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(r.from, color = C.text)
                     r.tag?.let { Tag(r.tagText ?: it, if (it == "active") C.kcal else C.muted) }
@@ -59,6 +64,7 @@ fun TargetsScreen(view: TargetsView?, core: Core, editing: JsonObject?, onEdit: 
         }
         if (editing != null) TargetEditor(core, editing) { onEdit(null) }
     }
+    ask?.Show { ask = null }
 }
 
 @Composable

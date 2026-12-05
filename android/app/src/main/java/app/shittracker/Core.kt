@@ -52,6 +52,8 @@ fun JsonObject.strOrNull(key: String): String? = (this[key] as? JsonPrimitive)?.
 fun JsonObject.bool(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull ?: false
 fun JsonObject.objects(key: String): List<JsonObject> = (this[key] as? JsonArray)?.map { it.jsonObject } ?: emptyList()
 fun JsonObject.with(key: String, value: Any?): JsonObject = JsonObject(this + (key to jsOf(value)))
+/** The same with `key` set to now: a view's "now" is as old as the view, which waits for the data to change. */
+fun JsonObject.stamped(key: String): JsonObject = with(key, java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString())
 fun JsonObject.withAt(key: String, i: Int, patch: JsonObject): JsonObject =
     with(key, objects(key).mapIndexed { j, o -> if (j == i) JsonObject(o + patch) else o })
 /** [["key", "value"], …] (a food's attributes) as pairs. */

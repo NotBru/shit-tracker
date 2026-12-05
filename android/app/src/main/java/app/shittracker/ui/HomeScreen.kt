@@ -1,6 +1,15 @@
 package app.shittracker.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -104,12 +113,14 @@ interface HomeActions {
     suspend fun pieReadout(kcal: Double): PieText? = null
     /** Switches to the next language (core.js nextLanguage). */
     fun nextLanguage() {}
+    /** Shows another tracker (core.js setTracker). */
+    fun setTracker(key: String) {}
 }
 
 /** A picked file for Import databases. */
 data class PickedFile(val name: String, val text: String)
 
-// The homescreen's open button group (Logs or Database), kept while the app runs, as Home.jsx's `openGroup`.
+// The homescreen's open list (Add or Modify), kept while the app runs, as Home.jsx's `openGroup`.
 private var openGroup: String? = null
 
 @Composable
@@ -120,40 +131,235 @@ fun HomeScreen(
     importing: PickedFile? = null,
     onImportClosed: () -> Unit = {},
 ) {
-    var group by remember { mutableStateOf(openGroup) }
-    fun toggle(g: String) { group = if (group == g) null else g; openGroup = group }
     Column(Modifier.fillMaxSize().background(C.bg)) {
         TopRow(view, sync, actions)
-        WindowHeader(view, actions)
-        if (view?.daily == true) DayStep(view, actions)
-        Column(Modifier.weight(1f).padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-            Column(Modifier.weight(1f)) {
-                if (view != null) Dashboard(view, actions, Modifier.weight(1f, fill = false))
-                PillButton(tr("Time graphs"), { actions.go("/graphs") }, Modifier.fillMaxWidth().padding(top = 0.dp, bottom = 10.dp), bg = C.panel, fg = C.text)
+        when (view?.tracker ?: "food") {
+            "food" -> FoodHome(view, actions)
+            // Body measurements: the 7-day averages and maintenance; + adds measurements, ✎ lists them.
+            "body" -> TrackerHome(Act({ actions.go("/body?new") }), Act({ actions.go("/body") })) {
+                view?.body?.let { BodySummary(it.weeks, it.maint, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) }
             }
-            Menu(group, ::toggle, view, actions)
+            // Exercise: no dashboard yet; + and ✎ list its sets, targets, temp notes and exercises.
+            "exercise" -> {
+                fun list(add: Boolean) = Act(list = listOf(
+                    tr("Sets") to { actions.go(if (add) "/sets?new" else "/sets") },
+                    tr("Targets") to { actions.go(if (add) "/exercise-targets?new" else "/exercise-targets") },
+                    tr("Temp notes") to { actions.go(if (add) "/notes?tracker=exercise&new" else "/notes?tracker=exercise") },
+                    tr("Exercises") to { actions.go(if (add) "/exercises?new" else "/exercises") },
+                ))
+                TrackerHome(list(true), list(false)) { Soon(tr("No dashboard yet.")) }
+            }
+            else -> Soon(tr("Not built yet."))
         }
     }
     if (importing != null) ImportSheet(importing, actions, onImportClosed)
 }
 
+/** `.tracker-soon`: a muted line, centred. */
+@Composable
+private fun Soon(text: String) =
+    Text(text, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp), color = C.muted, fontSize = 16.sp, textAlign = TextAlign.Center)
+
+/** The food tracker: the window's header, the dashboard, and its add and modify buttons floating over it. */
+@Composable
+private fun ColumnScope.FoodHome(view: HomeView?, actions: HomeActions) {
+    WindowHeader(view, actions)
+    if (view?.daily == true) DayStep(view, actions)
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+            if (view != null) Dashboard(view, actions, Modifier.weight(1f, fill = false))
+        }
+        // + and ✎ list the same words (plural), so switching between them changes nothing's size.
+        ActionBar(
+            Act(list = listOf(
+                tr("Consumptions") to { actions.go(view?.addConsumption ?: "/consumptions?new") },
+                tr("Targets") to { actions.go("/targets?new") },
+                tr("Temp notes") to { actions.go("/notes?new") },
+                tr("Foods") to { actions.go("/foods/new") },
+            )),
+            Act(list = listOf(
+                tr("Consumptions") to { actions.go(view?.consumptions ?: "/consumptions") },
+                tr("Targets") to { actions.go("/targets") },
+                tr("Temp notes") to { actions.go("/notes") },
+                tr("Foods") to { actions.go("/foods") },
+            )),
+            Modifier.align(Alignment.BottomEnd),
+        )
+    }
+}
+
+/** Another tracker's homescreen: what it shows, and its add and modify buttons at the bottom right. */
+@Composable
+private fun ColumnScope.TrackerHome(add: Act, modify: Act, content: @Composable () -> Unit) {
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { content() }
+        ActionBar(add, modify, Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+/** What + or ✎ does: one thing (`run`), or opens a list of [label, action]. */
+private class Act(val run: (() -> Unit)? = null, val list: List<Pair<String, () -> Unit>> = emptyList())
+
+private val plusIcon = svgPath("M12 5v14M5 12h14")
+private val pencilIcon = svgPath("M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4")
+private val chartIcon = svgPath("M4 4v16h16M8 16v-4M12 16V8M16 16v-6")
+private val databaseIcon = svgPath("M5 6a7 2.8 0 1 0 14 0a7 2.8 0 1 0 -14 0M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8")
+
+@Composable
+private fun Icon24(path: Path, color: Color, size: androidx.compose.ui.unit.Dp, stroke: Float) = Canvas(Modifier.size(size)) {
+    scale(this.size.width / 24f, this.size.height / 24f, pivot = Offset.Zero) {
+        drawPath(path, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+/**
+ * Home.jsx ActionBar: a tracker's add (+) and modify (✎) buttons, small, round, stacked, floating at the bottom right.
+ * Each does its one thing, or opens its list to their left (one per row, its bottom level with theirs). One list open
+ * at a time.
+ */
+@Composable
+private fun ActionBar(add: Act, modify: Act, modifier: Modifier = Modifier) {
+    var group by remember { mutableStateOf(openGroup) }
+    fun press(g: String, a: Act) {
+        a.run?.let { return it() }
+        group = if (group == g) null else g
+        openGroup = group
+    }
+    val open = when (group) { "add" -> add; "modify" -> modify; else -> null }?.takeIf { it.run == null }
+    val width = minOf(360, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 32 - 62)
+    Row(modifier.padding(end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+        if (open != null) Column(
+            Modifier.width(width.dp).shadow(16.dp, RoundedCornerShape(30.dp)).clip(RoundedCornerShape(30.dp)).background(C.bg).padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for ((label, action) in open.list) PillButton(label, action, Modifier.fillMaxWidth(), bg = C.mustard, fg = C.onAccent, padding = PaddingValues(14.dp), fontSize = 17.sp)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for ((g, label, icon) in listOf(Triple("add", tr("Add"), plusIcon), Triple("modify", tr("Modify"), pencilIcon))) {
+                val on = open != null && group == g
+                Box(
+                    Modifier.size(52.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(if (on) C.mustard else C.panel)
+                        .border(1.dp, C.mustard, CircleShape)
+                        .clickable(role = Role.Button) { press(g, if (g == "add") add else modify) }
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center,
+                ) { Icon24(icon, if (on) C.onAccent else C.mustard, 26.dp, 2f) }
+            }
+        }
+    }
+}
+
+/**
+ * The top bar: sync, version and the tracker on the left; data, analysis, language, config and the user on the right.
+ * With the version shown a phone is too narrow for both: the right group gets a row of its own (styles.css .home-top).
+ */
 @Composable
 private fun TopRow(view: HomeView?, sync: SyncStatus?, actions: HomeActions) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Sync and the version on the left, Config and the user on the right (styles.css .config-btn margin-left: auto).
-        SyncButton(sync) { actions.go("/backup") }
-        view?.version?.let {
-            Text(it, Modifier.clip(Pill).background(C.panel).padding(horizontal = 9.dp, vertical = 6.dp), color = C.muted, fontSize = 12.sp)
+    val pad = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp)
+    val gap = Arrangement.spacedBy(4.dp)
+    if (view?.version != null) {
+        Row(pad, horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) {
+            SyncButton(sync, Modifier.weight(1f, fill = false)) { actions.go("/backup") }
+            Text(view.version, Modifier.clip(Pill).background(C.panel).padding(horizontal = 9.dp, vertical = 6.dp), color = C.muted, fontSize = 12.sp, maxLines = 1)
+            TrackerPicker(view, actions, Modifier.weight(1f))
         }
-        Spacer(Modifier.weight(1f))
-        // The language (this device's own): shows the current one, a tap switches to the next (Home.jsx).
-        SmallPill(I18n.label, Modifier.semantics { contentDescription = "Language · Idioma" }, compact = true) { actions.nextLanguage() }
-        SmallPill("⚙️ ${tr("Config")}") { actions.go("/config") }
-        SmallPill("👤 ${view?.user ?: "…"}", Modifier.widthIn(max = 200.dp)) { actions.go("/users") }
+        Row(pad, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) { RightGroup(view, actions) }
+    } else Row(pad, horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) {
+        SyncButton(sync, Modifier.weight(1f, fill = false)) { actions.go("/backup") }
+        // Fixed, as on the web's phone layout: the user's name gives way first.
+        TrackerPicker(view, actions, Modifier.width((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 278).coerceAtLeast(88).dp))
+        RightGroup(view, actions)
+    }
+}
+
+@Composable
+private fun RowScope.RightGroup(view: HomeView?, actions: HomeActions) {
+    DataMenu(actions)
+    TopIcon(tr("Analysis"), chartIcon) { actions.go("/graphs") }
+    // The language (this device's own): shows the current one, a tap switches to the next (Home.jsx).
+    SmallPill(I18n.label, Modifier.semantics { contentDescription = "Language · Idioma" }, compact = true) { actions.nextLanguage() }
+    // A phone: Config is only its icon, to leave the dropdown room.
+    SmallPill("⚙️", Modifier.semantics { contentDescription = tr("Config") }, compact = true) { actions.go("/config") }
+    SmallPill("👤 ${view?.user ?: "…"}", Modifier.weight(1f, fill = false).widthIn(min = 48.dp).semantics { contentDescription = tr("Users") }, compact = true) { actions.go("/users") }
+}
+
+/** `.user-btn.top-icon`: a panel pill holding an 18 dp icon; filled grey while its popup is open. */
+@Composable
+private fun TopIcon(label: String, icon: Path, open: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(Pill).background(if (open) C.muted else C.panel).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }.padding(horizontal = 9.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) { Icon24(icon, if (open) C.onAccent else C.text, 18.dp, 1.8f) }
+}
+
+/** A popup dropping 8 dp below its anchor (`anchorHeight` px tall), from its left edge; a tap outside or Back closes it. */
+@Composable
+private fun DropBelow(anchorHeight: Int, onClose: () -> Unit, content: @Composable () -> Unit) {
+    val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
+    Popup(offset = IntOffset(0, anchorHeight + gap), onDismissRequest = onClose, properties = PopupProperties(focusable = true)) { content() }
+}
+
+/** The popups' panel (`.data-menu`, `.tracker-menu`): the background colour, rounded, shadowed, its entries 8 dp apart. */
+@Composable
+private fun MenuPanel(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier.shadow(16.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(C.bg).padding(8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp), content = content,
+)
+
+/**
+ * Home.jsx DataMenu: the data button, the same on every tab; a sign, "Data", drops below it with Import and Export,
+ * both of everything (every tracker's).
+ */
+@Composable
+private fun DataMenu(actions: HomeActions) {
+    var open by remember { mutableStateOf(false) }
+    var height by remember { mutableStateOf(0) }
+    Box(Modifier.onSizeChanged { height = it.height }) {
+        TopIcon(tr("Data"), databaseIcon, open) { open = !open }
+        if (open) DropBelow(height, { open = false }) {
+            MenuPanel(Modifier.width(200.dp)) {
+                Text(tr("Data"), Modifier.fillMaxWidth().padding(top = 2.dp), color = C.muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                PillButton(tr("Import"), { open = false; actions.pickImport() }, Modifier.fillMaxWidth(), bg = C.mustard, fg = C.onAccent, padding = PaddingValues(14.dp), fontSize = 17.sp)
+                PillButton(tr("Export"), { open = false; actions.export() }, Modifier.fillMaxWidth(), bg = C.mustard, fg = C.onAccent, padding = PaddingValues(14.dp), fontSize = 17.sp)
+            }
+        }
+    }
+}
+
+/**
+ * Home.jsx TrackerPicker: what the homescreen tracks, a ringed toggle in the sync icon's grey; its list drops below it,
+ * one button per tracker (the current one ringed, like the toggle). The choice is this device's own.
+ */
+@Composable
+private fun TrackerPicker(view: HomeView?, actions: HomeActions, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    var height by remember { mutableStateOf(0) }
+    val fg = if (open) C.onAccent else C.muted
+    Box(modifier.widthIn(min = 88.dp).onSizeChanged { height = it.height }) {
+        Row(
+            Modifier.fillMaxWidth().clip(Pill).background(if (open) C.muted else C.panel).border(1.dp, C.muted, Pill)
+                .clickable(role = Role.Button) { open = !open }.semantics { contentDescription = tr("Tracker") }
+                .padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(view?.trackers?.firstOrNull { it.key == view.tracker }?.name ?: "…", Modifier.weight(1f, fill = false), color = fg, fontSize = 14.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Chevron(fg, 16.dp, rotation = if (open) 90f else 270f)
+        }
+        if (open && view != null) DropBelow(height, { open = false }) {
+            MenuPanel(Modifier.width(IntrinsicSize.Max).widthIn(min = 200.dp)) {
+                for (t in view.trackers) {
+                    val current = t.key == view.tracker
+                    Text(t.name, Modifier.fillMaxWidth().clip(Pill).background(if (current) C.panel else C.muted)
+                        .let { if (current) it.border(1.dp, C.muted, Pill) else it }
+                        .clickable(role = Role.Button) { open = false; if (!current) actions.setTracker(t.key) }
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                        color = if (current) C.muted else C.onAccent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
@@ -182,11 +388,11 @@ private fun syncColor(state: String?) = when (state) {
 }
 
 @Composable
-private fun SyncButton(sync: SyncStatus?, onClick: () -> Unit) {
+private fun SyncButton(sync: SyncStatus?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     // Yellow until the web app has said how the backup is: like the web app's "checking" state.
     val state = sync?.state ?: "waiting"
     val color = syncColor(state)
-    PillButton("", onClick, Modifier.semantics { contentDescription = sync?.text ?: tr("Starting…") }, bg = C.panel,
+    PillButton("", onClick, modifier.widthIn(min = 38.dp).semantics { contentDescription = sync?.text ?: tr("Starting…") }, bg = C.panel,
         padding = PaddingValues(horizontal = 9.dp, vertical = 6.dp)) {
         Canvas(Modifier.size(20.dp)) {
             scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
@@ -195,7 +401,7 @@ private fun SyncButton(sync: SyncStatus?, onClick: () -> Unit) {
                 glyphs[state]?.let { drawPath(it, color, style = st) }
             }
         }
-        sync?.label?.let { Text(it, color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+        sync?.label?.let { Text(it, color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -245,13 +451,19 @@ private fun DayStep(view: HomeView, actions: HomeActions) {
 
 @Composable
 private fun Dashboard(view: HomeView, actions: HomeActions, modifier: Modifier) {
+    // Only a scrolling dashboard ends in room for the floating buttons, to scroll clear of them (Home.jsx
+    // useOverflowMark): whether it overflows is measured without that room.
+    val scroll = rememberScrollState()
+    val roomPx = with(LocalDensity.current) { ROOM.roundToPx() }
+    var room by remember { mutableStateOf(false) }
+    LaunchedEffect(scroll.maxValue) { room = scroll.maxValue - (if (room) roomPx else 0) > 0 }
     Column(
         modifier
             .fillMaxWidth()
             .padding(bottom = 10.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(C.panel)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -274,8 +486,12 @@ private fun Dashboard(view: HomeView, actions: HomeActions, modifier: Modifier) 
             },
             Modifier.padding(horizontal = 10.dp, vertical = 4.dp), color = C.muted, fontSize = 16.sp,
         )
+        if (room) Spacer(Modifier.height(ROOM - 8.dp))
     }
 }
+
+/** The room a scrolling dashboard ends in (styles.css .dashboard.overflows: 104 px below its last line). */
+private val ROOM = 104.dp
 
 private const val NBSP = " "
 
@@ -714,44 +930,6 @@ private fun DrawScope.drawPie(sc: PieScene, img: ImageBitmap) {
             on = true
         }
         drawPath(p, targetColour, style = targetStroke)
-    }
-}
-
-@Composable
-private fun Menu(group: String?, toggle: (String) -> Unit, view: HomeView?, actions: HomeActions) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (group == "logs") {
-            MenuItem(tr("Consumptions"), { actions.go(view?.consumptions ?: "/consumptions") }, tr("Add consumption")) { actions.go(view?.addConsumption ?: "/consumptions?new") }
-            MenuItem(tr("Targets"), { actions.go("/targets") }, tr("Add target")) { actions.go("/targets?new") }
-            MenuItem(tr("Body measurements"), { actions.go("/body") }, tr("Add body measurements")) { actions.go("/body?new") }
-            MenuItem(tr("Temp notes"), { actions.go("/notes") }, tr("Add temp note")) { actions.go("/notes?new") }
-        }
-        if (group == "database") {
-            MenuItem(tr("Foods"), { actions.go("/foods") }, tr("Add food")) { actions.go("/foods/new") }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(tr("Import databases"), actions::pickImport, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(10.dp), fontSize = 15.sp, maxLines = 2)
-                PillButton(tr("Export databases"), actions::export, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(10.dp), fontSize = 15.sp, maxLines = 2)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((g, label) in listOf("logs" to tr("Logs"), "database" to tr("Database"))) {
-                val open = group == g
-                PillButton(label, { toggle(g) }, Modifier.weight(1f), bg = if (open) C.mustard else C.panel, fg = if (open) C.onAccent else C.mustard,
-                    padding = PaddingValues(14.dp), outline = if (open) null else C.mustard) {
-                    Text(label, color = if (open) C.onAccent else C.mustard, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Chevron(if (open) C.onAccent else C.mustard, rotation = if (open) 270f else 90f)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MenuItem(label: String, onOpen: () -> Unit, addLabel: String, onAdd: () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PillButton(label, onOpen, Modifier.weight(1f), bg = C.mustard, fg = C.onAccent, padding = PaddingValues(14.dp), fontSize = 17.sp)
-        PillButton("+", onAdd, Modifier.width(48.dp).semantics { contentDescription = addLabel }, bg = C.panel, fg = C.mustard,
-            padding = PaddingValues(vertical = 10.dp), fontSize = 24.sp)
     }
 }
 

@@ -1,4 +1,6 @@
 {
+ "tracker": "food",
+ "trackers": [{"key": "exercise", "name": "Exercise"}, {"key": "body", "name": "Body measurements"}, {"key": "food", "name": "Food"}, {"key": "money", "name": "Money"}, {"key": "prices", "name": "Prices"}, {"key": "debts", "name": "Debts"}],
  "win": "daily",
  "winName": "daily",
  "title": "Today · Mon 2026-11-02",

@@ -17,7 +17,11 @@ import Dexie from 'dexie'
 import * as ff from '../foodForm'
 import * as forms from '../forms'
 import { BUILTIN_FIELDS, lookalike, nameKey, nameMatches } from '../body'
-import { DEFAULT_CONFIG, fold, searchText, setCurrentUser, setLanguage as setLanguageRow } from '../db'
+import { DEFAULT_CONFIG, fold, searchText, setCurrentUser, setLanguage as setLanguageRow, setTracker as setTrackerRow } from '../db'
+import { TRACKERS, trackerName } from '../screens/Home'
+import * as ex from '../exercise'
+import { matches as exerciseMatches } from '../screens/Exercises'
+import { renameRefs } from '../formula'
 import { clearPendingDraft, isBarcode, offDraft, offProductDraft, peekPendingDraft, searchOff, setPendingDraft, sourceLabel } from '../external'
 import { ROWS } from '../dashboard'
 import { USER_DB, exploreDbs, exploreFoods } from '../explore'
@@ -41,10 +45,25 @@ const finite = (x) => (Number.isFinite(x) ? x : null)
 let lastPie = null
 let pieSeq = 0
 
-/** The homescreen (screens/Home.jsx): `query` is its route's (`win`, `day`). */
+/**
+ * The homescreen (screens/Home.jsx): `query` is its route's (`win`, `day`). Its top bar (the tracker dropdown and
+ * the rest), then the tracker's: food's dashboard, body's 7-day averages; the others nothing yet.
+ */
 export async function home(query = {}) {
   const config = await getConfig()
   setCoverage(config.coverage) // as App does (main.jsx) before any screen draws
+  const tracker = TRACKERS.some(([k]) => k === config.tracker) ? config.tracker : 'food'
+  const top = {
+    tracker,
+    trackers: TRACKERS.map((tr) => ({ key: tr[0], name: trackerName(tr) })),
+    user: (await getCurrentUser()).name,
+    version: config.showVersion ? `v${versionStamp(__BUILT_AT__)}` : null,
+  }
+  if (tracker === 'body') {
+    const { weeks, maint } = await forms.loadBody(today(config.dayStart))
+    return { ...top, body: bodySummary(weeks, maint) }
+  }
+  if (tracker !== 'food') return top
   const day = today(config.dayStart)
   const win = WINDOWS.includes(query.win) ? query.win : WINDOWS[0]
   const winIdx = WINDOWS.indexOf(win)
@@ -88,6 +107,7 @@ export async function home(query = {}) {
   })
   lastPie = data.pie ? { model: pieModel(data.targets), val: calories(data.total), total: data.total, steps: data.steps, square: !!data.pieSquare, id: ++pieSeq } : null
   return {
+    ...top,
     pie: lastPie && { id: lastPie.id, square: lastPie.square },
     win, winName: t(WINDOW_NAMES[win]), title: windowTitle(win, data.first, data.last, back), dots: WINDOWS.map((w) => w === win),
     daily: win === 'daily',
@@ -96,8 +116,6 @@ export async function home(query = {}) {
     prevDay: view(win, addDays(picked ?? day, -1)),
     nextDay: back < 0 ? null : view(win, addDays(picked ?? day, 1)),
     todayView: back === 0 ? null : view(win),
-    user: data.user.name,
-    version: data.showVersion ? `v${versionStamp(__BUILT_AT__)}` : null,
     style: data.style,
     rows,
     summary: `${plural(data.count, '{n} consumption', '{n} consumptions')}${win !== 'daily' ? ` · ${plural(data.days, 'per day, over {n} day with consumptions', 'per day, over {n} days with consumptions')}` : ''}`,
@@ -117,6 +135,9 @@ export function pieScene(n, k) {
   const pal = piePalette((name) => rgbOf(style.getPropertyValue(`--${name}`)))
   return { id: lastPie.id, ...scenePie({ ...lastPie, n, k, pal }) }
 }
+
+/** The homescreen's tracker (Home.jsx TrackerPicker): this device's own. */
+export const setTracker = (key) => setTrackerRow(key)
 
 /** The line under the pie for the ring at `kcal`: {bold, text}. */
 export const pieReadout = (kcal) => (lastPie ? readPie(lastPie.model, lastPie.total, lastPie.steps, kcal) : null)
@@ -448,15 +469,19 @@ function slot(key) {
   return s
 }
 
-/** screens/Notes.jsx: the user's notes, newest first; `have` says whether a picture is on this device yet. */
-export async function notes() {
+/**
+ * screens/Notes.jsx: the user's notes of a tracker, newest first; `have` says whether a picture is on this device yet.
+ * Each tracker has its own: exercise's carry `tracker`, food's have none (from before trackers).
+ */
+export async function notes(tracker = 'food') {
   const user = await getCurrentUser()
-  // Food's: the native screen is the food tracker's (exercise's notes carry `tracker`).
   const list = (await db.notes.where('[userId+datetime]').between([user.id, Dexie.minKey], [user.id, Dexie.maxKey]).reverse().toArray())
-    .filter((n) => (n.tracker ?? 'food') === 'food')
+    .filter((n) => (n.tracker ?? 'food') === tracker)
   const have = new Set(await db.files.where('id').anyOf(list.flatMap((n) => n.pictures ?? [])).primaryKeys())
   return {
     user: user.name, userId: user.id,
+    // A new note's start (Notes.jsx newNote).
+    new: { userId: user.id, text: '', pictures: [], pictureNames: {}, ...(tracker !== 'food' && { tracker }) },
     keep: t("Deleted {n} days after they're made.", { n: NOTE_DAYS }),
     rows: list.map((n) => ({
       note: n, when: formatDateTime(n.datetime), title: t('Note of {when}', { when: formatDateTime(n.datetime) }), done: !!n.done, left: leftText(n), text: n.text ?? '',
@@ -535,7 +560,7 @@ export async function foods(query = '') {
       const [amt, unit] = baseAmount(r)
       const n = nutrientsFor(ctx, r.id, amt, unit)
       return {
-        id: r.id, label, recipe: kindOf(r) === 'recipe', made: madeText(r) || null, conflict: conflicts.has(r.id),
+        id: r.id, label, recipe: kindOf(r) === 'recipe', made: madeText(r) || null, conflict: conflicts.has(r.id), readOnly: !!r.readOnly,
         per: `${t('per')} ${r.amount > 0 ? amountText(amt, r.amountText) : amt}${r.amountDeltaAuto === false && r.amountDelta > 0 ? ` ±${r.amountDelta}` : ''} ${unit}`,
         macros: macroLine(n.nutrients, n.ok),
       }
@@ -551,7 +576,7 @@ const foodEvents = {
   addComponent: (st) => ({ ...st.form, components: [...st.form.components, ff.newComponent()] }),
   removeComponent: (st, i) => ({ ...st.form, components: st.form.components.filter((_, j) => j !== i) }),
   // Optional nutrients only: the value cleared, so it's stored as NaN again (the app hides the row).
-  removeNutrient: (st, key) => ({ ...st.form, nutrients: { ...st.form.nutrients, [key]: { text: '' } } }),
+  removeNutrient: (st, key) => ({ ...st.form, nutrients: { ...st.form.nutrients, [key]: { text: '', delta: '' } } }),
   // Back from a new component made with "+": it's set as that component.
   created: (st, [i, id]) => ff.withCreated(st.ctx, st.form, i, id),
   unlink: (st) => ({ ...st.form, source: null }),
@@ -618,7 +643,10 @@ export async function foodEditor(args) {
         : { text: `${t('sum of components:')} ${ff.round(st.total.value, 6)} ± ${ff.round(st.total.delta, 3)} ${st.totalUnit}` },
       previewLabel: `${t('Per {amount} {unit}:', { amount: st.amt, unit: st.unit })} `,
       preview: macroLine(st.preview.nutrients, st.preview.ok, true),
-      nutrients: shown.map((n) => ({ key: n.key, label: n.label, unit: n.unit, placeholder: n.default === 0 ? '0' : 'NaN', core: ff.CORE.includes(n.key) })),
+      nutrients: shown.map((n) => ({
+        key: n.key, label: n.label, unit: n.unit, placeholder: n.default === 0 ? '0' : 'NaN', core: ff.CORE.includes(n.key),
+        deltaPlaceholder: ff.nutrientDeltaPlaceholder(form.nutrients[n.key]?.text, n.default),
+      })),
       adder: hidden.map((n) => ({ key: n.key, label: n.label, unit: n.unit })),
       category: ff.CATEGORY_OPTIONS.find((o) => o.value === form.category)?.label ?? t('Unknown'),
       sameId: initial ? ff.sameIdAs(ctx, initial) : null,
@@ -730,14 +758,19 @@ export const deleteTarget = (id) => db.targets.delete(id)
 
 // --- Body measurements --------------------------------------------------------------------------------------
 
+/** Body.jsx BodySummary: the 7-day averages and maintenance (on the Body screen and the body tracker's homescreen). */
+const bodySummary = (weeks, maint) => ({
+  weeks: weeks.map((m) => ({ label: m.label, value: m.week ? fmt(m.week.value, 1) : null, unit: m.unit, pm: m.week?.v > 0 ? pmText(m.week) : null })),
+  maint: forms.maintenanceText(maint),
+})
+
 /** screens/Body.jsx on today: the 7-day averages, maintenance, the entries. */
 export async function body() {
   const config = await getConfig()
   const { user, rows, known, weeks, maint } = await forms.loadBody(today(config.dayStart))
   return {
     user: user.name, userId: user.id,
-    weeks: weeks.map((m) => ({ label: m.label, value: m.week ? fmt(m.week.value, 1) : null, unit: m.unit, pm: m.week?.v > 0 ? pmText(m.week) : null })),
-    maint: forms.maintenanceText(maint),
+    ...bodySummary(weeks, maint),
     rows: rows.map((r) => ({ entry: r, text: forms.entryText(r), when: formatDateTime(r.datetime) })),
     known,
     // A new entry's fields show the last value of each as a hint.
@@ -780,6 +813,212 @@ export async function users() {
 export const useUser = (id) => setCurrentUser(id)
 export const saveUser = async (user, name) => (await forms.saveUser(user, name, await db.users.toArray())) ?? { done: true }
 export const deleteUser = async (id) => (await forms.removeUser(id)) ?? { done: true }
+
+// --- Exercise tracker ---------------------------------------------------------------------------------------
+
+/** screens/Sets.jsx: a day's sets, newest first. `query`: its route's (`day`, `exercise`). */
+export async function sets(query = {}) {
+  const config = await getConfig()
+  const day = query.day || today(config.dayStart)
+  const [start, end] = dayBounds(day, config.dayStart)
+  const user = await getCurrentUser()
+  const list = await db.sets.where('[userId+datetime]').between([user.id, start.toISOString()], [user.id, end.toISOString()], true, false)
+    .reverse().toArray()
+  const byId = new Map((await db.exercises.toArray()).map((x) => [x.id, x]))
+  const weighIns = await ex.loadWeighIns(user.id)
+  // A new set: now if the day shown is today, else that day at noon (as consumptions); `from`: ↻+, its exercise and values.
+  const newSet = (from) => {
+    const datetime = day === today(config.dayStart) ? new Date() : new Date(`${day}T12:00`)
+    return { userId: user.id, datetime: datetime.toISOString(), exerciseId: from?.exerciseId ?? query.exercise ?? null, values: structuredClone(from?.values ?? {}) }
+  }
+  return {
+    day, title: prettyDay(day), user: user.name, today: day === today(config.dayStart),
+    prev: `/sets?day=${addDays(day, -1)}`,
+    next: `/sets?day=${addDays(day, 1)}`,
+    new: newSet(),
+    rows: list.map((s) => {
+      const x = byId.get(s.exerciseId)
+      const text = ex.setText(x, s, ex.setValues(x, s, weighIns))
+      return {
+        set: s,
+        label: x ? ex.exerciseLabel(x) : t('(deleted exercise)'),
+        time: toLocalInput(new Date(s.datetime)).slice(11),
+        main: text.main, formulas: text.formulas || null,
+        again: { ...newSet(s), datetime: new Date().toISOString() },
+      }
+    }),
+  }
+}
+
+export const deleteSet = (id) => db.sets.delete(id)
+
+/** The exercise picker's matches for what's typed (Exercises.jsx ExercisePicker): [{id, label, fields}]. */
+export async function exerciseSearch(query = '') {
+  return exerciseMatches(await db.exercises.toArray(), query).map((x) => ({ id: x.id, label: ex.exerciseLabel(x), fields: ex.fieldsText(x) }))
+}
+
+/**
+ * The set editor (Sets.jsx SetEditor). `args`: `set` (stored or new), `exerciseId`, `texts` (key -> {value, delta}; the
+ * set's own if not given), `datetime` as typed. Returns its rows (the last set's values as hints, the digits' ± as
+ * placeholders) and what the formulas give for what's typed.
+ */
+export async function setEditor({ set, exerciseId, texts, datetime }) {
+  const user = await getCurrentUser()
+  const exercise = exerciseId ? (await db.exercises.get(exerciseId)) ?? null : null
+  texts ??= ex.setTexts(set)
+  datetime ??= toLocalInput(new Date(set.datetime))
+  const last = exercise ? (await db.sets.where('exerciseId').equals(exercise.id).reverse().sortBy('datetime'))[0] ?? null : null
+  let preview = null
+  if (exercise?.formulas.length) {
+    try {
+      const values = ex.setValues(exercise, { values: ex.readSet(exercise, texts), datetime: new Date(datetime).toISOString() }, await ex.loadWeighIns(user.id))
+      preview = exercise.formulas.map((f) => ({ name: f.name, text: values[f.key] ? `${ex.resultText(values[f.key])} ${f.unit}`.trim() : '–' }))
+    } catch { /* not numbers yet */ }
+  }
+  return {
+    title: set.id ? t('Edit set') : t('New set'),
+    isNew: !set.id,
+    datetime, texts,
+    exercise: exercise && { id: exercise.id, label: ex.exerciseLabel(exercise) },
+    rows: exercise ? ex.setRows(exercise).map((r) => {
+      const value = texts[r.key]?.value ?? ''
+      const auto = ex.autoDelta(value, r)
+      return {
+        key: r.key, label: r.label, unit: r.unit, hint: r.hint ?? null,
+        last: last?.values?.[r.key]?.text ?? '',
+        // components.jsx DeltaInput with `auto`: blank until a value is typed.
+        deltaPlaceholder: value.trim() && Number.isFinite(auto) ? String(+auto.toPrecision(3)) : 'auto',
+      }
+    }) : [],
+    preview,
+  }
+}
+
+/** Saves the set editor's: {alert}, or {done}. */
+export async function saveSet({ set, exerciseId, texts, datetime }) {
+  const exercise = exerciseId ? (await db.exercises.get(exerciseId)) ?? null : null
+  return (await ex.saveSet(set, { exercise, texts, datetime })) ?? { done: true }
+}
+
+/** screens/Exercises.jsx: the exercises whose label holds what's typed. */
+export async function exercises(query = '') {
+  return {
+    rows: exerciseMatches(await db.exercises.toArray(), query).map((x) => ({ exercise: x, label: ex.exerciseLabel(x), fields: ex.fieldsText(x) })),
+  }
+}
+
+/** The names of a form's fields and formulas, by key (what exerciseEditor renames from). */
+const formNames = (form) => Object.fromEntries([...form.fields, ...form.formulas].map((f) => [f.key, f.name.trim()]))
+
+/**
+ * Renames, in the formulas, the fields and formulas whose name changed since `names` (Exercises.jsx setField,
+ * setFormula): a field in all of them, a formula in those after it. A name cleared renames nothing.
+ */
+function renamed(form, names) {
+  let formulas = form.formulas
+  const rename = (old, now, keep) => {
+    if (!old || !now || old === now) return
+    formulas = formulas.map((x, j) => (keep(j) ? x : { ...x, formula: renameRefs(x.formula, (n) => (fold(n) === fold(old) ? now : null)) }))
+  }
+  for (const f of form.fields) rename(names[f.key], f.name.trim(), () => false)
+  form.formulas.forEach((f, i) => rename(names[f.key], f.name.trim(), (j) => j <= i))
+  return { ...form, formulas }
+}
+
+/**
+ * The exercise editor (Exercises.jsx ExerciseEditor). `args`: `exercise` (stored, or null for a new one), `name` (a new
+ * one's), then `form` as typed and `names` as this last returned them (formulas follow a field renamed since). Returns
+ * the form, its names, and each formula's problem.
+ */
+export function exerciseEditor({ exercise, name, form, names }) {
+  if (!form) form = { ...ex.exerciseForm(exercise), ...(!exercise && name && { name }) }
+  else if (names) form = renamed(form, names)
+  return {
+    form, names: formNames(form),
+    title: exercise ? t('Edit exercise') : t('New exercise'),
+    problems: ex.formulaProblems(form),
+    newField: ex.newField(), newFormula: ex.newFormula(),
+    efforts: [
+      { value: '', label: t('none') },
+      { value: 'rir', label: t('RIR: reps in reserve') },
+      { value: 'rpe', label: t('RPE: 0–10') },
+    ],
+    formulasHelp: t('Worked out for each set: + − * /, parentheses, names in braces: {distance} / {time} * 60. Also {effort} and {bodyweight} (your latest weight).',
+      { effort: `{${t('effort')}}`, bodyweight: `{${t('bodyweight')}}`, distance: '{distance}', time: '{time}' }),
+  }
+}
+
+/** Saves the exercise editor's form: {alert}, or {done, id}. */
+export async function saveExercise(exercise, form) {
+  const r = await ex.saveExercise(exercise, form)
+  return r.alert ? r : { done: true, id: r.id }
+}
+
+export const deleteExerciseQuestion = (exercise) => ex.deleteExerciseQuestion(exercise)
+export const deleteExercise = (exercise) => ex.deleteExercise(exercise)
+
+/** screens/ExerciseTargets.jsx: the user's targets, latest first; the active one with which checks hold now. */
+export async function exTargets() {
+  const user = await getCurrentUser()
+  const list = await db.exTargets.where('userId').equals(user.id).reverse().sortBy('validFrom')
+  const byId = new Map((await db.exercises.toArray()).map((x) => [x.id, x]))
+  const now = new Date().toISOString()
+  const active = list.find((tg) => tg.validFrom <= now)
+  const status = active ? await ex.targetStatus(active, (await getConfig()).dayStart) : null
+  return {
+    user: user.name,
+    new: ex.newExTarget(user.id, list[0]),
+    help: t('Each check is a condition over the exercise\'s sets in its window: sum, mean, min, max of a field (or of an expression per set), count(); + − * /, < <= > >=, && ||. As in sum({reps}) >= 100.', { reps: `{${t('reps')}}` }),
+    rows: list.map((tg, i) => ({
+      target: tg,
+      from: t('From {when}', { when: formatDateTime(tg.validFrom) }),
+      tag: tg === active ? 'active' : tg.validFrom > now ? 'upcoming' : null,
+      tagText: tg === active ? t('active') : tg.validFrom > now ? t('upcoming') : null,
+      until: i > 0 ? t('until {when}', { when: formatDateTime(list[i - 1].validFrom) }) : null,
+      blocks: tg.exercises.map((b, j) => {
+        const x = byId.get(b.exerciseId)
+        return {
+          label: x ? ex.exerciseLabel(x) : t('(deleted exercise)'),
+          checks: b.checks.map((c, k) => {
+            const met = tg === active ? status?.[j]?.[k] : undefined
+            return {
+              met: met === true ? 'ok' : met === false ? 'no' : met === null ? 'broken' : null,
+              formula: x ? ex.shownFormula(x, c.formula) : c.formula,
+              window: t(ex.WINDOWS[c.window]),
+            }
+          }),
+        }
+      }),
+    })),
+  }
+}
+
+/**
+ * The exercise target editor (ExerciseTargets.jsx TargetEditor). `args`: `target`, then `blocks` as typed (the
+ * target's own if not given). Returns them, each check's problem, the exercises to pick and the windows.
+ */
+export async function exTargetEditor({ target, blocks }) {
+  const list = await db.exercises.toArray()
+  const byId = new Map(list.map((x) => [x.id, x]))
+  blocks ??= ex.targetForm(target, list)
+  return {
+    title: target.id ? t('Edit target') : t('New target'),
+    isNew: !target.id,
+    validFrom: toLocalInput(new Date(target.validFrom)),
+    blocks,
+    problems: blocks.map((b) => b.checks.map((c) => (byId.get(b.exerciseId) && c.formula.trim() ? ex.formulaProblem(byId.get(b.exerciseId), c.formula) : null))),
+    exercises: [{ value: '', label: t('Pick an exercise') },
+      ...[...list].sort((a, b) => ex.exerciseLabel(a).localeCompare(ex.exerciseLabel(b))).map((x) => ({ value: x.id, label: ex.exerciseLabel(x) }))],
+    windows: Object.entries(ex.WINDOWS).map(([value, label]) => ({ value, label: t(label) })),
+  }
+}
+
+/** Saves the exercise target editor's: {alert}, or {done}. */
+export async function saveExTarget(target, validFrom, blocks) {
+  return (await ex.saveExTarget(target, validFrom, blocks, await db.exercises.toArray())) ?? { done: true }
+}
+
+export const deleteExTarget = (id) => db.exTargets.delete(id)
 
 // --- Config -------------------------------------------------------------------------------------------------
 

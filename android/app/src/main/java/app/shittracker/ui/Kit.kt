@@ -128,22 +128,39 @@ fun ScreenFrame(
     }
 }
 
-/** The web's `.list li`: a panel card; tapped, `onClick`. With `onDelete`, a trash button on its right. */
+/**
+ * The web's `.list li`: a panel card; tapped, `onClick`. With `onDelete`, a trash button on its right (`.with-trash`);
+ * `trashGap`: its room kept empty, so the rows line up (a food that can't be deleted). `actions`: buttons before it.
+ */
 @Composable
-fun ListCard(onClick: (() -> Unit)?, onDelete: (() -> Unit)? = null, deleteLabel: String = tr("Delete"), content: @Composable ColumnScope.() -> Unit) {
+fun ListCard(
+    onClick: (() -> Unit)?,
+    onDelete: (() -> Unit)? = null,
+    deleteLabel: String = tr("Delete"),
+    trashGap: Boolean = false,
+    actions: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val right = onDelete != null || trashGap || actions != null
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(start = 18.dp, end = if (onDelete != null) 10.dp else 18.dp, top = 14.dp, bottom = 14.dp),
+            .padding(start = 18.dp, end = if (right) 10.dp else 18.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
-        if (onDelete != null) {
-            Box(Modifier.size(40.dp).clip(Pill).background(C.bg).clickable(role = Role.Button, onClick = onDelete)
-                .semantics { contentDescription = deleteLabel }, contentAlignment = Alignment.Center) { TrashIcon() }
-        }
+        actions?.invoke()
+        if (onDelete != null) ListIconButton(deleteLabel, onDelete) { TrashIcon() }
+        else if (trashGap) Spacer(Modifier.width(40.dp))
     }
+}
+
+/** `button.icon.trash`: a list entry's round button at its right (🗑, ↻+, ✎), on the background colour. */
+@Composable
+fun ListIconButton(label: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Box(Modifier.size(40.dp).clip(Pill).background(C.bg).clickable(role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) { icon() }
 }
 
 /** The web's `.list li.add`: "+ add …", dashed. */

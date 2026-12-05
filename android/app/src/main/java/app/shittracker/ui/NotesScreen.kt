@@ -134,8 +134,10 @@ fun NotesScreen(view: NotesView?, core: Core, picker: PicturePicker, editing: Js
         ScreenFrame(tr("Temp notes"), view?.user, onBack = core::back) {
             if (view == null) return@ScreenFrame
             Muted(view.keep, size = 13.sp)
-            AddRow(tr("+ add note"), { onEdit(js("userId" to view.userId, "text" to "", "pictures" to emptyList<String>(), "pictureNames" to emptyMap<String, String>())) })
-            for (row in view.rows) NoteCard(row, core, { onEdit(row.note) }) { i -> viewing = row.pics to i }
+            AddRow(tr("+ add note"), { onEdit(view.new ?: js("userId" to view.userId, "text" to "", "pictures" to emptyList<String>(), "pictureNames" to emptyMap<String, String>())) })
+            for (row in view.rows) NoteCard(row, core, { onEdit(row.note) }, {
+                failed = Asking(tr("Delete this note?"), tr("Delete")) { saving.launch { runCatching { core.call("deleteNote", row.note) } } }
+            }) { i -> viewing = row.pics to i }
         }
         if (editing != null) NoteEditor(editing, view?.rows?.firstOrNull { it.note["id"] == editing["id"] }, core, picker, saving, { failed = Asking(it) },
             { onEdit(null) }) { pics, i -> viewing = pics to i }
@@ -146,8 +148,8 @@ fun NotesScreen(view: NotesView?, core: Core, picker: PicturePicker, editing: Js
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NoteCard(row: NoteRow, core: Core, onOpen: () -> Unit, onView: (Int) -> Unit) {
-    ListCard(onOpen) {
+private fun NoteCard(row: NoteRow, core: Core, onOpen: () -> Unit, onDelete: () -> Unit, onView: (Int) -> Unit) {
+    ListCard(onOpen, onDelete) {
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(buildAnnotatedString {
                 append(row.`when`)

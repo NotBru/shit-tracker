@@ -62,16 +62,18 @@ class HomeScreenTest {
         rule.onNodeWithContentDescription("Next window").performClick()
         rule.onNodeWithContentDescription("Previous day").performClick()
         rule.onNodeWithText("Calories").performClick()
-        rule.onNodeWithText("Logs").performClick()
+        rule.onNodeWithContentDescription("Modify").performClick()
         rule.onNodeWithText("Consumptions").performClick()
-        rule.onNodeWithContentDescription("Add temp note").performClick()
-        rule.onNodeWithText("Database").performClick()
-        rule.onNodeWithText("Export databases").performClick()
-        rule.onNodeWithText("Time graphs").performClick()
+        rule.onNodeWithContentDescription("Add").performClick()
+        rule.onNodeWithText("Temp notes").performClick()
+        rule.onNodeWithContentDescription("Analysis").performClick()
+        rule.onNodeWithContentDescription("Data").performClick()
+        rule.onNodeWithText("Export").performClick()
+        rule.onNodeWithContentDescription("Add").performClick()
         shot("home-menu")
         assertEquals(
             listOf("replace /?win=last7", "replace /?day=2026-11-01", "go /breakdown/energy?from=2026-11-02&to=2026-11-02&win=daily",
-                "go /consumptions", "go /notes?new", "export", "go /graphs"),
+                "go /consumptions", "go /notes?new", "go /graphs", "export"),
             actions.calls,
         )
     }

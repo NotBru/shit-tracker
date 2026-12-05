@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-05 | [Android 0.2.12: trackers, action buttons, 🗑 on lists, the exercise tracker, the secret's QR, nutrients' ±](2026-12-05-android-port-0.2.12.md) | accepted |
 | 2026-12-04 | [Exercise tracker: exercises, sets, targets with formulas](2026-12-04-exercise-tracker.md) | accepted |
 | 2026-12-04 | [A trash button on every list entry](2026-12-04-list-trash.md) | accepted |
 | 2026-12-04 | [Homescreen: add, modify and analysis buttons; body measurements their own tracker](2026-12-04-action-buttons.md) | accepted |

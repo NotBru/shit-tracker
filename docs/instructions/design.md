@@ -218,7 +218,7 @@ shared.
   - Ghost of the uncapped calorie bar (switch)
 - Food database: reference databases (a switch each); calories in food searches (switch, on by default)
 - Backup: encrypted on the device, one blob per public key on the server; a invite code to start. The secret moves
-  to other devices as a QR link or text, and can be changed (signed by the old key).
+  to other devices as a QR link (the Android app scans it) or text, and can be changed (signed by the old key).
   Claude's log-food skill syncs as
   one more device: it adds, changes and deletes consumptions, foods, recipes and body measurements, changes targets, and reads temp
   notes. A food gets only the values its source states (label, database); the rest stay `NaN`, never filled in. Temp notes' pictures are encrypted files of their own beside the backup, deleted by the server after 10 days.

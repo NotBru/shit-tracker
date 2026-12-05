@@ -10,30 +10,44 @@ import kotlinx.serialization.json.JsonObject
 @Serializable
 data class SyncStatus(val state: String, val text: String, val label: String? = null)
 
-/** The homescreen (core.js home). */
+/**
+ * The homescreen (core.js home): the top bar's (tracker, trackers, user, version), then the tracker's: food's
+ * dashboard (the rest, there only for food), body's 7-day averages (`body`).
+ */
 @Serializable
 data class HomeView(
-    val win: String,
-    val winName: String,
-    val title: String,
-    val dots: List<Boolean>,
-    val daily: Boolean,
-    val prevWin: String,
-    val nextWin: String,
-    val prevDay: String,
-    val nextDay: String? = null,
-    val todayView: String? = null,
+    val tracker: String = "food",
+    val trackers: List<TrackerOption> = emptyList(),
     val user: String,
     val version: String? = null,
-    val style: String,
-    val rows: List<DashRow>,
-    val summary: String,
+    val body: BodySummaryView? = null,
+    val win: String = "",
+    val winName: String = "",
+    val title: String = "",
+    val dots: List<Boolean> = emptyList(),
+    val daily: Boolean = false,
+    val prevWin: String = "/",
+    val nextWin: String = "/",
+    val prevDay: String = "/",
+    val nextDay: String? = null,
+    val todayView: String? = null,
+    val style: String = "bars",
+    val rows: List<DashRow> = emptyList(),
+    val summary: String = "",
     val failed: String? = null,
-    val consumptions: String,
-    val addConsumption: String,
+    val consumptions: String = "/consumptions",
+    val addConsumption: String = "/consumptions?new",
     /** The energy pie, when on (Config); its picture comes from core.js pieScene. */
     val pie: PieRef? = null,
 )
+
+/** A tracker of the homescreen's dropdown, named in the app's language. */
+@Serializable
+data class TrackerOption(val key: String, val name: String)
+
+/** The body tracker's homescreen (Body.jsx BodySummary). */
+@Serializable
+data class BodySummaryView(val weeks: List<BodyWeek>, val maint: Maintenance)
 
 @Serializable
 data class PieRef(val id: Int, val square: Boolean)
@@ -283,7 +297,7 @@ data class LabelImage(val png: String, val name: String)
 // --- Temp notes ---
 
 @Serializable
-data class NotesView(val user: String, val userId: JsonElement, val keep: String, val rows: List<NoteRow>)
+data class NotesView(val user: String, val userId: JsonElement, val keep: String, val rows: List<NoteRow>, val new: JsonObject? = null)
 
 @Serializable
 data class NoteRow(
@@ -314,6 +328,8 @@ data class FoodRow(
     val recipe: Boolean = false,
     val made: String? = null,
     val conflict: Boolean = false,
+    /** A reference database's food: nothing to delete. */
+    val readOnly: Boolean = false,
     val per: String,
     val macros: MacroLine,
 )
@@ -355,7 +371,7 @@ data class UnitPlaceholders(val fromPlaceholder: String, val toPlaceholder: Stri
 data class AutoSum(val problem: String? = null, val text: String? = null)
 
 @Serializable
-data class NutrientField(val key: String, val label: String, val unit: String, val placeholder: String, val core: Boolean)
+data class NutrientField(val key: String, val label: String, val unit: String, val placeholder: String, val core: Boolean, val deltaPlaceholder: String = "")
 
 @Serializable
 data class NutrientOption(val key: String, val label: String, val unit: String = "")
@@ -608,3 +624,84 @@ data class BackupSecret(val secret: String, val link: String, val qr: List<Strin
 /** A Backup action's answer: an [alert], a question before going on ([confirm]; [switching] first), or [done]. */
 @Serializable
 data class BackupReply(val alert: String? = null, val confirm: String? = null, val switching: Boolean = false, val done: String? = null)
+
+// --- Exercise tracker (core.js sets, setEditor, exercises, exerciseEditor, exTargets, exTargetEditor) ---
+
+@Serializable
+data class SetsView(val day: String, val title: String, val user: String, val today: Boolean = false, val prev: String, val next: String, val new: JsonObject, val rows: List<SetRow>) {
+    /** A new set: now on today's page (stamped here, see [stamped]), else that day at noon. */
+    fun newSet() = if (today) new.stamped("datetime") else new
+}
+
+/** A set: its exercise, time, values as typed, its formulas' results; `again`, ↻+'s new set like it. */
+@Serializable
+data class SetRow(val set: JsonObject, val label: String, val time: String, val main: String, val formulas: String? = null, val again: JsonObject)
+
+@Serializable
+data class ExerciseLabel(val id: String, val label: String, val fields: String = "")
+
+@Serializable
+data class SetEditorView(
+    val title: String,
+    val isNew: Boolean,
+    val datetime: String,
+    val texts: Map<String, ValueDelta> = emptyMap(),
+    val exercise: ExerciseLabel? = null,
+    val rows: List<SetEditorRow> = emptyList(),
+    val preview: List<FormulaResult>? = null,
+)
+
+@Serializable
+data class SetEditorRow(val key: String, val label: String, val unit: String = "", val hint: String? = null, val last: String = "", val deltaPlaceholder: String = "")
+
+@Serializable
+data class FormulaResult(val name: String, val text: String)
+
+@Serializable
+data class ExercisesView(val rows: List<ExerciseRow>)
+
+@Serializable
+data class ExerciseRow(val exercise: JsonObject, val label: String, val fields: String)
+
+@Serializable
+data class ExerciseEditorView(
+    val form: JsonObject,
+    val names: JsonObject,
+    val title: String,
+    val problems: List<String?> = emptyList(),
+    val newField: JsonObject,
+    val newFormula: JsonObject,
+    val efforts: List<SelectOption>,
+    val formulasHelp: String,
+)
+
+@Serializable
+data class ExTargetsView(val user: String, val new: JsonObject, val help: String, val rows: List<ExTargetRow>)
+
+@Serializable
+data class ExTargetRow(
+    val target: JsonObject,
+    val from: String,
+    val tag: String? = null,
+    val tagText: String? = null,
+    val until: String? = null,
+    val blocks: List<ExTargetBlock>,
+)
+
+@Serializable
+data class ExTargetBlock(val label: String, val checks: List<ExCheckRow>)
+
+/** A check as listed; `met` on the active target: ok, no, broken (its exercise or a field it uses is gone). */
+@Serializable
+data class ExCheckRow(val met: String? = null, val formula: String, val window: String)
+
+@Serializable
+data class ExTargetEditorView(
+    val title: String,
+    val isNew: Boolean,
+    val validFrom: String,
+    val blocks: List<JsonObject>,
+    val problems: List<List<String?>> = emptyList(),
+    val exercises: List<SelectOption>,
+    val windows: List<SelectOption>,
+)

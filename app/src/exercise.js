@@ -166,13 +166,23 @@ export async function saveExercise(ex, form) {
   return { id: await db.exercises.add(rec) }
 }
 
-/** Deletes an exercise, once confirmed, with its sets; targets drop it. Whether it did. */
-export async function removeExercise(ex) {
+/** What deleting an exercise asks: with how many sets go with it. */
+export async function deleteExerciseQuestion(ex) {
   const n = await db.sets.where('exerciseId').equals(ex.id).count()
-  const text = n
+  return n
     ? t('Delete “{name}” and its {n} sets?', { name: exerciseLabel(ex), n })
     : t('Delete “{name}”?', { name: exerciseLabel(ex) })
-  if (!confirm(text)) return false
+}
+
+/** Deletes an exercise, once confirmed, with its sets; targets drop it. Whether it did. */
+export async function removeExercise(ex) {
+  if (!confirm(await deleteExerciseQuestion(ex))) return false
+  await deleteExercise(ex)
+  return true
+}
+
+/** Deletes an exercise with its sets; targets drop it (a target left empty goes). */
+export async function deleteExercise(ex) {
   await db.transaction('rw', db.exercises, db.sets, db.exTargets, async () => {
     await db.sets.where('exerciseId').equals(ex.id).delete()
     for (const tg of await db.exTargets.toArray()) {
@@ -182,7 +192,6 @@ export async function removeExercise(ex) {
     }
     await db.exercises.delete(ex.id)
   })
-  return true
 }
 
 /** "reps · kg · RIR": what an exercise records. */

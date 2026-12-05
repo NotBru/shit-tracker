@@ -574,6 +574,10 @@ export default {
   'Restore a backup from another secret': 'Restaurar un backup de otro secreto',
   'Restore a backup from another device': 'Restaurar un backup de otro dispositivo',
   "On the other device, open Backup and show its secret. Scan the QR with this phone's camera, or paste the secret or link here.": 'En el otro dispositivo, abrí Backup y mostrá su secreto. Escaneá el QR con la cámara de este teléfono, o pegá acá el secreto o el link.',
+  // Android only: its Backup screen scans the QR itself.
+  'On the other device, open Backup and show its secret. Scan its QR with the button, or paste the secret or link here.': 'En el otro dispositivo, abrí Backup y mostrá su secreto. Escaneá su QR con el botón, o pegá acá el secreto o el link.',
+  'Scan the QR code': 'Escanear el código QR',
+  "Point it at the QR of the other device's secret.": 'Apuntá al QR del secreto del otro dispositivo.',
   'Secret or link': 'Secreto o link',
   'Restore': 'Restaurar',
   "The data is encrypted on this device before it's sent, so the server can't read it. The secret that unlocks it stays on your devices only: lose them all without a copy of the secret and the backup is lost too.": 'Los datos se cifran en este dispositivo antes de enviarse, así que el servidor no los puede leer. El secreto que los abre queda solo en tus dispositivos: si los perdés todos sin una copia del secreto, se pierde también el backup.',
