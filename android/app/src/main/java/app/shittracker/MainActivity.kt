@@ -1,6 +1,7 @@
 package app.shittracker
 
 import app.shittracker.ui.tr
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -46,7 +47,7 @@ class MainActivity : ComponentActivity() {
         picked = null
         f?.invoke(uris?.takeIf { it.isNotEmpty() })
     }
-    private val takePicture = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok -> deliver(if (ok) shot?.let { arrayOf(it) } else null) }
+    private val takePicture = registerForActivityResult(TakeBackPicture()) { ok -> deliver(if (ok) shot?.let { arrayOf(it) } else null) }
     private val pickMany = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> deliver(uris.toTypedArray()) }
     private val pickOne = registerForActivityResult(ActivityResultContracts.GetContent()) { uri -> deliver(uri?.let { arrayOf(it) }) }
 
@@ -166,4 +167,16 @@ class MainActivity : ComponentActivity() {
         }
 
     fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+}
+
+/**
+ * The camera app, asked for the back camera: otherwise it opens the one used last (the front, after a selfie). There's
+ * no standard extra for it; these are the ones camera apps are known to read, and the rest ignore them.
+ */
+private class TakeBackPicture : ActivityResultContracts.TakePicture() {
+    override fun createIntent(context: Context, input: Uri): Intent = super.createIntent(context, input).apply {
+        putExtra("android.intent.extras.CAMERA_FACING", 0) // Camera.CameraInfo.CAMERA_FACING_BACK
+        putExtra("android.intent.extras.LENS_FACING_BACK", 1)
+        putExtra("android.intent.extra.USE_FRONT_CAMERA", false)
+    }
 }
