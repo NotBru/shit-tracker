@@ -21,10 +21,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,6 +64,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -442,6 +445,7 @@ fun FoodPicker(
     bg: Color = C.panel,
     onCreate: ((String) -> Unit)? = null,
     onRegister: ((String) -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     var query by remember { mutableStateOf<String?>(null) } // null = closed
     var hits by remember { mutableStateOf<List<FoodLabel>>(emptyList()) }
@@ -455,10 +459,13 @@ fun FoodPicker(
         focus.clearFocus()
     }
     val view = remember { BringIntoViewRequester() }
-    LaunchedEffect(hits, query != null) { if (query != null) { delay(150); view.bringIntoView() } }
+    // Its list brought into view, above the keyboard: again as the keyboard comes up (the screen shrinks under it), once
+    // it's still for a moment.
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(hits, query != null, keyboard) { if (query != null) { delay(150); view.bringIntoView() } }
     Column(Modifier.bringIntoViewRequester(view)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextBox(query ?: picked?.label ?: "", { query = it }, Modifier.weight(1f), placeholder = tr("Search foods…"), bg = bg,
+            TextBox(query ?: picked?.label ?: "", { query = it }, Modifier.weight(1f), placeholder = tr("Search foods…"), bg = bg, focusRequester = focusRequester,
                 onFocus = { query = if (it) "" else null }, onDone = { hits.firstOrNull()?.let(::pick) ?: focus.clearFocus() })
             if (onCreate != null) RoundIconButton(tr("New food"), { onCreate((query ?: "").trim()) }) { Text("+", color = C.accent, fontSize = 22.sp) }
         }
@@ -524,15 +531,24 @@ fun EntryErrorChip(pct: String, onChange: (Double) -> Unit, bg: Color = C.panel)
     LaunchedEffect(Unit) { requester.requestFocus() }
 }
 
+/**
+ * components.jsx `pressable`, for a list's "+ add" row: once the list has row `index` (`count` rows), the cursor goes to
+ * that row's box in `requesters`, and `onDone`.
+ */
+@Composable
+fun FocusNewRow(index: Int?, count: Int, requesters: Map<Int, FocusRequester>, onDone: () -> Unit) {
+    LaunchedEffect(index, count) {
+        val i = index ?: return@LaunchedEffect
+        if (i < count) { runCatching { requesters[i]?.requestFocus() }; onDone() }
+    }
+}
+
 /** components.jsx AttributesEditor: key and value rows, tr("+ attribute"); the cursor then goes to the new row's key. */
 @Composable
 fun AttributesEditor(value: List<Pair<String, String>>, onChange: (List<Pair<String, String>>) -> Unit) {
     val keyFocus = remember { HashMap<Int, FocusRequester>() }
     var focusRow by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(focusRow, value.size) {
-        val i = focusRow ?: return@LaunchedEffect
-        if (i < value.size) { runCatching { keyFocus[i]?.requestFocus() }; focusRow = null }
-    }
+    FocusNewRow(focusRow, value.size, keyFocus) { focusRow = null }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         value.forEachIndexed { i, (k, v) ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

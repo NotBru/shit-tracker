@@ -22,6 +22,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -124,6 +125,9 @@ private fun BodyEditor(core: Core, entry: JsonObject, view: BodyView, onClose: (
     val s = start ?: return
     var texts by remember(s) { mutableStateOf(s.texts) }
     var extra by remember(s) { mutableStateOf(s.extra) }
+    // "+ measurement": the cursor goes to the new one's name.
+    var newExtra by remember { mutableStateOf<Int?>(null) }
+    val nameFocus = remember { HashMap<Int, FocusRequester>() }
     var datetime by remember(s) { mutableStateOf(s.datetime) }
     var ask by remember { mutableStateOf<Asking?>(null) }
     val scope = rememberCoroutineScope()
@@ -176,17 +180,18 @@ private fun BodyEditor(core: Core, entry: JsonObject, view: BodyView, onClose: (
                     color = C.muted, fontSize = 12.sp, textAlign = TextAlign.Center)
                 Box(Modifier.width(34.dp))
             }
+            FocusNewRow(newExtra, extra.size, nameFocus) { newExtra = null }
             extra.forEachIndexed { i, x ->
                 fun setX(nx: BodyExtra) { extra = extra.mapIndexed { j, y -> if (j == i) nx else y } }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.weight(1f)) { NameCombo(core, x.label, view, { setX(x.copy(label = it)) }) { n -> setX(x.copy(label = n.label, unit = x.unit.ifEmpty { n.unit })) } }
+                    Box(Modifier.weight(1f)) { NameCombo(core, x.label, view, { setX(x.copy(label = it)) }, nameFocus.getOrPut(i) { FocusRequester() }) { n -> setX(x.copy(label = n.label, unit = x.unit.ifEmpty { n.unit })) } }
                     TextBox(x.unit, { setX(x.copy(unit = it)) }, Modifier.width(48.dp), placeholder = tr("unit"), capitalize = false, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp), textStyle = style)
                     TextBox(x.value, { setX(x.copy(value = it)) }, Modifier.width(60.dp), decimal = true, contentPadding = small, textStyle = style)
                     DeltaBox(x.delta, placeholders.getOrNull(view.fields.size + i) ?: tr("auto"), { setX(x.copy(delta = it)) }, Modifier.width(76.dp), small = true)
                     SmallIconButton(tr("Remove"), { extra = extra.filterIndexed { j, _ -> j != i } }) { Text("×", color = C.text, fontSize = 16.sp) }
                 }
             }
-            LinkButton(tr("+ measurement"), { extra = extra + BodyExtra() })
+            LinkButton(tr("+ measurement"), { newExtra = extra.size; extra = extra + BodyExtra() })
         }
         Field(tr("Time")) { DateTimeBox(datetime) { datetime = it } }
         SheetActions(tr("Save"), { save() }, onClose, onDelete = if (isNew) null else ({
@@ -198,7 +203,7 @@ private fun BodyEditor(core: Core, entry: JsonObject, view: BodyView, onClose: (
 
 /** Body.jsx NameCombo: a measurement's name, with the names used before listed under it as it's typed. */
 @Composable
-private fun NameCombo(core: Core, text: String, view: BodyView, onChange: (String) -> Unit, onPick: (NameHint) -> Unit) {
+private fun NameCombo(core: Core, text: String, view: BodyView, onChange: (String) -> Unit, focusRequester: FocusRequester, onPick: (NameHint) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val hints by produceState(emptyList<NameHint>(), text, open) {
         if (open) value = runCatching { core.get(ListSerializer(NameHint.serializer()), "bodyNames", JsonPrimitive(text), view.known) }.getOrDefault(emptyList())
@@ -208,7 +213,7 @@ private fun NameCombo(core: Core, text: String, view: BodyView, onChange: (Strin
     val shown = remember { BringIntoViewRequester() }
     LaunchedEffect(hints.isNotEmpty() && open) { if (open && hints.isNotEmpty()) { delay(400); shown.bringIntoView() } }
     Column(Modifier.bringIntoViewRequester(shown)) {
-        TextBox(text, onChange, placeholder = tr("name"), onFocus = { open = it }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
+        TextBox(text, onChange, placeholder = tr("name"), onFocus = { open = it }, focusRequester = focusRequester, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
             textStyle = TextStyle(color = C.text, fontSize = 14.sp))
         if (open && hints.isNotEmpty()) PickerList(hints.size, "") { i ->
             val n = hints[i]

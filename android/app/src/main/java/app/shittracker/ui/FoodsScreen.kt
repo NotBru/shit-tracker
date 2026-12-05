@@ -112,16 +112,16 @@ fun ComponentCard(
     set: (String, Any?) -> Unit,
     onRemove: () -> Unit,
     onCreate: ((String) -> Unit)? = null,
-    amountFocus: FocusRequester? = null,
+    searchFocus: FocusRequester? = null,
 ) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FoodPicker(cv?.item, search, onPick, bg = C.bg, onCreate = onCreate)
+        FoodPicker(cv?.item, search, onPick, bg = C.bg, onCreate = onCreate, focusRequester = searchFocus)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
             TextBox(c.str("amount"), { set("amount", it) }, Modifier.weight(1f), placeholder = tr("amount"), decimal = true, bg = C.bg,
-                focusRequester = amountFocus, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp))
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp))
             DeltaBox(c.str("amountDelta"), cv?.deltaPlaceholder ?: tr("auto"), { set("amountDelta", it) }, Modifier.weight(0.8f), bg = C.bg)
             UnitCombo(cv?.units, c.str("unit"), { set("unit", it) }, Modifier.weight(1f), bg = C.bg)
         }
@@ -156,6 +156,8 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
     var extraShown by remember(id, nested) { mutableStateOf(listOf<String>()) }
     var ask by remember { mutableStateOf<Asking?>(null) }
     var focusNutrient by remember { mutableStateOf<String?>(null) }
+    var newUnit by remember { mutableStateOf<Int?>(null) } // "+ add unit" / "+ add component": the row the cursor goes to
+    var newComponent by remember { mutableStateOf<Int?>(null) }
     // The Info tab's 🖨: its nutrition label, starting at the consumption `log` (if opened from one), else at the
     // tab's amount (`infoAmount`).
     var printing by remember { mutableStateOf(false) }
@@ -249,7 +251,10 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
             Field(tr("Attributes")) { AttributesEditor(f.pairs("attributes")) { set("attributes", it) } }
 
             H3(tr("Units"))
-            f.objects("units").forEachIndexed { i, u ->
+            val units = f.objects("units")
+            val unitFocus = remember { HashMap<Int, FocusRequester>() }
+            FocusNewRow(newUnit, units.size, unitFocus) { newUnit = null }
+            units.forEachIndexed { i, u ->
                 val ph = v.units.getOrNull(i)
                 fun setU(key: String, value: String) { form = f.withAt("units", i, js(key to value)) }
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -259,13 +264,15 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
                         val pad = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                         TextBox(u.str("${side}Amount"), { setU("${side}Amount", it) }, Modifier.weight(1f), decimal = true, bg = C.bg, contentPadding = pad)
                         DeltaBox(u.str("${side}Delta"), (if (side == "from") ph?.fromPlaceholder else ph?.toPlaceholder) ?: tr("auto"), { setU("${side}Delta", it) }, Modifier.weight(0.8f), bg = C.bg)
-                        TextBox(u.str("${side}Unit"), { setU("${side}Unit", it) }, Modifier.weight(1f), placeholder = if (side == "from") tr("slice") else tr("unit"), bg = C.bg, capitalize = false, contentPadding = pad)
+                        TextBox(u.str("${side}Unit"), { setU("${side}Unit", it) }, Modifier.weight(1f), placeholder = if (side == "from") tr("slice") else tr("unit"), bg = C.bg, capitalize = false, contentPadding = pad,
+                            focusRequester = if (side == "from") unitFocus.getOrPut(i) { FocusRequester() } else null)
                         if (side == "from") RoundIconButton(tr("Remove"), { event("removeUnit", i) }) { Text("×", color = C.text, fontSize = 20.sp) }
                         else Box(Modifier.size(40.dp))
                     }
                 }
             }
-            AddRow(tr("+ add unit"), { event("addUnit") })
+            // The cursor goes to the new unit's name ("slice"): its "1 ± 0" is filled in (Foods.jsx `pressable`).
+            AddRow(tr("+ add unit"), { newUnit = units.size; event("addUnit") })
             Muted("g/kg/mg/oz/lb and ml/l/cl/dl/tsp/tbsp/cup convert automatically.", size = 13.sp)
 
             CheckRow(f.bool("isMade"), tr("Made at a specific time (concoction)")) { set("isMade", it) }
@@ -275,17 +282,20 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
             }
 
             H3(tr("Components"))
-            val amountFocus = remember { HashMap<Int, FocusRequester>() }
-            f.objects("components").forEachIndexed { i, c ->
+            val components = f.objects("components")
+            val searchFocus = remember { HashMap<Int, FocusRequester>() }
+            FocusNewRow(newComponent, components.size, searchFocus) { newComponent = null }
+            components.forEachIndexed { i, c ->
                 ComponentCard(c, v.components.getOrNull(i), search, { event("component", listOf(i, it)) },
                     { key, value -> form = f.withAt("components", i, js(key to value)) }, { event("removeComponent", i) },
                     onCreate = { text ->
                         FoodStash.parents += StashedFood(route, f.str("name").trim(), f, extraShown, i)
                         core.go("/foods/new?in=${FoodStash.parents.size}${if (text.isNotEmpty()) "&name=${Uri.encode(text)}" else ""}")
                     },
-                    amountFocus = amountFocus.getOrPut(i) { FocusRequester() })
+                    searchFocus = searchFocus.getOrPut(i) { FocusRequester() })
             }
-            AddRow(tr("+ add component"), { event("addComponent") })
+            // The cursor goes to the new component's search box; its list is brought into view (FoodPicker).
+            AddRow(tr("+ add component"), { newComponent = components.size; event("addComponent") })
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Field(tr("Per amount"), Modifier.weight(1f)) { TextBox(f.str("amount"), { set("amount", it) }, placeholder = "1", decimal = true) }

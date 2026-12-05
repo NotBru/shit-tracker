@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -134,6 +135,7 @@ fun ConsumptionEditorSheet(core: Core, route: String, open: JsonObject, onClose:
         try { reply = core.get(ser, "consumptionEditor", js("consumption" to r.consumption, "form" to f)).copy(form = f) }
         catch (e: CancellationException) { throw e } catch (_: Exception) {}
     }
+    var newComponent by remember { mutableStateOf<Int?>(null) } // "+ add component": the row the cursor goes to
     val r = reply
     val f = form
     if (r == null || f == null) return
@@ -166,28 +168,15 @@ fun ConsumptionEditorSheet(core: Core, route: String, open: JsonObject, onClose:
             Field(tr("Attributes")) { AttributesEditor(f.pairs("attributes")) { set("attributes", it) } }
             H3(tr("Components"))
             val comps = f.objects("components")
+            val searchFocus = remember { HashMap<Int, FocusRequester>() }
+            FocusNewRow(newComponent, comps.size, searchFocus) { newComponent = null }
             comps.forEachIndexed { i, c ->
-                val cv = v.components.getOrNull(i)
-                fun setC(key: String, value: Any?) { form = f.withAt("components", i, js(key to value)) }
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FoodPicker(cv?.item, search, { event("component", listOf(i, it)) }, bg = C.bg)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-                        TextBox(c.str("amount"), { setC("amount", it) }, Modifier.weight(1f), placeholder = tr("amount"), decimal = true, bg = C.bg,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp))
-                        DeltaBox(c.str("amountDelta"), cv?.deltaPlaceholder ?: tr("auto"), { setC("amountDelta", it) }, Modifier.weight(0.8f), bg = C.bg)
-                        UnitCombo(cv?.units, c.str("unit"), { setC("unit", it) }, Modifier.weight(1f), bg = C.bg)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        EntryErrorChip(cv?.entryError ?: "", { setC("entryError", it) }, bg = C.bg)
-                        Box(Modifier.weight(1f)) { MacroText(cv?.macros) }
-                        RoundIconButton(tr("Remove"), { event("removeComponent", i) }) { Text("×", color = C.text, fontSize = 20.sp) }
-                    }
-                }
+                ComponentCard(c, v.components.getOrNull(i), search, { event("component", listOf(i, it)) },
+                    { key, value -> form = f.withAt("components", i, js(key to value)) }, { event("removeComponent", i) },
+                    searchFocus = searchFocus.getOrPut(i) { FocusRequester() })
             }
-            AddRow(tr("+ add component"), { event("addComponent") })
+            // The cursor goes to the new component's search box; its list is brought into view (FoodPicker).
+            AddRow(tr("+ add component"), { newComponent = comps.size; event("addComponent") })
             v.total?.let { Muted(it, size = 13.sp) }
         } else {
             Field(tr("Item")) {
