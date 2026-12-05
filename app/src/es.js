@@ -638,6 +638,7 @@ export default {
   '{n} day left': 'queda {n} día',
   '{n} days left': 'quedan {n} días',
   'goes today': 'se va hoy',
+  'saving…': 'guardando…',
   // The exercise tracker
   'Exercises': 'Ejercicios',
   'Exercise': 'Ejercicio',

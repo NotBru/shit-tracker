@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -60,12 +61,14 @@ import app.shittracker.get
 import app.shittracker.js
 import app.shittracker.jsOf
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -83,6 +86,19 @@ fun interface PicturePicker {
 private fun makeId(): String {
     val rnd = java.security.SecureRandom()
     return System.currentTimeMillis().toString(36).padStart(9, '0') + (1..8).joinToString("") { rnd.nextInt(36).toString(36) }
+}
+
+/**
+ * Notes being saved: Save closes the editor at once, and core.js saveNote waits for pictures still being shrunk (the
+ * web app may be busy syncing). Until the list has them, it shows them from here, "saving…" (Notes.jsx `saving`). Kept
+ * outside the screen, like the saves (`scope`): leaving and coming back still shows them.
+ */
+private object SavingNotes {
+    /** `base`: the note as it was opened (null if new): the list has the save once its row for `id` differs from it. */
+    class Saving(val id: String, val base: JsonObject?, val userId: JsonElement?, val tracker: String?, val row: NoteRow)
+    val list = mutableStateListOf<Saving>()
+    val scope = MainScope()
+    fun drop(s: Saving) { list.remove(s) }
 }
 
 /** core.js notePick's answer for one picture: `error` if it couldn't be read as one. */
@@ -127,19 +143,33 @@ private fun Picture(core: Core, pic: NotePic, modifier: Modifier = Modifier.size
 @Composable
 fun NotesScreen(view: NotesView?, core: Core, picker: PicturePicker, editing: JsonObject?, onEdit: (JsonObject?) -> Unit) {
     var viewing by remember { mutableStateOf<Pair<List<NotePic>, Int>?>(null) }
-    // Saves outlive the editor (it closes at once): their failures are told here.
+    // Saves outlive the editor (it closes at once) and the screen: their failures are told here, if it's still shown.
     val saving = rememberCoroutineScope()
     var failed by remember { mutableStateOf<Asking?>(null) }
+    // A save leaves SavingNotes once the list has it.
+    LaunchedEffect(view) {
+        val rows = view?.rows ?: return@LaunchedEffect
+        SavingNotes.list.removeAll { s -> rows.any { it.note["id"] == JsonPrimitive(s.id) && it.note != s.base } }
+    }
     Box(Modifier.fillMaxSize()) {
         ScreenFrame(tr("Temp notes"), view?.user, onBack = core::back) {
             if (view == null) return@ScreenFrame
             Muted(view.keep, size = 13.sp)
             AddRow(tr("+ add note"), { onEdit(view.new ?: js("userId" to view.userId, "text" to "", "pictures" to emptyList<String>(), "pictureNames" to emptyMap<String, String>())) })
-            for (row in view.rows) NoteCard(row, core, { onEdit(row.note) }, {
-                failed = Asking(tr("Delete this note?"), tr("Delete")) { saving.launch { runCatching { core.call("deleteNote", row.note) } } }
-            }) { i -> viewing = row.pics to i }
+            // Those being saved in place of their stored selves, new ones on top (the newest).
+            val tracker = (view.new?.get("tracker") as? JsonPrimitive)?.contentOrNull
+            val pending = SavingNotes.list.filter { it.userId == view.userId && it.tracker == tracker }.associateBy { it.id }
+            val stored = view.rows.mapNotNull { (it.note["id"] as? JsonPrimitive)?.contentOrNull }.toSet()
+            for (s in pending.values) if (s.base == null && s.id !in stored) NoteCard(s.row, core, null, null) {}
+            for (row in view.rows) {
+                val s = pending[(row.note["id"] as? JsonPrimitive)?.contentOrNull]
+                if (s != null) NoteCard(s.row, core, null, null) {}
+                else NoteCard(row, core, { onEdit(row.note) }, {
+                    failed = Asking(tr("Delete this note?"), tr("Delete")) { saving.launch { runCatching { core.call("deleteNote", row.note) } } }
+                }) { i -> viewing = row.pics to i }
+            }
         }
-        if (editing != null) NoteEditor(editing, view?.rows?.firstOrNull { it.note["id"] == editing["id"] }, core, picker, saving, { failed = Asking(it) },
+        if (editing != null) NoteEditor(editing, view?.rows?.firstOrNull { it.note["id"] == editing["id"] }, core, picker, { failed = Asking(it) },
             { onEdit(null) }) { pics, i -> viewing = pics to i }
         viewing?.let { (pics, at) -> Viewer(core, pics, at) { viewing = null } }
     }
@@ -148,8 +178,8 @@ fun NotesScreen(view: NotesView?, core: Core, picker: PicturePicker, editing: Js
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NoteCard(row: NoteRow, core: Core, onOpen: () -> Unit, onDelete: () -> Unit, onView: (Int) -> Unit) {
-    ListCard(onOpen, onDelete) {
+private fun NoteCard(row: NoteRow, core: Core, onOpen: (() -> Unit)?, onDelete: (() -> Unit)?, onView: (Int) -> Unit) {
+    ListCard(onOpen, onDelete, trashGap = onDelete == null) {
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(buildAnnotatedString {
                 append(row.`when`)
@@ -160,18 +190,19 @@ private fun NoteCard(row: NoteRow, core: Core, onOpen: () -> Unit, onDelete: () 
         val dim = Modifier.alpha(if (row.done) 0.55f else 1f)
         if (row.text.isNotEmpty()) Text(row.text, dim, color = C.text, fontSize = 16.sp)
         if (row.pics.isNotEmpty()) FlowRow(dim, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            row.pics.forEachIndexed { i, p -> Picture(core, p) { onView(i) } }
+            row.pics.forEachIndexed { i, p -> Picture(core, p, onClick = if (onOpen == null) null else ({ onView(i) })) }
         }
     }
 }
 
 /**
  * A note's text and pictures. A new one is stamped with the time it's saved; an edited one keeps its time. Save
- * closes it at once: the note is saved (and synced) behind, in `saving`; a failure is told with `onFailed`.
+ * closes it at once: the note is saved (and synced) behind, shown in the list meanwhile (SavingNotes); a failure is
+ * told with `onFailed`. A new note gets its id here, for the list to tell it once it's stored.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NoteEditor(note: JsonObject, row: NoteRow?, core: Core, picker: PicturePicker, saving: CoroutineScope, onFailed: (String) -> Unit,
+private fun NoteEditor(note: JsonObject, row: NoteRow?, core: Core, picker: PicturePicker, onFailed: (String) -> Unit,
                        onClose: () -> Unit, onView: (List<NotePic>, Int) -> Unit) {
     val isNew = note["id"] == null
     var text by remember(note) { mutableStateOf((note["text"] as? JsonPrimitive)?.contentOrNull ?: "") }
@@ -201,13 +232,23 @@ private fun NoteEditor(note: JsonObject, row: NoteRow?, core: Core, picker: Pict
     }
     fun save() {
         if (text.isBlank() && pics.isEmpty()) { ask = Asking(tr("Write something or add a picture.")); return }
-        val args = arrayOf(note, JsonPrimitive(text), JsonPrimitive(done), bridgeJson.encodeToJsonElement(ListSerializer(NotePic.serializer()), pics),
-            JsonPrimitive(System.currentTimeMillis()))
+        val at = System.currentTimeMillis()
+        val id = (note["id"] as? JsonPrimitive)?.contentOrNull ?: makeId()
+        val args = arrayOf(JsonObject(note + ("id" to JsonPrimitive(id))), JsonPrimitive(text), JsonPrimitive(done),
+            bridgeJson.encodeToJsonElement(ListSerializer(NotePic.serializer()), pics), JsonPrimitive(at))
+        val shown = SavingNotes.Saving(id, if (isNew) null else note, note["userId"], (note["tracker"] as? JsonPrimitive)?.contentOrNull, NoteRow(
+            note, row?.`when` ?: java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(at)), "",
+            done, tr("saving…"), text.trim(), pics,
+        ))
+        SavingNotes.list.add(shown)
         onClose()
         // Sent before anything else can run: closing the editor (or leaving the screen) can't drop it.
-        saving.launch(start = CoroutineStart.UNDISPATCHED) {
+        SavingNotes.scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val r = runCatching { core.get(SaveReply.serializer(), "saveNote", *args) }.getOrElse { SaveReply(alert = tr("Couldn't save the note: {error}", "error" to it.message)) }
             r.alert?.let(onFailed)
+            // The list drops it once it has the note; this, if it doesn't (nothing saved, or nothing changed).
+            delay(if (r.done) 2000 else 500)
+            SavingNotes.drop(shown)
         }
     }
     SheetOverlay(onClose) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import Dexie from 'dexie'
 import { db, getCurrentUser, makeId, NOTE_DAYS } from '../db'
@@ -11,6 +11,25 @@ import { t } from '../i18n'
 // expireNotes). Mostly for Claude's log-food skill, which reads them from the backup. `done: true` once taken care of
 // (logged, or nothing to log): set here or by the skill once it has logged a note, so it skips it next time.
 // Each tracker has its own: `tracker: 'exercise'` (food's have none, from before trackers); the skill reads food's.
+
+// Notes being saved: Save closes the editor at once, and the save waits for pictures still being shrunk (NoteEditor
+// save). Until then the list shows them from here, so a note is there as soon as it's saved. id -> {id, datetime, text,
+// done, pics: [{key, id?, blob?, name, pending?}], isNew, saved?, savedAt?}: `saved` once the save is done, then dropped
+// as the list has it.
+const saving = new Map()
+const savingListeners = new Set()
+function setSaving(id, entry) {
+  entry ? saving.set(id, entry) : saving.delete(id)
+  savingListeners.forEach((f) => f())
+}
+function useSaving() {
+  const [, bump] = useReducer((n) => n + 1, 0)
+  useEffect(() => {
+    savingListeners.add(bump)
+    return () => void savingListeners.delete(bump)
+  }, [])
+  return [...saving.values()]
+}
 
 /** An object URL for a Blob, revoked when it changes or the component goes. */
 function useObjectUrl(blob) {
@@ -80,8 +99,14 @@ export default function Notes({ add, tracker = 'food' }) {
     const user = await getCurrentUser()
     const notes = (await db.notes.where('[userId+datetime]').between([user.id, Dexie.minKey], [user.id, Dexie.maxKey]).reverse().toArray())
       .filter((n) => (n.tracker ?? 'food') === tracker)
-    return { user, notes }
+    return { user, notes, at: performance.now() }
   }, [tracker])
+  const pending = useSaving().filter((p) => p.userId === data?.user.id && (p.tracker ?? 'food') === tracker)
+  // A finished save leaves once the list has it: a new note there, or the list read since the save.
+  useEffect(() => {
+    if (!data) return
+    for (const p of pending) if (p.saved && (data.at > p.savedAt || (p.isNew && data.notes.some((n) => n.id === p.id)))) setSaving(p.id, null)
+  }, [data, pending.length, pending.filter((p) => p.saved).length])
   const [editing, setEditing] = useState(null)
   const [viewing, setViewing] = useState(null)
   const newNote = () => setEditing({ userId: data.user.id, text: '', pictures: [], pictureNames: {}, ...(tracker !== 'food' && { tracker }) })
@@ -95,33 +120,52 @@ export default function Notes({ add, tracker = 'food' }) {
   }, [add, data])
 
   if (!data) return null
+  // Those being saved in place of their stored selves, new ones on top (the newest).
+  const byId = new Map(pending.map((p) => [p.id, p]))
+  const rows = [
+    ...pending.filter((p) => p.isNew && !data.notes.some((n) => n.id === p.id)).map((p) => ({ p })),
+    ...data.notes.map((n) => (byId.has(n.id) ? { p: byId.get(n.id) } : { n })),
+  ]
   return (
     <Screen title={t('Temp notes')} subtitle={data.user.name}>
       <p className="muted small">{t("Deleted {n} days after they're made.", { n: NOTE_DAYS })}</p>
       <ul className="list">
         <li className="add" onClick={newNote}>{t('+ add note')}</li>
-        {data.notes.map((n) => (
-          <li key={n.id} className={`with-trash${n.done ? ' note-done' : ''}`} onClick={() => setEditing(n)}>
-            <div className="list-body">
-              <div className="list-main">
-                <span className="muted nowrap">{formatDateTime(n.datetime)}{n.done && <span className="done-mark"> · ✓ {t('done')}</span>}</span>
-                <span className="muted small nowrap">{leftText(n)}</span>
-              </div>
-              {n.text && <p className="note-text">{n.text}</p>}
-              {n.pictures?.length > 0 && (
-                <div className="note-pics">
-                  {n.pictures.map((id, i) => (
-                    <Picture key={id} id={id} name={n.pictureNames?.[id]} onClick={(e) => {
-                      e.stopPropagation()
-                      setViewing({ pics: n.pictures.map((id) => ({ id, name: n.pictureNames?.[id] })), at: i })
-                    }} />
-                  ))}
+        {rows.map(({ n, p }) => (p
+          ? (
+            <li key={p.id} className={`with-trash${p.done ? ' note-done' : ''}`}>
+              <div className="list-body">
+                <div className="list-main">
+                  <span className="muted nowrap">{formatDateTime(p.datetime)}{p.done && <span className="done-mark"> · ✓ {t('done')}</span>}</span>
+                  <span className="muted small nowrap">{t('saving…')}</span>
                 </div>
-              )}
-            </div>
-            <TrashButton onDelete={() => removeNote(n)} />
-          </li>
-        ))}
+                {p.text.trim() && <p className="note-text">{p.text.trim()}</p>}
+                {p.pics.length > 0 && <div className="note-pics">{p.pics.map((q) => <Picture key={q.key} id={q.id} blob={q.blob} name={q.name} pending={q.pending} />)}</div>}
+              </div>
+            </li>
+          )
+          : (
+            <li key={n.id} className={`with-trash${n.done ? ' note-done' : ''}`} onClick={() => setEditing(n)}>
+              <div className="list-body">
+                <div className="list-main">
+                  <span className="muted nowrap">{formatDateTime(n.datetime)}{n.done && <span className="done-mark"> · ✓ {t('done')}</span>}</span>
+                  <span className="muted small nowrap">{leftText(n)}</span>
+                </div>
+                {n.text && <p className="note-text">{n.text}</p>}
+                {n.pictures?.length > 0 && (
+                  <div className="note-pics">
+                    {n.pictures.map((id, i) => (
+                      <Picture key={id} id={id} name={n.pictureNames?.[id]} onClick={(e) => {
+                        e.stopPropagation()
+                        setViewing({ pics: n.pictures.map((id) => ({ id, name: n.pictureNames?.[id] })), at: i })
+                      }} />
+                    ))}
+                  </div>
+                )}
+              </div>
+              <TrashButton onDelete={() => removeNote(n)} />
+            </li>
+          )))}
       </ul>
       {editing && <NoteEditor note={editing} onView={setViewing} onClose={() => setEditing(null)} />}
       {viewing && <Viewer {...viewing} onClose={() => setViewing(null)} />}
@@ -177,23 +221,41 @@ function NoteEditor({ note, onView, onClose }) {
     })
   }
 
-  // Closes at once: the note is saved (and synced) behind it, once its pictures are shrunk.
+  // Closes at once: the note is saved (and synced) behind it, once its pictures are shrunk. Meanwhile the list shows it
+  // (`saving`). A new note gets its id here, for the list to tell it once it's stored.
   function save() {
     if (!text.trim() && !pics.length) return alert(t('Write something or add a picture.'))
-    const at = new Date().toISOString()
+    const id = note.id ?? makeId()
+    const datetime = note.datetime ?? new Date().toISOString()
     const shrunk = shrinking.current
+    let entry = { id, userId: note.userId, tracker: note.tracker, datetime, text, done, pics, isNew: !note.id }
+    const update = (e) => setSaving(id, (entry = { ...entry, ...e }))
+    update({})
     onClose()
     ;(async () => {
       const ready = []
       const failed = []
       for (const p of pics) {
         if (!p.pending) ready.push(p)
-        else await shrunk.get(p.key).then((blob) => ready.push({ key: p.key, name: p.name, blob }), (e) => failed.push(e.message))
+        else {
+          await shrunk.get(p.key).then((blob) => ready.push({ key: p.key, name: p.name, blob }), (e) => failed.push(e.message))
+          update({ pics: entry.pics.flatMap((q) => (q.key !== p.key ? [q] : ready.at(-1)?.key === p.key ? [ready.at(-1)] : [])) })
+        }
       }
-      if (!text.trim() && !ready.length) return alert(failed.join('\n'))
-      await saveNote({ ...note, datetime: note.datetime ?? at }, text, done, ready)
+      if (!text.trim() && !ready.length) {
+        setSaving(id, null)
+        return alert(failed.join('\n'))
+      }
+      await saveNote({ ...note, id, datetime }, text, done, ready)
+      update({ saved: true, savedAt: performance.now() })
+      // The list drops it once it has the note; this, if it never reads again (a save that changed nothing).
+      const mine = entry
+      setTimeout(() => saving.get(id) === mine && setSaving(id, null), 2000)
       if (failed.length) alert(failed.join('\n'))
-    })().catch((e) => alert(t("Couldn't save the note: {error}", { error: e.message })))
+    })().catch((e) => {
+      setSaving(id, null)
+      alert(t("Couldn't save the note: {error}", { error: e.message }))
+    })
   }
 
   async function remove() {
