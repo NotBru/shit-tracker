@@ -28,6 +28,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 | 2026-12-05 | [Temp notes: a saved note is in the list at once ("saving…")](2026-12-05-notes-in-list-at-once.md) | accepted |
 | 2026-12-05 | [Android: the Camera button asks for the back camera](2026-12-05-android-back-camera.md) | accepted |
 | 2026-12-05 | [Android: "+ add unit", "+ measurement", "+ add component" put the cursor in the new row](2026-12-05-android-add-row-cursor.md) | accepted |
+| 2026-12-05 | [Exercise databases: gym, calisthenics, cardio](2026-12-05-exercise-databases.md) | proposed |
 | 2026-12-05 | [Android 0.2.12: trackers, action buttons, 🗑 on lists, the exercise tracker, the secret's QR, nutrients' ±](2026-12-05-android-port-0.2.12.md) | accepted |
 | 2026-12-04 | [Exercise tracker: exercises, sets, targets with formulas](2026-12-04-exercise-tracker.md) | accepted |
 | 2026-12-04 | [A trash button on every list entry](2026-12-04-list-trash.md) | accepted |
