@@ -22,8 +22,16 @@ const MEASURES = new Set([...Object.keys(BUILTIN_UNITS), 's', 'sec', 'min', 'h',
   'in', 'yd', '%', 'bpm', 'kcal', 'kj', 'w', 'km/h', 'm/s', 'mph', 'rpm', '°'])
 export const isMeasure = (unit) => MEASURES.has(String(unit ?? '').trim().toLowerCase())
 
-/** The default Δ of a set editor's row (setRows) typed as `text` (blank Δ box): from the digits for measures and effort, else 0. */
-export const autoDelta = (text, row) => (row.measure || isMeasure(row.unit) ? deltaFromInput(text) : (normalizeNumber(text) === '' ? NaN : 0))
+/**
+ * The default Δ of a set editor's row (setRows) typed as `text` (blank Δ box): from the digits for measures and effort,
+ * else 0. An effort at failure (RIR 0, RPE 10: no reps left) is exact.
+ */
+export function autoDelta(text, row) {
+  const s = normalizeNumber(text)
+  if (s !== '' && row.effort && Number(s) === FAILURE[row.effort]) return 0
+  return row.measure || isMeasure(row.unit) ? deltaFromInput(text) : (s === '' ? NaN : 0)
+}
+const FAILURE = { rir: 0, rpe: 10 }
 
 /** A value as typed: {value, text, delta, auto}; null when blank. Throws on what isn't a number. */
 function reading(text, deltaText, row) {
@@ -256,7 +264,7 @@ export function setTexts(set) {
 /** The rows of a set's editor for an exercise: its fields, then effort. */
 export const setRows = (ex) => [
   ...ex.fields.map((f) => ({ key: f.key, label: f.name, unit: f.unit })),
-  ...(ex.effort ? [{ key: 'effort', label: EFFORTS[ex.effort], unit: '', measure: true, hint: ex.effort === 'rir' ? t('reps in reserve') : t('0–10') }] : []),
+  ...(ex.effort ? [{ key: 'effort', label: EFFORTS[ex.effort], unit: '', measure: true, effort: ex.effort, hint: ex.effort === 'rir' ? t('reps in reserve') : t('0–10') }] : []),
 ]
 
 /** A set's values from the editor's texts (throws an Error to show, on what isn't a number). */

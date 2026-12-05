@@ -178,7 +178,7 @@ the exercise (negatives allowed), effort ± Δ if the exercise has it; one entry
 formulas' results. Each row: ↻+ (a plus inside a looping arrow): a new set of that exercise, now, its values copied,
 open to edit. Editor "New set" / "Edit set": time, exercise (the user's own, searched; + new exercise), values (the
 exercise's last set as hints). Default Δ: counted units (reps: anything but a measure) exact; measures (kg, s, km…)
-from the digits.
+and effort from the digits, but effort at failure (RIR 0, RPE 10) exact.
 
 ### Exercises screen
 
