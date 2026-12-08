@@ -39,6 +39,7 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too).
   clear them), each opening its list to their left (one per row) or doing its one thing.
 - Body measurements: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body measurements screen.
 - Exercise: no dashboard yet. +: sets, targets, temp notes, exercises (each -> its screen's new one); ✎: the same (-> their screens).
+  Bottom left, session: ▶ asks the session's name and starts it; while it runs, ■ (its name beside it) stops it.
 - Food:
 - Dashboard first, showing in colorful plain text how much has been eaten in the selected time window. Time windows are changed by swiping left/right on a header for the dashboard, which shows the selected time window. Options: daily, last 7 days, last 30 days. Daily has day arrows and a "Today" button, up to tomorrow. Longer windows show per-day averages. If set up, show whether the target is being reached: a gauge or progress bar per nutrient, tinted below min, within range and above max. The error range is a hatched band, and a target only counts as reached if the whole range is within it. Hovering a bar shows the amount under the cursor. Bars: slim rows; every number is a note at its place on the bar: the value and its range's ends above, the target's min and max below, each lane on one line, the notes a minimum distance apart (never overlapping); without a target, a grey bar on the same scale.
 - Energy pie (switch): the dashboard's first tile, only the pie, square, as wide as a bar (or a whole number of
@@ -176,10 +177,11 @@ A new note doesn't open the keyboard on a phone. Save closes it at once, even wi
 
 ### Sets screen (exercise)
 
-Like the consumptions screen: a day's sets, newest first, day arrows. A set: time, exercise, a value ± Δ per field of
-the exercise (negatives allowed), effort ± Δ if the exercise has it; one entry per set. Rows show the values and the
-formulas' results. Each row: ↻+ (a plus inside a looping arrow): a new set of that exercise, now, its values copied,
-open to edit. Editor "New set" / "Edit set": time, exercise (the user's own and the reference databases', searched; + new exercise), values (the
+A day's sets, day arrows. A set: time, exercise, a value ± Δ per field of the exercise (negatives allowed), effort ± Δ
+if the exercise has it. A set is in the session whose start to end holds its time. Grouped by session (name, start–end;
+"No session"), then exercise (with its attributes), then the same values ("weight: 16 kg, reps: 6"), each newest
+first; a circle per set (tapped: edit it, delete there), and ↻+ (a plus inside a looping arrow): a new set like them,
+now, open to edit. Editor "New set" / "Edit set": time, exercise (the user's own and the reference databases', searched; + new exercise), values (the
 exercise's last set as hints; a reference exercise's added weight starts at 0). Default Δ: counted units (reps: anything but a measure) exact; measures (kg, s, km…)
 and effort from the digits, but effort at failure (RIR 0, RPE 10) exact.
 

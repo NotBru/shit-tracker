@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-08 | [Exercise sessions; the Sets screen grouped by session, exercise and values (Android 0.2.14)](2026-12-08-exercise-sessions.md) | accepted |
 | 2026-12-08 | [Sheets on a phone: over what's visible, buttons always in sight; `npm run check:layout`](2026-12-08-sheets-keyboard.md) | accepted |
 | 2026-12-08 | [Exercise databases built: gym, calisthenics, cardio; Android 0.2.13](2026-12-08-exercise-databases-built.md) | accepted |
 | 2026-12-08 | [log-food skill: no close match means looking it up, not a stand-in at ε 20 %](2026-12-08-log-food-look-up-no-default-eps.md) | accepted |

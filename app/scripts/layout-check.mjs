@@ -25,6 +25,10 @@ const SHEETS = [
   ['new food target', '/#/targets?new', async () => {}],
   ['new consumption', '/#/consumptions?new', async () => {}],
   ['new body measurement', '/#/body?new', async () => {}],
+  ['new session', '/', async (p) => {
+    await p.evaluate(async () => (await import('/src/db.js')).setTracker('exercise'))
+    await p.click('.session-bar button')
+  }],
 ]
 
 const measure = (p) => p.evaluate(() => {
@@ -60,8 +64,8 @@ for (const phone of PHONES) {
     p.on('pageerror', (e) => problems.push(`${label}: page error ${e.message}`))
     p.on('dialog', (d) => d.dismiss())
     await p.goto(base + path)
-    await p.waitForSelector('.sheet', { timeout: 15000 }).catch(() => {})
-    if (!(await p.$('.sheet'))) await p.waitForSelector('ul.list', { timeout: 15000 })
+    await p.waitForSelector('.sheet, ul.list, .home-main', { timeout: 15000 })
+    await p.waitForTimeout(300)
     await open(p)
     await p.waitForSelector('.sheet')
     await p.waitForTimeout(300)

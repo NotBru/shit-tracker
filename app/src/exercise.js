@@ -336,6 +336,65 @@ export async function saveSet(set, { exercise, texts, datetime }) {
   return null
 }
 
+// --- Sessions ----------------------------------------------------------------------------
+// A session: a name and a start; stopped, an end too. A set is in the session whose start..end holds its time (a
+// running one: from its start on). See design.md (Homescreen: exercise; Sets screen).
+
+const sessionsOf = (userId, until = Dexie.maxKey) => db.sessions.where('[userId+start]').between([userId, Dexie.minKey], [userId, until], true, true)
+
+/** The user's running session, or null. */
+export async function runningSession(userId) {
+  const last = await sessionsOf(userId).last()
+  return last && !last.end ? last : null
+}
+
+/** Starts a session (stopping one running). */
+export async function startSession(userId, name) {
+  const now = new Date().toISOString()
+  await db.transaction('rw', db.sessions, async () => {
+    const running = await runningSession(userId)
+    if (running) await db.sessions.update(running.id, { end: now })
+    await db.sessions.add({ userId, name: name.trim(), start: now, end: null })
+  })
+}
+
+export const stopSession = (session) => db.sessions.update(session.id, { end: new Date().toISOString() })
+
+/** The user's sessions overlapping start..end (Dates). */
+export async function sessionsBetween(userId, start, end) {
+  const list = await sessionsOf(userId, end.toISOString()).toArray()
+  return list.filter((x) => !x.end || x.end > start.toISOString())
+}
+
+/** A session's name, "Session" if it has none. */
+export const sessionName = (session) => session.name || t('Session')
+
+/** "weight per dumbbell: 16 kg, reps: 6, RIR: 2": a set's values as typed, named. */
+export function valuesText(ex, set) {
+  if (!ex) return ''
+  const v = set.values ?? {}
+  return setRows(ex).filter((r) => v[r.key])
+    .map((r) => `${r.label}: ${v[r.key].text}${v[r.key].auto ? '' : ` ±${v[r.key].delta}`} ${r.unit}`.trim()).join(', ')
+}
+
+/**
+ * A day's sets (newest first) grouped: by session (null: in none), then exercise, then the same values; each group
+ * in order of its newest set. [{session, exercises: [{exerciseId, exercise, groups: [{text, sets}]}]}].
+ */
+export function groupSets(sets, sessions, byId) {
+  const sessionOf = (s) => sessions.find((x) => x.start <= s.datetime && (!x.end || s.datetime < x.end)) ?? null
+  const find = (list, test, make) => list.find(test) ?? (list.push(make()), list.at(-1))
+  const out = []
+  for (const s of sets) {
+    const session = sessionOf(s)
+    const g = find(out, (x) => x.session === session, () => ({ session, exercises: [] }))
+    const e = find(g.exercises, (x) => x.exerciseId === s.exerciseId, () => ({ exerciseId: s.exerciseId, exercise: byId.get(s.exerciseId) ?? null, groups: [] }))
+    const text = valuesText(e.exercise, s)
+    find(e.groups, (x) => x.text === text, () => ({ text, sets: [] })).sets.push(s)
+  }
+  return out
+}
+
 // --- Targets -----------------------------------------------------------------------------
 
 export const WINDOWS = { day: 'today', week: 'last 7 days' }

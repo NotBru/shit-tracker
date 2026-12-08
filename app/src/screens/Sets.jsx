@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getConfig, getCurrentUser } from '../db'
 import { addDays, dayBounds, prettyDay, toLocalInput, today } from '../time'
-import { autoDelta, exerciseLabel, loadExercises, loadWeighIns, readSet, resultText, saveSet, setRows, setText, setTexts, setValues, withDefaults } from '../exercise'
-import { Chevron, DateTimeInput, DeltaInput, Field, Screen, TrashButton, enterSaves, replace, useToday } from '../components'
+import { autoDelta, exerciseLabel, groupSets, loadExercises, loadWeighIns, readSet, resultText, saveSet, sessionName, sessionsBetween, setRows, setTexts, setValues, withDefaults } from '../exercise'
+import { Chevron, DateTimeInput, DeltaInput, Field, Screen, enterSaves, replace, useToday } from '../components'
 import { ExerciseEditor, ExercisePicker } from './Exercises'
 import { t } from '../i18n'
 
-// A day's sets, newest first (design.md, Sets screen): like the consumptions screen. Each row's ↻+ starts a new set
-// of the same, now, with its values, to edit.
+// A day's sets (design.md, Sets screen), grouped by session, then exercise, then the same values, newest first: a
+// circle per set (tapped: edit it), and ↻+, a new set of the same, now, with its values, to edit.
 
 /** ↻+: a plus inside a looping arrow. */
 function AgainIcon() {
@@ -31,7 +31,8 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
     const sets = await db.sets.where('[userId+datetime]').between([user.id, start.toISOString()], [user.id, end.toISOString()], true, false)
       .reverse().toArray()
     const { list: exercises, byId } = await loadExercises(config)
-    return { day, config, user, sets, exercises, byId, weighIns: await loadWeighIns(user.id) }
+    const sessions = await sessionsBetween(user.id, start, end)
+    return { day, config, user, sets, sessions, exercises, byId, weighIns: await loadWeighIns(user.id) }
   }, [dayParam, todayDay])
 
   // A new set: now if the day shown is today, else that day at noon (as consumptions).
@@ -50,7 +51,7 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
   }, [add, data])
 
   if (!data) return null
-  const { day, sets, exercises, byId, weighIns } = data
+  const { day, sets, sessions, exercises, byId, weighIns } = data
   const setDay = (d) => replace(`/sets?day=${d}`)
 
   return (
@@ -63,30 +64,42 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
       </div>
       <ul className="list">
         <li className="add" onClick={() => setEditing(newSet())}>{t('+ add set')}</li>
-        {sets.map((s) => {
-          const ex = byId.get(s.exerciseId)
-          const text = setText(ex, s, setValues(ex, s, weighIns))
-          return (
-            <li key={s.id} className="with-trash" onClick={() => setEditing(s)}>
-              <div className="list-body">
-                <div className="list-main">
-                  <span>{ex ? exerciseLabel(ex) : t('(deleted exercise)')}</span>
-                  <span className="muted nowrap">{toLocalInput(new Date(s.datetime)).slice(11)}</span>
-                </div>
-                <span>{text.main}</span>
-                {text.formulas && <span className="muted small">{text.formulas}</span>}
-              </div>
-              <button className="icon trash" aria-label={t('Again')} title={t('Again: a new set like this one, now')}
-                onClick={(e) => { e.stopPropagation(); setEditing({ ...newSet(s), datetime: new Date().toISOString() }) }}><AgainIcon /></button>
-              <TrashButton onDelete={() => removeSet(s)} />
-            </li>
-          )
-        })}
       </ul>
+      {groupSets(sets, sessions, byId).map(({ session, exercises: done }) => (
+        <section key={session?.id ?? 'none'} className="session">
+          <h3 className="session-head">
+            <span>{session ? sessionName(session) : t('No session')}</span>
+            {session && <span className="muted small">{timeOf(session.start)}–{session.end ? timeOf(session.end) : t('now')}</span>}
+          </h3>
+          <ul className="list">
+            {done.map(({ exerciseId, exercise, groups }) => (
+              <li key={exerciseId} className="set-exercise">
+                <span className="list-main">{exercise ? exerciseLabel(exercise) : t('(deleted exercise)')}</span>
+                {groups.map(({ text, sets: same }) => (
+                  <div key={text} className="set-group">
+                    <span className="set-values">{text}</span>
+                    <span className="set-dots">
+                      {same.map((s) => (
+                        <button key={s.id} className="set-dot" onClick={() => setEditing(s)} aria-label={t('Edit set at {time}', { time: timeOf(s.datetime) })}
+                          title={timeOf(s.datetime)}><span /></button>
+                      ))}
+                    </span>
+                    <button className="icon trash" aria-label={t('Again')} title={t('Again: a new set like this one, now')}
+                      onClick={() => setEditing({ ...newSet(same[0]), datetime: new Date().toISOString() })}><AgainIcon /></button>
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       {editing && <SetEditor set={editing} exercises={exercises} byId={byId} weighIns={weighIns} onClose={() => setEditing(null)} />}
     </Screen>
   )
 }
+
+/** "13:40". */
+const timeOf = (iso) => toLocalInput(new Date(iso)).slice(11)
 
 /** Deletes a set, once confirmed: whether it did. */
 async function removeSet(set) {
