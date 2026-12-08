@@ -24,7 +24,8 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
-| 2026-12-08 | [Money: buckets, their history, shared buckets](2026-12-08-money.md) | accepted |
+| 2026-12-08 | [Shared buckets: people's keys, a secret from everyone's shares, who owes whom](2026-12-08-shared-buckets.md) | accepted |
+| 2026-12-08 | [Money: buckets, their history, shared buckets](2026-12-08-money.md) | accepted; shared buckets superseded by [shared-buckets](2026-12-08-shared-buckets.md) |
 | 2026-12-08 | [Exercise dashboard: last two sessions compared, trend folded](2026-12-08-exercise-dashboard.md) | accepted |
 | 2026-12-08 | [Queued TODOs: explore on a phone, fat and carbs' colours, sets' timeline (Android 0.2.16, 0.2.17)](2026-12-08-queued-todos.md) | accepted |
 | 2026-12-08 | [Sessions: a form with start and end, a screen under + and ✎ (Android 0.2.15)](2026-12-08-sessions-screen.md) | accepted |

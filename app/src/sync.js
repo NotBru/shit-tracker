@@ -52,6 +52,7 @@ function uses(t, r) {
         : t === 'exTargets' ? [`users:${r.userId}`, ...(r.exercises ?? []).map((e) => `exercises:${e.exerciseId}`)]
           : t === 'money' ? [`buckets:${r.bucketId}`]
             : t === 'buckets' ? (r.owners ?? []).map((u) => `users:${u}`)
+              : t === 'people' ? [`users:${r.userId}`]
       : t === 'items' ? (r.components ?? []).map((c) => `items:${c.itemId}`) : []
   return refs.filter((k) => k.split(':').length === 2)
 }

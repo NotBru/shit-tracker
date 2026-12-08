@@ -248,6 +248,18 @@ version(20).stores({ sessions: 'id, [userId+start]' })
 // label, amount, unit}), cancels (an entry's id) }. Rows are only ever added (a synced one is cancelled, not deleted).
 version(21).stores({ buckets: 'id', money: 'id, [bucketId+datetime]' })
 
+// v22: shared buckets by people's keys (docs/execution/2026-12-08-shared-buckets.md): people, each user's whitelist
+// { id, userId, key (their public key), name }; buckets' shared becomes { members [{key, name, userId (one of ours)}],
+// shares {key: share} (each other member's), past [secrets] } (a bucket shared the old way, by a link, stops being);
+// buckets get archived and gone (deleted by everyone: kept so an invitation can't bring it back); money's by is a
+// person (one of ours: a user id; else a key), and entries get kind ('give', 'pay', 'confirm', 'delete'; amount 0,
+// value), to, of, among (whom it's split among) and pooled (given to the bucket).
+version(22).stores({ people: 'id, userId' }).upgrade(async (tx) => {
+  const ids = new Map((await tx.table('users').toArray()).map((u) => [u.name, u.id]))
+  await tx.table('money').toCollection().modify((e) => { if (ids.has(e.by)) e.by = ids.get(e.by) })
+  await tx.table('buckets').toCollection().modify((b) => { if (b.shared?.secret) b.shared = null })
+})
+
 defineSchema(db)
 
 // Until 2026-12-03 the app was food-tracker, and so was its database (docs/execution/2026-12-03-rename-stored-names.md):
@@ -275,7 +287,7 @@ db.on('ready', async () => {
 })
 
 // The synced tables: exported, backed up, merged.
-export const TABLES = [...V16_TABLES, 'notes', 'exercises', 'sets', 'exTargets', 'sessions', 'buckets', 'money']
+export const TABLES = [...V16_TABLES, 'notes', 'exercises', 'sets', 'exTargets', 'sessions', 'buckets', 'money', 'people']
 // Tables whose rows have an `id` (config's are keyed by name).
 const ID_TABLES = TABLES.filter((t) => t !== 'config')
 
@@ -311,6 +323,7 @@ export function randomIds(tables) {
     exTargets: rows('exTargets', user),
     sessions: rows('sessions', user),
     buckets: rows('buckets', (b) => ({ owners: (b.owners ?? []).map((u) => ref('users', u)) })),
+    people: rows('people', user),
     config: (tables.config ?? []).map((r) => (r.key === 'currentUser' ? { ...r, value: ref('users', r.value) } : r)),
   }
 }
@@ -433,7 +446,7 @@ export function setCurrentUser(id) {
  * share of money buckets (a bucket they alone own goes, with its history). The last user can't be deleted.
  */
 export async function deleteUser(id) {
-  await db.transaction('rw', [db.users, db.logs, db.targets, db.weights, db.notes, db.sets, db.exTargets, db.sessions, db.buckets, db.money, db.config], async () => {
+  await db.transaction('rw', [db.users, db.logs, db.targets, db.weights, db.notes, db.sets, db.exTargets, db.sessions, db.buckets, db.money, db.people, db.config], async () => {
     if ((await db.users.count()) <= 1) throw new Error(t("The last user can't be deleted."))
     await db.logs.where('userId').equals(id).delete()
     await db.targets.where('userId').equals(id).delete()
@@ -442,6 +455,7 @@ export async function deleteUser(id) {
     await db.sets.where('[userId+datetime]').between([id, Dexie.minKey], [id, Dexie.maxKey]).delete()
     await db.exTargets.where('userId').equals(id).delete()
     await db.sessions.where('[userId+start]').between([id, Dexie.minKey], [id, Dexie.maxKey]).delete()
+    await db.people.where('userId').equals(id).delete()
     for (const b of await db.buckets.toArray()) {
       if (!b.owners?.includes(id)) continue
       const owners = b.owners.filter((u) => u !== id)
@@ -594,13 +608,14 @@ export function searchText(item) {
 // JSON has no NaN, so it is encoded as null and decoded back on import.
 
 // v8: random ids (randomIds). v9: temp notes, v10: the exercise tracker (older apps can't hold them, so they're told
-// to update). v11: the money tracker's tables. A backup without money rows is still written as v10 (the same, less
-// those tables), so apps from before them keep syncing; with some, as v11, which those apps refuse rather than upload
-// it without them (the others would read that as the money deleted).
-export const FORMAT = 11
+// to update). v11: the money tracker's tables; v12: people (shared buckets' whitelist). A backup is written in the
+// oldest format that holds it: without money rows, v10 (the same, less those tables), so apps from before them keep
+// syncing; with some, v11, which those apps refuse rather than upload it without them (the others would read that as
+// the money deleted); with people, v12, likewise.
+export const FORMAT = 12
 export const FORMAT_BEFORE_MONEY = 10
-/** The format an export of `tables` is written in (FORMAT_BEFORE_MONEY while there's no money in it). */
-export const formatFor = (tables) => (tables.buckets?.length || tables.money?.length ? FORMAT : FORMAT_BEFORE_MONEY)
+/** The format an export of `tables` is written in (the oldest that holds what's in it). */
+export const formatFor = (tables) => (tables.people?.length ? FORMAT : tables.buckets?.length || tables.money?.length ? 11 : FORMAT_BEFORE_MONEY)
 
 export async function exportAll() {
   const data = { app: 'shit-tracker', version: FORMAT, exportedAt: new Date().toISOString(), tables: {} }
@@ -747,6 +762,7 @@ export function mergeTables(cur, inc) {
     // Money: rows are only ever added, under ids made once: the same id is the same row (already here).
     buckets: byIdUnion(cur.buckets, (inc.buckets ?? []).map((b) => ({ ...b, owners: (b.owners ?? []).map((u) => userIds.get(u) ?? u) }))),
     money: byIdUnion(cur.money, inc.money),
+    people: byIdUnion(cur.people, (inc.people ?? []).map((r) => ({ ...r, userId: userIds.get(r.userId) ?? r.userId }))),
     config: cur.config,
   }
 }

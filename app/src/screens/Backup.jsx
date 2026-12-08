@@ -81,7 +81,7 @@ export function SyncStatus() {
   )
 }
 
-const TABLES_EN = { users: 'User', items: 'Food', logs: 'Consumption', targets: 'Target', weights: 'Body measurements', notes: 'Temp note', buckets: 'Money bucket', money: 'Money movement', config: 'Settings' }
+const TABLES_EN = { users: 'User', items: 'Food', logs: 'Consumption', targets: 'Target', weights: 'Body measurements', notes: 'Temp note', buckets: 'Money bucket', money: 'Money movement', people: 'Person you share with', config: 'Settings' }
 /** A table's name, in the app's language. */
 export const TABLE_NAMES = new Proxy(TABLES_EN, { get: (o, k) => (k in o ? t(o[k]) : undefined) })
 

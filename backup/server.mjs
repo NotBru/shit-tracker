@@ -10,8 +10,8 @@
 //   node server.mjs list            unused codes, and keys with their name, size and last upload
 //   node server.mjs remove <key>    delete a key and its blob (a prefix of the key is enough)
 //
-// A registered key can also register more keys, for the money tracker's shared buckets (each synced under a secret of
-// its own, which the people sharing it hold): POST /backup/keys with { key, sponsor } signed by both. A sponsored key
+// A registered key can also register more keys, for the money tracker's shared buckets and the channels between the
+// people sharing them (each synced under a secret of its own, which those people hold): POST /backup/keys with { key, sponsor } signed by both. A sponsored key
 // is a backup like any other, but can't sponsor; a key sponsors at most MAX_SPONSORED.
 //
 // A key can be swapped for a new one (a new secret, if the old one leaked): POST /backup/<old>/<new> with the backup

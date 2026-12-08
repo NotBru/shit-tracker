@@ -44,7 +44,8 @@ Trackers: exercise, body, food, money.
   attribute's (fields, effort, formulas) average and max, no errors (one session: against itself); its trend, folded
   at first: an attribute's average and max per session, the span on a slider. A session: one of the user's, or a day's
   sets outside any. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
-- Money: buckets, the last used first, each its balance per currency; + add bucket. Bottom right: +/− (money in or
+- Money: buckets, the last used first, each its balance per currency; + add bucket; people you share with; archived
+  ones, folded. Bottom right: +/− (money in or
   out of a bucket; out, maybe a food bought and how much of it) above ⇄ (moving money between buckets, maybe changing
   currency: both amounts, or one and a price, "1 USD = 1200 ARS", either way round).
 - Food:
@@ -219,8 +220,13 @@ A bucket: name, currencies (free codes: ARS, USD…; no rates), owners (one or m
 its history, newest first, each a delta to the bucket (who, when, note; a move's other bucket; a food bought, with its
 price per unit). ✕ cancels one (a move: both sides): if nobody else can have it yet (not synced), it's gone; else an
 entry reversing it is added and both stay, struck through. Amounts: "1.500" and "1,500" are 1500, "18,5" 18.5.
-✎: name, currencies, owners, delete, share. Shared: a link (and QR) with a secret derived from the backup's: whoever
-holds it sees and adds to that bucket only, synced through the backup server; the bucket shows each person's net.
+✎: name, currencies, owners, shared with, archive, delete. Shared: with people from the user's list (their keys, added
+by their link or QR; the user's own on People you share with), taken in at once by whoever has the sharer on theirs;
+anyone in it adds more of theirs, nobody leaves. Its secret is made of a share from each person (from their backup's
+secret); it syncs through the backup server, nothing else of anyone's. Deleted once everyone in it has asked.
+Several people: what's whose. Money put in is the putter's, unless given to the bucket (then everyone's alike; or
+later: Give to the bucket); moved out to one's own bucket, the taker's; spending, everyone's alike, whoever wrote it.
+Who owes whom: the payments that even it up, per currency; the payer marks one paid, it counts once the payee confirms.
 
 ### Exercise targets screen
 

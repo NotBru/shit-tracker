@@ -3,16 +3,19 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getCurrentUser, itemLabel } from '../db'
 import { loadContext } from '../calc'
 import {
-  addEntry, addTransfer, bucketForm, cancelEntry, joinLink, joinShared, loadBucket, loadBuckets, money,
-  parseAmount, peekShared, removeBucket, saveBucket, shareBucket, shownBalances, signedMoney, syncBucket, syncShared, unitPrice,
+  addEntry, addGift, addPayment, addPerson, addTransfer, askToDelete, bucketForm, cancelEntry, confirmPayment, deleteAsks,
+  live, loadBucket, loadBuckets, memberIds, money, parseAmount, removeBucket, removePerson, saveBucket, setArchived,
+  settlement, shownBalances, signedMoney, standings, unitPrice,
 } from '../money'
+import { isShared, myPersonLink, syncShared, waiting } from '../moneyShare'
 import { toLocalInput } from '../time'
 import { DateTimeInput, Field, ItemPicker, Screen, enterSaves, go, replace } from '../components'
 import { Qr } from './Backup'
-import { plural, t } from '../i18n'
+import { t } from '../i18n'
 
-// The money tracker's screens (money.js): the homescreen's buckets, + / − and moving money (sheets), a bucket's
-// history (and its editor, sharing), and joining a bucket someone shared.
+// The money tracker's screens (money.js, moneyShare.js): the homescreen's buckets, + / − and moving money (sheets), a
+// bucket's history, whose is what and who owes whom (and its editor: sharing, archiving, deleting), and the people the
+// user shares buckets with.
 
 const SYNC_EVERY = 20000
 
@@ -30,25 +33,34 @@ function useSharedSync(on = true) {
 export function BucketList() {
   const data = useLiveQuery(async () => {
     const user = await getCurrentUser()
-    return { user, list: await loadBuckets(user.id) }
+    return { user, list: await loadBuckets(user.id), archived: await loadBuckets(user.id, { archived: true }) }
   })
   const [editing, setEditing] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
   useSharedSync()
   if (!data) return null
+  const card = ({ bucket, entries }) => (
+    <button key={bucket.id} className="bucket-card" onClick={() => go(`/bucket/${bucket.id}`)}>
+      <span className="bucket-name">{bucket.name || '…'}{isShared(bucket) && <span className="tag">{t('shared')}</span>}</span>
+      <span className="bucket-balances">
+        {shownBalances(bucket, entries).map(([c, v]) => <span key={c} className={v < 0 ? 'neg' : ''}><b>{money(v)}</b> {c}</span>)}
+      </span>
+    </button>
+  )
   return (
     <div className="money-home">
-      {data.list.map(({ bucket, entries }) => (
-        <button key={bucket.id} className="bucket-card" onClick={() => go(`/bucket/${bucket.id}`)}>
-          <span className="bucket-name">{bucket.name}{bucket.shared && <span className="tag">{t('shared')}</span>}</span>
-          <span className="bucket-balances">
-            {shownBalances(bucket, entries).map(([c, v]) => <span key={c} className={v < 0 ? 'neg' : ''}><b>{money(v)}</b> {c}</span>)}
-          </span>
-        </button>
-      ))}
+      {data.list.map(card)}
       <ul className="list">
         <li className="add" onClick={() => setEditing(true)}>{t('+ add bucket')}</li>
+        <li className="link" onClick={() => go('/people')}>{t('People you share with')}</li>
+        {data.archived.length > 0 && (
+          <li className="link" onClick={() => setShowArchived(!showArchived)}>
+            {showArchived ? '▾' : '▸'} {t('Archived ({n})', { n: data.archived.length })}
+          </li>
+        )}
       </ul>
-      {editing && <BucketEditor bucket={null} userId={data.user.id} onClose={() => setEditing(false)} />}
+      {showArchived && data.archived.map(card)}
+      {editing && <BucketEditor bucket={null} user={data.user} onClose={() => setEditing(false)} />}
     </div>
   )
 }
@@ -85,6 +97,19 @@ function BucketSelect({ buckets, value, onChange, label }) {
 }
 
 const now = () => toLocalInput(new Date())
+
+/** Whether the bucket `id` (of `buckets`) is more than one person's. */
+const severalIn = (buckets, id) => memberIds(buckets.find((x) => x.bucket.id === id)?.bucket ?? {}).length > 1
+
+/** Money put into a bucket of several people: still the putter's, or given to the bucket (everyone's alike). */
+function PooledSwitch({ value, onChange }) {
+  return (
+    <label className="switch-row">
+      <input type="checkbox" role="switch" className="switch" checked={value} onChange={(e) => onChange(e.target.checked)} />
+      <span>{t('Give it to the bucket')}<small className="muted"> · {t('everyone’s alike, not yours')}</small></span>
+    </label>
+  )
+}
 
 /** + / −: money in or out of a bucket; out, maybe a food bought (and how much of it). */
 export function EntrySheet({ onClose, bucketId }) {
@@ -126,6 +151,7 @@ export function EntrySheet({ onClose, bucketId }) {
         </Field>
         <Field label={t('Date and time')}><DateTimeInput value={form.datetime} onChange={(datetime) => set({ datetime })} /></Field>
         <Field label={t('Note')}><input value={form.note} placeholder={t('What for…')} onChange={(e) => set({ note: e.target.value })} /></Field>
+        {form.sign > 0 && severalIn(buckets, form.bucketId) && <PooledSwitch value={!!form.pooled} onChange={(pooled) => set({ pooled })} />}
         {form.sign < 0 && ctx && (
           <Field label={t('Food bought (optional)')}>
             <ItemPicker ctx={ctx} value={form.product?.itemId ?? null}
@@ -235,6 +261,7 @@ export function TransferSheet({ onClose }) {
         )}
         <Field label={t('Date and time')}><DateTimeInput value={form.datetime} onChange={(datetime) => set({ datetime })} /></Field>
         <Field label={t('Note')}><input value={form.note} onChange={(e) => set({ note: e.target.value })} /></Field>
+        {severalIn(buckets, form.to) && <PooledSwitch value={!!form.pooled} onChange={(pooled) => set({ pooled })} />}
         <div className="row actions">
           <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
           <button onClick={save}>{t('Save')}</button>
@@ -246,122 +273,215 @@ export function TransferSheet({ onClose }) {
 
 // --- A bucket's screen ---------------------------------------------------------------
 
-/** Per person, the net of their entries (cancelled ones and their cancelling left out): [[name, [[currency, net]]]]. */
-function byPerson(history) {
-  const out = new Map()
-  for (const e of history) {
-    if (e.cancels || e.cancelledBy) continue
-    const m = out.get(e.by || '?') ?? new Map()
-    m.set(e.currency, (m.get(e.currency) ?? 0) + e.amount)
-    out.set(e.by || '?', m)
-  }
-  return [...out].map(([name, m]) => [name, [...m]])
-}
-
 const when = (iso) => toLocalInput(new Date(iso)).replace('T', ' ')
 
 const EditIcon = () => (
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" className="chevron"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg>
 )
 
+/** Payments not confirmed yet (nor taken back). */
+const pendingPayments = (entries) => {
+  const list = live(entries)
+  const confirmed = new Set(list.filter((e) => e.kind === 'confirm').map((e) => e.of))
+  return list.filter((e) => e.kind === 'pay' && !confirmed.has(e.id))
+}
+
 export function Bucket({ id }) {
-  const data = useLiveQuery(() => loadBucket(id), [id])
-  const users = useLiveQuery(() => db.users.toArray())
+  const data = useLiveQuery(async () => {
+    const d = await loadBucket(id)
+    return d && { ...d, user: await getCurrentUser(), waiting: await waiting(d.bucket) }
+  }, [id])
   const [editing, setEditing] = useState(false)
-  const [adding, setAdding] = useState(false)
+  const [sheet, setSheet] = useState(null) // 'entry' | 'gift'
+  const [settling, setSettling] = useState(false)
   const [syncError, setSyncError] = useState(null)
-  const shared = !!data?.bucket.shared
+  const shared = isShared(data?.bucket)
   useEffect(() => {
     if (!shared) return
-    const run = () => syncBucket(data.bucket).then(() => setSyncError(null), (e) => setSyncError(t(e.message)))
+    const run = () => syncShared().then((errors) => setSyncError(errors.join(' · ') || null), (e) => setSyncError(t(e.message)))
     run()
     const timer = setInterval(run, SYNC_EVERY)
     return () => clearInterval(timer)
   }, [shared, id])
   if (data === null) return <Screen title={t('Bucket')}><p className="muted">{t('No such bucket here.')}</p></Screen>
   if (!data) return null
-  const { bucket, history } = data
-  const owners = bucket.owners.map((u) => users?.find((x) => x.id === u)?.name).filter(Boolean).join(', ')
+  const { bucket, entries, history, members, user } = data
+  const name = (pid) => members.find((m) => m.id === pid)?.name ?? t('someone')
+  const several = members.length > 1
+  const standing = several ? standings(entries, members.map((m) => m.id)) : {}
+  const asks = deleteAsks(entries)
+  const pending = pendingPayments(entries)
   return (
-    <Screen title={bucket.name} subtitle={[owners, shared && t('shared')].filter(Boolean).join(' · ')}
+    <Screen title={bucket.name} subtitle={[members.map((m) => m.name).join(', '), bucket.archived && t('archived')].filter(Boolean).join(' · ')}
       right={<button className="icon" onClick={() => setEditing(true)} aria-label={t('Edit bucket')} title={t('Edit bucket')}><EditIcon /></button>}>
       <div className="bucket-top">
-        {shownBalances(bucket, data.entries).map(([c, v]) => <p key={c} className={`bucket-total${v < 0 ? ' neg' : ''}`}><b>{money(v)}</b> {c}</p>)}
-        {shared && (
-          <div className="bucket-people small">
-            {byPerson(history).map(([name, nets]) => (
-              <span key={name}><b>{name}</b> {nets.map(([c, v]) => signedMoney(v, c)).join(', ')}</span>
-            ))}
+        {shownBalances(bucket, entries).map(([c, v]) => <p key={c} className={`bucket-total${v < 0 ? ' neg' : ''}`}><b>{money(v)}</b> {c}</p>)}
+        {several && (
+          <div className="bucket-people small" aria-label={t('Whose it is')}>
+            {members.map((m) => {
+              const own = Object.entries(standing).map(([c, mm]) => [c, mm.get(m.id) ?? 0]).filter(([, v]) => Math.abs(v) >= 0.005)
+              return <span key={m.id}><b>{m.name}</b> {own.length ? own.map(([c, v]) => `${money(v)} ${c}`).join(', ') : '0'}</span>
+            })}
           </div>
         )}
+        {data.waiting && <p className="small muted">{t('Waiting for everyone in it to open Money once: the bucket syncs after.')}</p>}
+        {asks.size > 0 && <p className="small warn-text">{t('Asked to delete it: {names}. It goes once everyone has.', { names: [...asks].map(name).join(', ') })}</p>}
         {syncError && <p className="small warn-text">{t('Sync failed: {error}', { error: syncError })}</p>}
       </div>
+      {several && (
+        <div className="row bucket-actions">
+          <button className={settling ? 'on' : 'secondary'} aria-expanded={settling} onClick={() => setSettling(!settling)}>{t('Who owes whom')}</button>
+          <button className="secondary" onClick={() => setSheet('gift')}>{t('Give to the bucket')}</button>
+        </div>
+      )}
+      {several && (settling || pending.length > 0) && (
+        <Settle settle={settling ? settlement(standing) : []} pending={pending} bucketId={bucket.id} me={user.id} name={name} />
+      )}
       <ul className="list">
-        <li className="add" onClick={() => setAdding(true)}>{t('+ in or out')}</li>
+        <li className="add" onClick={() => setSheet('entry')}>{t('+ in or out')}</li>
       </ul>
       <ol className="money-history">
-        {history.map((e) => <HistoryRow key={e.id} e={e} history={history} />)}
+        {history.map((e) => <HistoryRow key={e.id} e={e} history={history} name={name} />)}
         {!history.length && <li className="muted">{t('Nothing in or out yet.')}</li>}
       </ol>
-      {editing && <BucketEditor bucket={bucket} userId={null} onClose={() => setEditing(false)} />}
-      {adding && <EntrySheet bucketId={bucket.id} onClose={() => setAdding(false)} />}
+      {editing && <BucketEditor bucket={bucket} user={user} asked={asks.has(user.id)} onClose={() => setEditing(false)} />}
+      {sheet === 'entry' && <EntrySheet bucketId={bucket.id} onClose={() => setSheet(null)} />}
+      {sheet === 'gift' && <GiftSheet bucket={bucket} by={user.id} onClose={() => setSheet(null)} />}
     </Screen>
   )
 }
 
-function HistoryRow({ e, history }) {
+/**
+ * Who owes whom: the payments that would even things up (the payer, if it's the user, says they paid it), and the
+ * payments waiting for their payee to confirm them.
+ */
+function Settle({ settle, pending, bucketId, me, name }) {
+  return (
+    <div className="settle">
+      {settle.map((p) => (
+        <div key={`${p.currency} ${p.from} ${p.to}`} className="settle-row">
+          <span>{t('{from} pays {to}', { from: name(p.from), to: name(p.to) })} <b>{money(p.value)} {p.currency}</b></span>
+          {p.from === me && (
+            <button className="secondary" onClick={() => {
+              if (confirm(t('Did you pay {to} {amount}? It counts once they confirm it.', { to: name(p.to), amount: `${money(p.value)} ${p.currency}` }))) addPayment({ bucketId, by: me, to: p.to, amount: p.value, currency: p.currency })
+            }}>{t('I paid it')}</button>
+          )}
+        </div>
+      ))}
+      {settle.length === 0 && pending.length === 0 && <p className="muted small">{t('Everyone’s even.')}</p>}
+      {pending.map((e) => (
+        <div key={e.id} className="settle-row">
+          <span>{t('{from} paid {to}', { from: name(e.by), to: name(e.to) })} <b>{money(e.value)} {e.currency}</b>
+            {e.to !== me && <small className="muted"> · {t('waiting for {name} to confirm', { name: name(e.to) })}</small>}</span>
+          {e.to === me && <button onClick={() => confirmPayment(e)}>{t('Confirm')}</button>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function HistoryRow({ e, history, name }) {
   const cancelled = e.cancelledBy
   const target = e.cancels && history.find((x) => x.id === e.cancels)
   const price = unitPrice(e)
-  const what = [
+  const describe = (x) => (x.kind ? markText(x, name) : `${signedMoney(x.amount, x.currency)} ${when(x.datetime)}`)
+  const what = e.kind ? markText(e, name) : [
     e.transfer && (e.amount < 0 ? t('to {name}', { name: e.transfer.counterpart ?? t('another bucket') }) : t('from {name}', { name: e.transfer.counterpart ?? t('another bucket') })),
     e.product && `${e.product.label}${e.product.amount ? ` · ${money(e.product.amount)} ${e.product.unit}` : ''}`,
+    e.pooled && t('given to the bucket'),
     e.note,
   ].filter(Boolean).join(' · ')
   return (
     <li className={`money-entry${cancelled ? ' cancelled' : ''}${e.cancels ? ' cancelling' : ''}`}>
       <div className="money-entry-main">
-        <span className={`money-delta ${e.amount < 0 ? 'neg' : 'pos'}`}>{signedMoney(e.amount, e.currency)}</span>
+        {e.kind
+          ? <span className="money-delta">{e.value ? `${money(e.value)} ${e.currency}` : '·'}</span>
+          : !e.cancels || !target?.kind ? <span className={`money-delta ${e.amount < 0 ? 'neg' : 'pos'}`}>{signedMoney(e.amount, e.currency)}</span> : <span className="money-delta">·</span>}
         <span className="money-what">
-          {e.cancels ? t('Cancels {what}', { what: target ? `${signedMoney(target.amount, target.currency)} ${when(target.datetime)}` : t('an entry') }) : what}
+          {e.cancels ? t('Cancels {what}', { what: target ? describe(target) : t('an entry') }) : what}
           {price && <small className="muted"> · {money(price.price)} {price.currency}/{price.per}</small>}
         </span>
         {!e.cancels && !cancelled && (
           <button className="icon trash" aria-label={t('Cancel this entry')} title={t('Cancel this entry')} onClick={() => cancelEntry(e)}>✕</button>
         )}
       </div>
-      <span className="muted small">{when(e.datetime)}{e.by && ` · ${e.by}`}{cancelled && ` · ${t('cancelled')}`}</span>
+      <span className="muted small">{when(e.datetime)}{e.by && ` · ${name(e.by)}`}{cancelled && ` · ${t('cancelled')}`}</span>
     </li>
   )
 }
 
-/** A bucket's name, currencies, owners; sharing it; deleting it. */
-function BucketEditor({ bucket, userId, onClose }) {
-  const users = useLiveQuery(() => db.users.toArray())
-  const [form, setForm] = useState(() => bucketForm(bucket, userId))
-  const [secret, setSecret] = useState(bucket?.shared?.secret ?? null)
-  const [sharing, setSharing] = useState(false)
+/** What an entry with no amount says: a gift, a payment (and whether it's confirmed), a confirmation, a deletion request. */
+function markText(e, name) {
+  if (e.kind === 'give') return [t('{name} gave it to the bucket', { name: name(e.by) }), e.note].filter(Boolean).join(' · ')
+  if (e.kind === 'pay') return `${t('{from} paid {to}', { from: name(e.by), to: name(e.to) })}${e.confirmedBy ? '' : ` · ${t('not confirmed yet')}`}`
+  if (e.kind === 'confirm') return t('{name} confirmed the payment', { name: name(e.by) })
+  if (e.kind === 'delete') return t('{name} asked to delete the bucket', { name: name(e.by) })
+  return ''
+}
+
+/** Giving some of what's one's own in the bucket to it: everyone's alike from then on. */
+function GiftSheet({ bucket, by, onClose }) {
+  const [form, setForm] = useState({ amount: '', currency: bucket.currencies?.[0] ?? '', note: '' })
   const set = (p) => setForm((f) => ({ ...f, ...p }))
-  const toggleOwner = (id) => set({ owners: form.owners.includes(id) ? form.owners.filter((x) => x !== id) : [...form.owners, id] })
   async function save() {
-    const r = await saveBucket(bucket, form)
-    if (r.alert) return alert(r.alert)
+    const problem = await addGift({ bucketId: bucket.id, by, ...form })
+    if (problem) return alert(problem.alert)
     onClose()
   }
-  async function share() {
-    setSharing(true)
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} onKeyDown={enterSaves(save)}>
+        <h2>{t('Give to the bucket')}</h2>
+        <p className="small muted">{t('Some of what’s yours in it becomes everyone’s alike.')}</p>
+        <Field label={t('Amount')}>
+          <div className="row money-amount">
+            <input inputMode="decimal" value={form.amount} autoFocus aria-label={t('Amount')} onChange={(e) => set({ amount: e.target.value })} />
+            <CurrencyInput id="gift-currencies" value={form.currency} onChange={(currency) => set({ currency })} />
+          </div>
+        </Field>
+        <Field label={t('Note')}><input value={form.note} onChange={(e) => set({ note: e.target.value })} /></Field>
+        <div className="row actions">
+          <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
+          <button onClick={save}>{t('Save')}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A bucket's name, currencies, owners; whom of the user's people it's shared with (nobody leaves once in); archiving;
+ * deleting (shared: asking to, it goes once everyone has).
+ */
+function BucketEditor({ bucket, user, asked, onClose }) {
+  const users = useLiveQuery(() => db.users.toArray())
+  const people = useLiveQuery(() => (user ? db.people.where('userId').equals(user.id).toArray() : []), [user?.id])
+  const [form, setForm] = useState(() => bucketForm(bucket, user?.id))
+  const [saving, setSaving] = useState(false)
+  const set = (p) => setForm((f) => ({ ...f, ...p }))
+  const toggleOwner = (id) => set({ owners: form.owners.includes(id) ? form.owners.filter((x) => x !== id) : [...form.owners, id] })
+  const inAlready = new Set((bucket?.shared?.members ?? []).filter((m) => !m.userId).map((m) => m.key))
+  const toggleShare = (key) => set({ sharedWith: form.sharedWith.includes(key) ? form.sharedWith.filter((x) => x !== key) : [...form.sharedWith, key] })
+  const shared = isShared(bucket)
+  async function save() {
+    setSaving(true)
     try {
-      setSecret(await shareBucket(bucket))
-    } catch (e) {
-      alert(t(e.message))
+      const r = await saveBucket(bucket, form)
+      if (r.alert) return alert(r.alert)
+      onClose()
     } finally {
-      setSharing(false)
+      setSaving(false)
     }
   }
   async function remove() {
-    if (await removeBucket(bucket)) { onClose(); replace('/') }
+    if (shared) {
+      if (confirm(t('Ask to delete “{name}”? It goes, for everyone, once everyone in it has asked too.', { name: bucket.name }))) {
+        await askToDelete(bucket.id, user.id)
+        onClose()
+      }
+    } else if (await removeBucket(bucket)) { onClose(); replace('/') }
   }
-  const link = secret && joinLink(secret)
+  const others = (bucket?.shared?.members ?? []).filter((m) => !m.userId && !people?.some((p) => p.key === m.key))
   return (
     <div className="modal" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()} onKeyDown={enterSaves(save)}>
@@ -377,56 +497,109 @@ function BucketEditor({ bucket, userId, onClose }) {
             </ul>
           </Field>
         )}
+        <Field label={t('Shared with')}>
+          <ul className="switch-list">
+            {(people ?? []).map((p) => (
+              <li key={p.id}><label>
+                <input type="checkbox" role="switch" className="switch" disabled={inAlready.has(p.key)}
+                  checked={form.sharedWith.includes(p.key)} onChange={() => toggleShare(p.key)} /> {p.name}
+              </label></li>
+            ))}
+            {others.map((m) => <li key={m.key}><label><input type="checkbox" role="switch" className="switch" disabled checked /> {m.name || t('someone')}</label></li>)}
+          </ul>
+          <p className="small muted">
+            {people?.length ? t('Each sees and adds to this bucket only. Once in, they stay.') : t('Nobody to share with yet:')}{' '}
+            <a href="#/people" onClick={onClose}>{t('People you share with')}</a>
+          </p>
+        </Field>
         {bucket && (
-          <Field label={t('Shared')}>
-            {link ? (
-              <div className="share-box">
-                <p className="small muted">{t('Whoever opens this link (or scans it) can see and add to this bucket, and nothing else.')}</p>
-                <Qr text={link} label={t('QR code of the link to the bucket')} />
-                <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label={t('Link to the bucket')} />
-                <button className="secondary" onClick={() => navigator.clipboard?.writeText(link)}>{t('Copy the link')}</button>
-              </div>
-            ) : (
-              <button className="secondary" disabled={sharing} onClick={share}>{sharing ? t('Sharing…') : t('Share this bucket')}</button>
-            )}
-          </Field>
+          <div className="row bucket-manage">
+            <button className="secondary" onClick={() => { setArchived(bucket.id, !bucket.archived); onClose() }}>{bucket.archived ? t('Unarchive') : t('Archive')}</button>
+            <button className="danger" disabled={asked} onClick={remove}>{shared ? (asked ? t('Asked to delete') : t('Ask to delete')) : t('Delete')}</button>
+          </div>
         )}
         <div className="row actions">
-          {bucket && <button className="danger" onClick={remove}>{t('Delete')}</button>}
           <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
-          <button onClick={save}>{t('Save')}</button>
+          <button disabled={saving} onClick={save}>{t('Save')}</button>
         </div>
       </div>
     </div>
   )
 }
 
-/** Joining a bucket someone shared (their link: `#/money-join?secret=…`). */
-export function MoneyJoin({ secret }) {
-  const [state, setState] = useState({ loading: true })
+// --- People ------------------------------------------------------------------------
+
+/** Whom the user shares buckets with (their keys, added by hand), and the user's own key for others to add. */
+export function People() {
   const user = useLiveQuery(getCurrentUser)
+  const people = useLiveQuery(() => (user ? db.people.where('userId').equals(user.id).sortBy('name') : []), [user?.id])
+  const [mine, setMine] = useState(undefined)
+  const [form, setForm] = useState({ link: '', name: '' })
   useEffect(() => {
-    if (!secret) return setState({ error: t('The link has no secret.') })
-    peekShared(secret).then((x) => setState(x), (e) => setState({ error: t(e.message) }))
-  }, [secret])
-  async function join() {
-    try {
-      go(`/bucket/${await joinShared(secret)}`)
-    } catch (e) {
-      alert(t(e.message))
+    if (user) myPersonLink(user).then(setMine)
+  }, [user?.id, user?.name])
+  useSharedSync(!!people?.length)
+  if (!user || !people) return null
+  async function add() {
+    const text = form.link.trim()
+    let key = text, name = form.name
+    const m = text.match(/[?&]key=([A-Za-z0-9_-]{43})(?:&name=([^&]*))?/)
+    if (m) {
+      key = m[1]
+      if (!name.trim() && m[2]) name = decodeURIComponent(m[2])
     }
+    const problem = await addPerson(user.id, key, name)
+    if (problem) return alert(problem.alert)
+    setForm({ link: '', name: '' })
   }
   return (
-    <Screen title={t('Shared bucket')}>
-      {state.loading && <p className="muted">{t('Looking it up…')}</p>}
-      {state.error && <p className="warn-text">{state.error}</p>}
-      {state.bucket && (
-        <>
-          <p>{t('“{name}”, with {count} in its history.', { name: state.bucket.name, count: plural(state.count, '{n} movement', '{n} movements') })}</p>
-          <p className="muted small">{t('It becomes {user}’s here, and stays in sync with whoever shared it.', { user: user?.name ?? '' })}</p>
-          <div className="row actions"><button onClick={join}>{t('Join')}</button></div>
-        </>
-      )}
+    <Screen title={t('People you share with')} subtitle={user.name}>
+      <ul className="list people-list">
+        {people.map((p) => (
+          <li key={p.id} className="with-trash">
+            <span className="list-body">{p.name}<small className="muted">{p.key.slice(0, 8)}…</small></span>
+            <button className="icon trash" aria-label={t('Remove {name}', { name: p.name })} title={t('Remove {name}', { name: p.name })} onClick={() => removePerson(p)}>✕</button>
+          </li>
+        ))}
+        {!people.length && <li className="muted">{t('Nobody yet. Add someone by their link, and give them yours.')}</li>}
+      </ul>
+      <Field label={t('Add someone: their link or key')}>
+        <input value={form.link} placeholder="https://…#/person?key=…" onChange={(e) => setForm({ ...form, link: e.target.value })} />
+        <input value={form.name} placeholder={t('Their name (as you call them)')} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <button onClick={add}>{t('Add')}</button>
+      </Field>
+      <Field label={t('Your link')}>
+        {mine === null && <p className="warn-text small">{t('Set up the backup first: sharing goes through it.')}</p>}
+        {mine && (
+          <div className="share-box">
+            <p className="small muted">{t('Whoever adds you with it can share buckets with you, and you see them once you’ve added them too.')}</p>
+            <Qr text={mine.link} label={t('QR code of your link')} />
+            <input readOnly value={mine.link} onFocus={(e) => e.target.select()} aria-label={t('Your link')} />
+            <button className="secondary" onClick={() => navigator.clipboard?.writeText(mine.link)}>{t('Copy the link')}</button>
+          </div>
+        )}
+      </Field>
+    </Screen>
+  )
+}
+
+/** Someone's link (`#/person?key=…&name=…`): adding them to the current user's people. */
+export function PersonLink({ personKey, name: given }) {
+  const user = useLiveQuery(getCurrentUser)
+  const [name, setName] = useState(given ?? '')
+  async function add() {
+    const problem = await addPerson(user.id, personKey, name)
+    if (problem) return alert(problem.alert)
+    replace('/people')
+  }
+  return (
+    <Screen title={t('Add someone')}>
+      <p>{t('Add them to {user}’s people? Buckets they share with {user} then show up here, and {user} can share buckets with them.', { user: user?.name ?? '' })}</p>
+      <Field label={t('Their name (as you call them)')}><input value={name} autoFocus onChange={(e) => setName(e.target.value)} /></Field>
+      <div className="row actions">
+        <button className="secondary" onClick={() => replace('/people')}>{t('Cancel')}</button>
+        <button disabled={!user} onClick={add}>{t('Add')}</button>
+      </div>
     </Screen>
   )
 }

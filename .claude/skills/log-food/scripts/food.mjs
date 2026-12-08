@@ -68,10 +68,10 @@ function deltaFromInput(text) {
 }
 const NUTRIENT_KEYS =[...appSource('nutrients.js').split(/export const NUTRIENTS = (?:translated\()?\[/)[1].split(']')[0].matchAll(/key: '(\w+)'/g)].map((m) => m[1])
 // app/src/db.js FORMAT: the export format this copy is in, as the app's; FORMAT_BEFORE_MONEY, the same less the money
-// tables (written while there's no money, so older apps keep syncing; see db.js formatFor).
+// tables and people (written in the oldest format that holds the data, so older apps keep syncing; see db.js formatFor).
 const FORMAT = Number(appSource('db.js').match(/export const FORMAT = (\d+)/)[1])
 const FORMAT_BEFORE_MONEY = Number(appSource('db.js').match(/export const FORMAT_BEFORE_MONEY = (\d+)/)[1])
-const formatFor = (tables) => (tables.buckets?.length || tables.money?.length ? FORMAT : FORMAT_BEFORE_MONEY)
+const formatFor = (tables) => (tables.people?.length ? FORMAT : tables.buckets?.length || tables.money?.length ? 11 : FORMAT_BEFORE_MONEY)
 
 /** A random row id that sorts by creation, as app/src/db.js makeId. */
 const makeId = (order = Date.now()) =>

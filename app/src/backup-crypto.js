@@ -27,6 +27,29 @@ export async function deriveSecret(secret, info) {
     { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: new TextEncoder().encode(`${PREFIX} derived ${info}`) }, base, 256))
 }
 
+// X25519 private keys import as PKCS#8 too: this header, then the 32-byte seed.
+const PKCS8_X25519 = Uint8Array.from([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x6e, 0x04, 0x22, 0x04, 0x20])
+export const PERSON_KEY_RE = /^[A-Za-z0-9_-]{43}$/
+
+/**
+ * A person's X25519 key pair, from a secret of theirs (derived from their backup's): { key (the public half, base64url:
+ * what others whitelist), privateKey }.
+ */
+export async function personKeys(secret) {
+  const privateKey = await crypto.subtle.importKey('pkcs8', new Uint8Array([...PKCS8_X25519, ...unb64u(secret)]), { name: 'X25519' }, true, ['deriveBits'])
+  const { x } = await crypto.subtle.exportKey('jwk', privateKey)
+  return { key: x, privateKey }
+}
+
+/** The secret two people have in common (X25519: one's private key, the other's public one), base64url. */
+export async function pairSecret(privateKey, theirKey) {
+  const pub = await crypto.subtle.importKey('raw', unb64u(theirKey), { name: 'X25519' }, false, [])
+  return b64u(await crypto.subtle.deriveBits({ name: 'X25519', public: pub }, privateKey, 256))
+}
+
+/** A secret made of several (a shared bucket's, of its members' shares): base64url of the SHA-256 of `text`. */
+export const hashSecret = async (text) => b64u(await sha256(text))
+
 const keyCache = new Map()
 /** { id, signKey, aesKey } for a secret. */
 export function keysOf(secret) {

@@ -53,8 +53,10 @@ listed are the web app's screens.
 Ported up to 0.2.17. Since (web):
 - Trackers: "Body" (was Body measurements); Prices and Debts gone (core.js `trackers` already follows).
 - Exercise dashboard (screens/ExerciseDash.jsx, exerciseDash.js): the homescreen's exercise tab.
-- Money (screens/Money.jsx, money.js): buckets, +/− and move sheets, the bucket screen, joining a shared bucket; the
-  homescreen's money tab (now "Not built yet." there).
+- Money (screens/Money.jsx, money.js, moneyShare.js): buckets, +/− and move sheets, the bucket screen; the homescreen's
+  money tab (now "Not built yet." there). Shared buckets: people (db v22 `people`, format 12; People you share with,
+  `#/person` links), each person's X25519 key, channels, the secret from everyone's shares; what's whose, who owes
+  whom, payments and their confirmation, giving to the bucket, archiving, deleting by agreement.
 
 ## Build, install, update
 

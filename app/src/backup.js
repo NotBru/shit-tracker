@@ -16,7 +16,7 @@
 // A merge conflict also sends the server a copy of what was merged (this device's base, its data, the backup it got),
 // for debugging; the server keeps the newest 2 (Conflict copies, below).
 import { db, dropUnusedFiles, exportAll, FORMAT, FORMAT_BEFORE_MONEY, importAll, makeId, onDataChange, quietly, readImport, revive, TABLES } from './db'
-import { decrypt, decryptFile, deriveSecret, encrypt, encryptFile, keysOf, newSecret, request as signedRequest, SECRET_RE } from './backup-crypto'
+import { decrypt, decryptFile, deriveSecret, encrypt, encryptFile, keysOf, newSecret, personKeys, request as signedRequest, SECRET_RE } from './backup-crypto'
 import { changes, merge } from './sync'
 
 const STORE = 'backup'
@@ -122,6 +122,19 @@ export async function inBackup(id) {
 export async function derivedSecret(info) {
   const s = getState()
   return s?.secret ? deriveSecret(s.secret, info) : null
+}
+
+const personCache = new Map()
+/**
+ * A user's key pair for sharing (backup-crypto.js personKeys), from the backup's secret: { key, privateKey }; null
+ * without a backup. The same on every device of the backup; another secret (a key change) makes another.
+ */
+export async function personKeysOf(userId) {
+  const s = getState()
+  if (!s?.secret) return null
+  const k = `${s.secret}|${userId}`
+  if (!personCache.has(k)) personCache.set(k, deriveSecret(s.secret, `person ${userId}`).then(personKeys))
+  return personCache.get(k)
 }
 
 /** Has the server take another secret's key, this backup's key vouching for it (server.mjs, sponsored keys). */
