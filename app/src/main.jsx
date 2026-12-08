@@ -23,6 +23,7 @@ import Sets from './screens/Sets'
 import Exercises from './screens/Exercises'
 import ExerciseTargets from './screens/ExerciseTargets'
 import Sessions from './screens/Sessions'
+import { Bucket, MoneyJoin } from './screens/Money'
 import { startAutoSync } from './backup'
 import { native, nativeRoute, startBridge } from './native/bridge'
 import { trackViewport } from './viewport'
@@ -49,6 +50,8 @@ function App() {
   if (a === 'sets') return <Sets day={query.day} add={query.new != null} exercise={query.exercise} />
   if (a === 'exercises') return <Exercises add={query.new != null} />
   if (a === 'sessions') return <Sessions add={query.new != null} />
+  if (a === 'bucket') return <Bucket id={b} />
+  if (a === 'money-join') return <MoneyJoin secret={query.secret} />
   if (a === 'exercise-targets') return <ExerciseTargets add={query.new != null} />
   if (a === 'graphs') return <Graphs days={query.days} end={query.end} />
   if (a === 'explore') return <Explore nutrient={b} />

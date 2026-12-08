@@ -50,6 +50,8 @@ function uses(t, r) {
     : t === 'targets' || t === 'weights' || t === 'notes' || t === 'sessions' ? [`users:${r.userId}`]
       : t === 'sets' ? [`users:${r.userId}`, `exercises:${r.exerciseId}`]
         : t === 'exTargets' ? [`users:${r.userId}`, ...(r.exercises ?? []).map((e) => `exercises:${e.exerciseId}`)]
+          : t === 'money' ? [`buckets:${r.bucketId}`]
+            : t === 'buckets' ? (r.owners ?? []).map((u) => `users:${u}`)
       : t === 'items' ? (r.components ?? []).map((c) => `items:${c.itemId}`) : []
   return refs.filter((k) => k.split(':').length === 2)
 }

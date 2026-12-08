@@ -67,8 +67,11 @@ function deltaFromInput(text) {
   return Number((10 ** -decimals).toFixed(decimals))
 }
 const NUTRIENT_KEYS =[...appSource('nutrients.js').split(/export const NUTRIENTS = (?:translated\()?\[/)[1].split(']')[0].matchAll(/key: '(\w+)'/g)].map((m) => m[1])
-// app/src/db.js FORMAT: the export format this copy is in, as the app's
+// app/src/db.js FORMAT: the export format this copy is in, as the app's; FORMAT_BEFORE_MONEY, the same less the money
+// tables (written while there's no money, so older apps keep syncing; see db.js formatFor).
 const FORMAT = Number(appSource('db.js').match(/export const FORMAT = (\d+)/)[1])
+const FORMAT_BEFORE_MONEY = Number(appSource('db.js').match(/export const FORMAT_BEFORE_MONEY = (\d+)/)[1])
+const formatFor = (tables) => (tables.buckets?.length || tables.money?.length ? FORMAT : FORMAT_BEFORE_MONEY)
 
 /** A random row id that sorts by creation, as app/src/db.js makeId. */
 const makeId = (order = Date.now()) =>
@@ -307,7 +310,7 @@ async function syncRound(keys, said) {
   let base = readJson(BASE_FILE)
   const local = readJson(LOCAL_FILE)
   if (cloud && formatOf(cloud.text) > FORMAT) throw new Error('The backup was made by a newer version of the app: update this repository (git pull).')
-  if (cloud && formatOf(cloud.text) < FORMAT) throw new Error('A device backed up with an older version of the app: reload the app there to update it.')
+  if (cloud && formatOf(cloud.text) < FORMAT_BEFORE_MONEY) throw new Error('A device backed up with an older version of the app: reload the app there to update it.')
   if (!base || !local) {
     // First sync here: this copy is the backup as it is.
     if (!cloud) throw new Error('Nothing has been backed up with this secret yet: start the backup on the phone first.')
@@ -337,7 +340,7 @@ async function syncRound(keys, said) {
   } else if (!cloud) base = { version: '' } // nothing there (lost on the server): this copy goes up
   const n = base.text ? changes(JSON.parse(base.text).tables, local.tables) : Infinity
   if (!n) return true
-  const text = JSON.stringify({ ...local, version: FORMAT, exportedAt: new Date().toISOString() }, null, 2)
+  const text = JSON.stringify({ ...local, version: formatFor(local.tables), exportedAt: new Date().toISOString() }, null, 2)
   try {
     const res = await request(BASE, 'PUT', `/backup/${keys.id}`, { keys, body: await encrypt(keys.aesKey, text), prev: base.version })
     writeJson(LOCAL_FILE, text)

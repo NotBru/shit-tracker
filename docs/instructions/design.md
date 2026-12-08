@@ -44,6 +44,9 @@ Trackers: exercise, body, food, money.
   attribute's (fields, effort, formulas) average and max, no errors (one session: against itself); its trend, folded
   at first: an attribute's average and max per session, the span on a slider. A session: one of the user's, or a day's
   sets outside any. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
+- Money: buckets, the last used first, each its balance per currency; + add bucket. Bottom right: +/− (money in or
+  out of a bucket; out, maybe a food bought and how much of it) above ⇄ (moving money between buckets, maybe changing
+  currency: both amounts, or one and a price, "1 USD = 1200 ARS", either way round).
 - Food:
 - Dashboard first, showing in colorful plain text how much has been eaten in the selected time window. Time windows are changed by swiping left/right on a header for the dashboard, which shows the selected time window. Options: daily, last 7 days, last 30 days. Daily has day arrows and a "Today" button, up to tomorrow. Longer windows show per-day averages. If set up, show whether the target is being reached: a gauge or progress bar per nutrient, tinted below min, within range and above max. The error range is a hatched band, and a target only counts as reached if the whole range is within it. Hovering a bar shows the amount under the cursor. Bars: slim rows; every number is a note at its place on the bar: the value and its range's ends above, the target's min and max below, each lane on one line, the notes a minimum distance apart (never overlapping); without a target, a grey bar on the same scale.
 - Energy pie (switch): the dashboard's first tile, only the pie, square, as wide as a bar (or a whole number of
@@ -209,6 +212,15 @@ bodyweight + added weight; holds and cardio without effort.
 The user's sessions, newest first: name, start–end ("TBD" while running), its sets' count; 🗑 (its sets stay).
 A session: name, start time, end time (blank: running). New ("+ add session", + → Sessions): with none running, start
 now and end blank (TBD, grey); else it edits the running one, end now. Sessions don't overlap; one runs at most.
+
+### Bucket screen (money)
+
+A bucket: name, currencies (free codes: ARS, USD…; no rates), owners (one or more of the app's users). Its balances;
+its history, newest first, each a delta to the bucket (who, when, note; a move's other bucket; a food bought, with its
+price per unit). ✕ cancels one (a move: both sides): if nobody else can have it yet (not synced), it's gone; else an
+entry reversing it is added and both stay, struck through. Amounts: "1.500" and "1,500" are 1500, "18,5" 18.5.
+✎: name, currencies, owners, delete, share. Shared: a link (and QR) with a secret derived from the backup's: whoever
+holds it sees and adds to that bucket only, synced through the backup server; the bucket shows each person's net.
 
 ### Exercise targets screen
 

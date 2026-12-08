@@ -12,6 +12,7 @@ import { getState } from '../backup'
 import { SyncStatus } from './Backup'
 import { BodySummary } from './Body'
 import ExerciseDash from './ExerciseDash'
+import { BucketList, EntrySheet, TransferSheet } from './Money'
 import { loadBody } from '../forms'
 import { LANGS, getLang, plural, t } from '../i18n'
 
@@ -614,6 +615,9 @@ let openGroup = null
 
 const PlusIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
 const PencilIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg>
+// Money's: + over − (in or out); ← over → (a move between buckets).
+const PlusMinusIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v8M8 7.5h8M8 18h8" /></svg>
+const MoveIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8H5m3.5-3.5L5 8l3.5 3.5M5 16h14m-3.5-3.5L19 16l-3.5 3.5" /></svg>
 const ChartIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6" /></svg>
 const DatabaseIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -625,18 +629,21 @@ const DatabaseIcon = () => (
  * A tracker's add (+) and modify (✎) buttons, stacked and floating at the bottom right of its homescreen. Each is an
  * action, or a list of [label, action]: then it opens that list to their left. One list open at a time.
  */
-function ActionBar({ add, modify }) {
+function ActionBar({ add, modify, icons = {} }) {
   const [group, setGroupState] = useState(openGroup)
   const setGroup = (g) => setGroupState((openGroup = g))
   const lists = { add, modify }
   const press = (g) => (typeof lists[g] === 'function' ? lists[g]() : setGroup(group === g ? null : g))
   const open = Array.isArray(lists[group]) ? group : null
-  const button = (g, label, Icon) => (
-    <button className={open === g ? 'open' : ''} onClick={() => press(g)} aria-label={t(label)} title={t(label)}
-      {...(Array.isArray(lists[g]) && { 'aria-expanded': open === g, 'aria-controls': `menu-${g}` })}>
-      <Icon />
-    </button>
-  )
+  const button = (g, fallback, FallbackIcon) => {
+    const [label, Icon] = icons[g] ?? [fallback, FallbackIcon]
+    return (
+      <button className={open === g ? 'open' : ''} onClick={() => press(g)} aria-label={t(label)} title={t(label)}
+        {...(Array.isArray(lists[g]) && { 'aria-expanded': open === g, 'aria-controls': `menu-${g}` })}>
+        <Icon />
+      </button>
+    )
+  }
   return (
     <nav className="menu">
       {open && (
@@ -730,7 +737,21 @@ function ExerciseHome() {
   )
 }
 
-// What the homescreen tracks: the dropdown on top. Food, body and exercise are built; money shows a placeholder.
+/** The money tracker: its buckets (Money.jsx); + / − adds or takes out money, ⇄ moves it between buckets. */
+function MoneyHome() {
+  const [sheet, setSheet] = useState(null)
+  return (
+    <main className="home-main body-home">
+      <BucketList />
+      <ActionBar add={() => setSheet('entry')} modify={() => setSheet('move')}
+        icons={{ add: ['Money in or out', PlusMinusIcon], modify: ['Move money', MoveIcon] }} />
+      {sheet === 'entry' && <EntrySheet onClose={() => setSheet(null)} />}
+      {sheet === 'move' && <TransferSheet onClose={() => setSheet(null)} />}
+    </main>
+  )
+}
+
+// What the homescreen tracks: the dropdown on top.
 // Their Spanish is here, not in es.js: "Food" there is a food (Alimento), not the tracker (Comida).
 export const TRACKERS = [
   ['exercise', 'Exercise', 'Ejercicio'],
@@ -767,7 +788,7 @@ export default function Home({ query = {} }) {
         </div>
       </div>
       {tracker === 'food' ? <FoodHome query={query} /> : tracker === 'body' ? <BodyHome /> : tracker === 'exercise' ? <ExerciseHome />
-        : <p className="muted tracker-soon">{t('Not built yet.')}</p>}
+        : <MoneyHome />}
     </div>
   )
 }

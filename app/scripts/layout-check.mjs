@@ -29,7 +29,20 @@ const SHEETS = [
   ['new consumption', '/#/consumptions?new', async () => {}],
   ['new body measurement', '/#/body?new', async () => {}],
   ['new session', '/#/sessions?new', async () => {}],
+  ['money in or out', '/#/', async (p) => { await moneyHome(p); await p.click('[aria-label="Money in or out"]') }],
+  ['move money', '/#/', async (p) => { await moneyHome(p); await p.click('[aria-label="Move money"]') }],
 ]
+
+/** The money tab with two buckets, from a fresh profile. */
+async function moneyHome(p) {
+  await p.evaluate(async () => {
+    const m = await import('/src/db.js'); const mo = await import('/src/money.js')
+    const owners = [(await m.getCurrentUser()).id]
+    for (const name of ['Wallet', 'Savings']) await mo.saveBucket(null, { name, currencies: 'ARS, USD', owners })
+    await m.setTracker('money')
+  })
+  await p.waitForSelector('.bucket-card')
+}
 
 const measure = (p) => p.evaluate(() => {
   const sheet = [...document.querySelectorAll('.sheet')].at(-1)

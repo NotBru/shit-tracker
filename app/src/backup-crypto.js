@@ -17,6 +17,16 @@ export const sha256 = (data) => crypto.subtle.digest('SHA-256', typeof data === 
 export const newSecret = () => b64u(crypto.getRandomValues(new Uint8Array(32)))
 export const SECRET_RE = /^[A-Za-z0-9_-]{43}$/
 
+/**
+ * A secret derived from another (HKDF, `info` naming what it's for): a shared bucket's, from the backup's. Whoever holds
+ * it can't work back to the one it came from.
+ */
+export async function deriveSecret(secret, info) {
+  const base = await crypto.subtle.importKey('raw', unb64u(secret), 'HKDF', false, ['deriveBits'])
+  return b64u(await crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: new TextEncoder().encode(`${PREFIX} derived ${info}`) }, base, 256))
+}
+
 const keyCache = new Map()
 /** { id, signKey, aesKey } for a secret. */
 export function keysOf(secret) {

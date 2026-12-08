@@ -15,8 +15,8 @@
 //
 // A merge conflict also sends the server a copy of what was merged (this device's base, its data, the backup it got),
 // for debugging; the server keeps the newest 2 (Conflict copies, below).
-import { db, dropUnusedFiles, exportAll, FORMAT, importAll, makeId, onDataChange, quietly, readImport, revive, TABLES } from './db'
-import { decrypt, decryptFile, encrypt, encryptFile, keysOf, newSecret, request as signedRequest, SECRET_RE } from './backup-crypto'
+import { db, dropUnusedFiles, exportAll, FORMAT, FORMAT_BEFORE_MONEY, importAll, makeId, onDataChange, quietly, readImport, revive, TABLES } from './db'
+import { decrypt, decryptFile, deriveSecret, encrypt, encryptFile, keysOf, newSecret, request as signedRequest, SECRET_RE } from './backup-crypto'
 import { changes, merge } from './sync'
 
 const STORE = 'backup'
@@ -98,7 +98,8 @@ async function download(keys) {
 const formatOf = (text) => JSON.parse(text).version ?? 1
 // An export's tables in export form (JSON: NaN as null), brought up to this app's format.
 const exported = (tables) => JSON.parse(JSON.stringify(tables, (_, v) => (typeof v === 'number' && Number.isNaN(v) ? null : v)))
-const tablesOf = (text) => (formatOf(text) === FORMAT ? JSON.parse(text).tables : exported(readImport(text)))
+// v10 and v11 differ only in the money tables (db.js FORMAT_BEFORE_MONEY).
+const tablesOf = (text) => (formatOf(text) >= FORMAT_BEFORE_MONEY ? JSON.parse(text).tables : exported(readImport(text)))
 const localTables = async () => JSON.parse(await exportAll()).tables
 
 const getBase = () => db.sync.get('base')
@@ -108,6 +109,28 @@ const setBase = (version, text) => db.sync.put({ key: 'base', version, text })
 async function pendingChanges() {
   const base = await getBase()
   return base ? changes(tablesOf(base.text), await localTables()) : Infinity
+}
+
+// --- For the money tracker's shared buckets (money.js) ---------------------------
+
+/** Whether a row (by id) is in the backup as last synced: once it is, other devices may have it. */
+export async function inBackup(id) {
+  return !!(await getBase())?.text?.includes(JSON.stringify(id))
+}
+
+/** A secret for `info` derived from this device's backup secret (deriveSecret); null without a backup. */
+export async function derivedSecret(info) {
+  const s = getState()
+  return s?.secret ? deriveSecret(s.secret, info) : null
+}
+
+/** Has the server take another secret's key, this backup's key vouching for it (server.mjs, sponsored keys). */
+export async function sponsorKey(secret) {
+  const s = getState()
+  if (!s?.secret) throw new Error('Set up the backup first: sharing goes through it.')
+  const [mine, keys] = await Promise.all([keysOf(s.secret), keysOf(secret)])
+  const body = new TextEncoder().encode(JSON.stringify({ key: keys.id, sponsor: mine.id }))
+  await request('POST', '/backup/keys', { keys, newKeys: mine, body })
 }
 
 // --- Sync -----------------------------------------------------------------------
@@ -150,7 +173,7 @@ async function syncRound(keys) {
   let base = await getBase()
   if (cloud && formatOf(cloud.text) > FORMAT) throw new Error('The backup was made by a newer version of the app: reload the app to update it.')
   if (cloud && base && cloud.version !== base.version) {
-    if (formatOf(cloud.text) < FORMAT) {
+    if (formatOf(cloud.text) < FORMAT_BEFORE_MONEY) {
       throw new Error('Another device backed up with an older version of the app: reload the app there to update it.')
     }
     const copy = await mergeIn(base, cloud)

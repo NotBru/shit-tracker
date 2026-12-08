@@ -10,6 +10,10 @@
 //   node server.mjs list            unused codes, and keys with their name, size and last upload
 //   node server.mjs remove <key>    delete a key and its blob (a prefix of the key is enough)
 //
+// A registered key can also register more keys, for the money tracker's shared buckets (each synced under a secret of
+// its own, which the people sharing it hold): POST /backup/keys with { key, sponsor } signed by both. A sponsored key
+// is a backup like any other, but can't sponsor; a key sponsors at most MAX_SPONSORED.
+//
 // A key can be swapped for a new one (a new secret, if the old one leaked): POST /backup/<old>/<new> with the backup
 // encrypted under the new secret, signed by both keys. The old key is left as a tombstone, so devices still on it are
 // told why it stopped working.
@@ -39,6 +43,7 @@ const SKEW_MS = 60 * 60 * 1000
 const FILE_DAYS = Number(process.env.FILE_DAYS ?? 10)
 const MAX_FILES_BYTES = Number(process.env.MAX_FILES_BYTES ?? 200 * 1024 * 1024)
 const MAX_CONFLICT_COPIES = 2
+const MAX_SPONSORED = 100
 const PREFIX = 'food-tracker-backup/1'   // the app's old name, kept: it keys every existing backup
 
 const KEY_RE = /^[A-Za-z0-9_-]{43}$/ // raw Ed25519 public key, base64url
@@ -98,15 +103,16 @@ function readBody(req) {
 }
 
 function register(req, body) {
-  let invite, key
+  let invite, key, sponsor
   try {
-    ({ invite, key } = JSON.parse(body))
+    ({ invite, key, sponsor } = JSON.parse(body))
   } catch {
     throw new HttpError(400, 'Bad request.')
   }
   if (!KEY_RE.test(key ?? '')) throw new HttpError(400, 'Bad key.')
   verify(req, key, body)
   if (fs.existsSync(metaFile(key))) return [200, { ok: true }]
+  if (sponsor != null) return sponsored(req, body, key, sponsor)
   const code = String(invite ?? '').trim()
   if (!CODE_RE.test(code)) throw new HttpError(403, 'Unknown or already used invite code.')
   // The rename is what uses the code up: two registrations with one code can't both win it.
@@ -118,6 +124,18 @@ function register(req, body) {
   }
   const name = fs.readFileSync(path.join(dir('used'), code), 'utf8').trim()
   writeAtomic(metaFile(key), JSON.stringify({ name, created: new Date().toISOString(), version: '' }))
+  return [201, { ok: true }]
+}
+
+// A key registered by another (a shared bucket's): the sponsor signs too, and must be a registered key of its own.
+function sponsored(req, body, key, sponsor) {
+  const m = meta(String(sponsor))
+  verify(req, sponsor, body, 'x-new-signature')
+  if (m.sponsor) throw new HttpError(403, "A shared bucket's key can't register others.")
+  const count = (m.sponsored ?? 0) + 1
+  if (count > MAX_SPONSORED) throw new HttpError(403, `At most ${MAX_SPONSORED} shared buckets per backup.`)
+  writeAtomic(metaFile(sponsor), JSON.stringify({ ...m, sponsored: count }))
+  writeAtomic(metaFile(key), JSON.stringify({ name: `${m.name} (shared bucket)`, sponsor, created: new Date().toISOString(), version: '' }))
   return [201, { ok: true }]
 }
 

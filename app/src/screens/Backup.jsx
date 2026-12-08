@@ -13,7 +13,7 @@ import { Field, Screen, go, replace } from '../components'
 import { plural, t } from '../i18n'
 
 /** Black on white whatever the theme, with a quiet zone: what camera apps read best. */
-function Qr({ text }) {
+export function Qr({ text, label = t('QR code of the backup link') }) {
   const path = useMemo(() => {
     const qr = qrcode(0, 'M')
     qr.addData(text)
@@ -24,7 +24,7 @@ function Qr({ text }) {
     return { d, size: n + 8 }
   }, [text])
   return (
-    <svg viewBox={`0 0 ${path.size} ${path.size}`} width="240" height="240" role="img" aria-label={t('QR code of the backup link')}
+    <svg viewBox={`0 0 ${path.size} ${path.size}`} width="240" height="240" role="img" aria-label={label}
       style={{ background: '#fff', borderRadius: 12, alignSelf: 'center' }} shapeRendering="crispEdges">
       <path d={path.d} fill="#000" />
     </svg>
@@ -81,7 +81,7 @@ export function SyncStatus() {
   )
 }
 
-const TABLES_EN = { users: 'User', items: 'Food', logs: 'Consumption', targets: 'Target', weights: 'Body measurements', notes: 'Temp note', config: 'Settings' }
+const TABLES_EN = { users: 'User', items: 'Food', logs: 'Consumption', targets: 'Target', weights: 'Body measurements', notes: 'Temp note', buckets: 'Money bucket', money: 'Money movement', config: 'Settings' }
 /** A table's name, in the app's language. */
 export const TABLE_NAMES = new Proxy(TABLES_EN, { get: (o, k) => (k in o ? t(o[k]) : undefined) })
 
