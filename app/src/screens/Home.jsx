@@ -729,15 +729,13 @@ function ExerciseHome() {
   )
 }
 
-// What the homescreen tracks: the dropdown on top. Food, body measurements and exercise are built; the rest show a placeholder.
+// What the homescreen tracks: the dropdown on top. Food, body and exercise are built; money shows a placeholder.
 // Their Spanish is here, not in es.js: "Food" there is a food (Alimento), not the tracker (Comida).
 export const TRACKERS = [
   ['exercise', 'Exercise', 'Ejercicio'],
-  ['body', 'Body measurements', 'Medidas corporales'],
+  ['body', 'Body', 'Cuerpo'],
   ['food', 'Food', 'Comida'],
   ['money', 'Money', 'Plata'],
-  ['prices', 'Prices', 'Precios'],
-  ['debts', 'Debts', 'Deudas'],
 ]
 
 export default function Home({ query = {} }) {

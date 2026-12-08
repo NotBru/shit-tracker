@@ -38,6 +38,7 @@ export default {
   'Targets': 'Objetivos',
   'Add target': 'Agregar objetivo',
   'Body measurements': 'Medidas corporales',
+  'Body': 'Cuerpo',
   'Add body measurements': 'Agregar medidas corporales',
   'Temp notes': 'Notas temporales',
   'Add temp note': 'Agregar nota temporal',

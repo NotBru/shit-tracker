@@ -24,7 +24,7 @@ the bottom (`npm run check:layout`).
 
 Macro colours: protein red, fat mustard, carbs white-ish, calories green.
 
-Trackers: exercise, body measurements, food, money, prices, debts (shared too).
+Trackers: exercise, body, food, money.
 
 ### Homescreen
 
@@ -36,10 +36,10 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too).
   config -> config screen (only its icon on a phone); current user -> users screen. Sync status is an icon with hover text: grey off, green
   synced, yellow checking or syncing (from opening until the backup answers), waiting, or out of reach (two checks in a row), red failing, violet merge conflict (labelled, unless
   turned off). Too narrow for all (a phone with the version shown): the right ones wrap to a row of their own.
-- Below them, the selected tracker; all but exercise, food and body measurements: "Not built yet.". Each tracker's bottom right:
+- Below them, the selected tracker. Each tracker's bottom right:
   add (+) above modify (✎), small round buttons floating over what scrolls (a scrolling dashboard ends in room to
   clear them), each opening its list to their left (one per row) or doing its one thing.
-- Body measurements: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body measurements screen.
+- Body: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body screen.
 - Exercise: no dashboard yet. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
 - Food:
 - Dashboard first, showing in colorful plain text how much has been eaten in the selected time window. Time windows are changed by swiping left/right on a header for the dashboard, which shows the selected time window. Options: daily, last 7 days, last 30 days. Daily has day arrows and a "Today" button, up to tomorrow. Longer windows show per-day averages. If set up, show whether the target is being reached: a gauge or progress bar per nutrient, tinted below min, within range and above max. The error range is a hatched band, and a target only counts as reached if the whole range is within it. Hovering a bar shows the amount under the cursor. Bars: slim rows; every number is a note at its place on the bar: the value and its range's ends above, the target's min and max below, each lane on one line, the notes a minimum distance apart (never overlapping); without a target, a grey bar on the same scale.
@@ -164,7 +164,7 @@ attatched, describing when it was made. For instance, a specific soup.
 
 List targets, latest first. A target consists of a min and/or max per field that the user defines, limited to energy and any nutrients. It's timestamped, so that it's only valid from its timestamp until the next target's.
 
-### Body measurements screen
+### Body screen
 
 Entries, latest first: weight, body fat, waist, muscle (% and mass) (lean mass from them), and other measurements named per
 entry, each with Δ. On top: 7-day averages and maintenance calories from the weight trend and what was eaten.

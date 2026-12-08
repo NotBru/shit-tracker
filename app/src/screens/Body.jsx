@@ -30,7 +30,7 @@ export default function Body({ add }) {
   // A new entry's fields show the last value of each as a hint.
   const lastOf = Object.fromEntries(BUILTIN_FIELDS.map((f) => [f.key, rows.find((r) => r.values?.[f.key])?.values[f.key].text]))
   return (
-    <Screen title={t('Body measurements')} subtitle={user.name}>
+    <Screen title={t('Body')} subtitle={user.name}>
       <BodySummary weeks={weeks} maint={maint} />
       <ul className="list">
         <li className="add" onClick={newEntry}>{t('+ add measurements')}</li>
