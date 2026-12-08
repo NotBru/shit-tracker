@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Spacer
+import app.shittracker.SetDot
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
@@ -114,12 +118,35 @@ private fun AgainIcon() = Canvas(Modifier.size(18.dp)) {
 
 /**
  * A day's sets (Sets.jsx), by session, then exercise, then the same values, newest first: a circle per set (tapped:
- * its editor), and ↻+, a new set of the same, now, with its values.
+ * its editor), and ↻+, a new set of the same, now, with its values. Tapping the values unfolds their timeline: a row
+ * per set, its time and the rest since the set before it (any exercise), tapped to edit.
  */
+/** Sets.jsx `.set-times`: a line down the left, a circle on it per set; its time, the rest before it, ›. */
+@Composable
+private fun SetTimeline(sets: List<SetDot>, onEdit: (JsonObject) -> Unit) {
+    val line = C.line
+    Column(Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 4.dp).drawBehind {
+        drawLine(line, androidx.compose.ui.geometry.Offset(1.dp.toPx(), 0f), androidx.compose.ui.geometry.Offset(1.dp.toPx(), size.height), 2.dp.toPx())
+    }) {
+        for (d in sets) Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { onEdit(d.set) }
+                .semantics { contentDescription = tr("Edit set at {time}", "time" to d.time) }.padding(end = 6.dp, top = 9.dp, bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(Modifier.offset(x = (-5).dp).size(12.dp).clip(CircleShape).background(C.mustard))
+            Text(d.time, color = C.text, fontSize = 16.sp)
+            d.rest?.let { Muted(tr("rest {time}", "time" to it), size = 13.sp) }
+            Spacer(Modifier.weight(1f))
+            Chevron(C.muted, 18.dp, 180f)
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SetsScreen(view: SetsView?, core: Core, editing: JsonObject?, onEdit: (JsonObject?) -> Unit) {
     val context = LocalContext.current
+    var unfolded by remember { mutableStateOf(emptySet<String>()) } // groups showing their timeline
     Box(Modifier.fillMaxSize()) {
         ScreenFrame(tr("Sets"), view?.user, onBack = core::back, right = {
             RoundIconButton(tr("Pick day"), { view?.let { v -> pickDate(context, v.day) { core.replace("/sets?day=$it") } } }) { Text("📅", fontSize = 18.sp) }
@@ -141,16 +168,23 @@ fun SetsScreen(view: SetsView?, core: Core, editing: JsonObject?, onEdit: (JsonO
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(e.label, Modifier.padding(end = 8.dp), color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        for (g in e.groups) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(g.text, Modifier.weight(1f), color = C.text, fontSize = 15.sp)
-                            FlowRow(Modifier.widthIn(max = 120.dp), horizontalArrangement = Arrangement.End) {
-                                for (d in g.sets) Box(
-                                    Modifier.size(24.dp, 28.dp).clickable(role = Role.Button) { onEdit(d.set) }
-                                        .semantics { contentDescription = tr("Edit set at {time}", "time" to d.time) },
-                                    contentAlignment = Alignment.Center,
-                                ) { Box(Modifier.size(12.dp).clip(CircleShape).background(C.mustard)) }
+                        for (g in e.groups) {
+                            val gk = "${session.key}|${e.key}|${g.text}"
+                            val open = gk in unfolded
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(g.text, Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button) { unfolded = if (open) unfolded - gk else unfolded + gk }.padding(vertical = 4.dp),
+                                    color = if (open) C.mustard else C.text, fontSize = 15.sp)
+                                FlowRow(Modifier.widthIn(max = 120.dp), horizontalArrangement = Arrangement.End) {
+                                    for (d in g.sets) Box(
+                                        Modifier.size(24.dp, 28.dp).clickable(role = Role.Button) { onEdit(d.set) }
+                                            .semantics { contentDescription = tr("Edit set at {time}", "time" to d.time) },
+                                        contentAlignment = Alignment.Center,
+                                    ) { Box(Modifier.size(12.dp).clip(CircleShape).background(C.mustard)) }
+                                }
+                                ListIconButton(tr("Again: a new set like this one, now"), { onEdit(g.again.stamped("datetime")) }) { AgainIcon() }
                             }
-                            ListIconButton(tr("Again: a new set like this one, now"), { onEdit(g.again.stamped("datetime")) }) { AgainIcon() }
+                            if (open) SetTimeline(g.sets) { onEdit(it) }
                         }
                     }
                 }

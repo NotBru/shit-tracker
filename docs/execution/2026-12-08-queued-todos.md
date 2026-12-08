@@ -38,3 +38,12 @@ TODOs.md, queued:
 ## Open questions
 
 - Is "the database edit field" the ✎ → Sets screen? If it meant something else, say where.
+
+## Checked
+
+- Web, headless Chromium: explore at 360×640 and 412×915 (`check:layout`: the list's share at first, chart folded,
+  filters open; the old screen fails it), the folds kept after a reload; the colours in the explore chart and the
+  energy pie (a pizza logged); Sets' timeline in English and Spanish, a row opening its set's editor.
+- Android 0.2.16 on the emulator, nothing saved: explore with the chart open, folded, and the filters open. The
+  emulator has no sets, so the timeline wasn't seen there; core.js's sets view (times and rests) checked in the
+  browser.

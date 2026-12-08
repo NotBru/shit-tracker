@@ -645,7 +645,7 @@ data class SetExercise(val key: String, val label: String, val groups: List<SetG
 data class SetGroup(val text: String, val sets: List<SetDot> = emptyList(), val again: JsonObject)
 
 @Serializable
-data class SetDot(val set: JsonObject, val time: String)
+data class SetDot(val set: JsonObject, val time: String, val rest: String? = null)
 
 /** core.js sessions: newest first; `new`, what "+ add session" opens (a new one, or the running one ending now). */
 @Serializable

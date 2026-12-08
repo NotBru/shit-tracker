@@ -17,8 +17,8 @@ object C {
     val muted = Color(0xFF8B949E)
     val accent = Color(0xFF58A6FF)
     val prot = Color(0xFFFF7B72)
-    val carb = Color(0xFFFFA657)
-    val fat = Color(0xFFD2A8FF)
+    val carb = Color(0xFFECE6D8) // white-ish
+    val fat = Color(0xFFD9A42B) // mustard
     val kcal = Color(0xFF7EE787)
     val warn = Color(0xFFF2CC60)
     val range = Color(0xFF56D4DD)

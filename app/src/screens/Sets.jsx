@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getConfig, getCurrentUser } from '../db'
 import { addDays, dayBounds, prettyDay, toLocalInput, today } from '../time'
-import { autoDelta, exerciseLabel, groupSets, loadExercises, loadWeighIns, readSet, resultText, saveSet, sessionName, sessionsBetween, setRows, setTexts, setValues, withDefaults } from '../exercise'
+import { autoDelta, exerciseLabel, groupSets, restBefore, loadExercises, loadWeighIns, readSet, resultText, saveSet, sessionName, sessionsBetween, setRows, setTexts, setValues, withDefaults } from '../exercise'
 import { Chevron, DateTimeInput, DeltaInput, Field, Screen, enterSaves, replace, useToday } from '../components'
 import { ExerciseEditor, ExercisePicker } from './Exercises'
 import { t } from '../i18n'
@@ -124,16 +124,6 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
 
 /** "13:40". */
 const timeOf = (iso) => toLocalInput(new Date(iso)).slice(11)
-
-/** The time since the set before this one that day (any exercise; sets newest first): "2:30", "1:05:00"; none for the first. */
-function restBefore(sets, set) {
-  const before = sets.find((x) => x.datetime < set.datetime)
-  if (!before) return null
-  const s = Math.round((new Date(set.datetime) - new Date(before.datetime)) / 1000)
-  const [h, m, sec] = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
-  const two = (n) => String(n).padStart(2, '0')
-  return h ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`
-}
 
 /** Deletes a set, once confirmed: whether it did. */
 async function removeSet(set) {

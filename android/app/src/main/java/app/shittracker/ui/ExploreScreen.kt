@@ -4,7 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,7 +62,20 @@ import kotlinx.serialization.json.intOrNull
 
 // Explore, native: a port of app/src/screens/Explore.jsx (ranking: app/src/explore.js; data: core.js explore,
 // exploreFind, explorePicked). Fits the window: the list takes what the chart (at most 45%) and the switches (24%)
-// leave. The search box scrolls the list to the best-ranked match, centred; Done picks it.
+// leave. The search box scrolls the list to the best-ranked match, centred; Done picks it. The chart and the filters
+// fold (remembered on the device): the chart open and the filters folded at first.
+
+/** A boolean kept in the app's "ui" preferences, as the web's localStorage. */
+@Composable
+private fun rememberFold(key: String, initial: Boolean): Pair<Boolean, () -> Unit> {
+    val prefs = LocalContext.current.getSharedPreferences("ui", Context.MODE_PRIVATE)
+    var open by remember(key) { mutableStateOf(prefs.getBoolean(key, initial)) }
+    return open to { open = !open; prefs.edit().putBoolean(key, open).apply() }
+}
+
+/** The fold's chevron: › folded, pointing down open. */
+@Composable
+private fun FoldChevron(open: Boolean) = Chevron(C.muted, 20.dp, if (open) 270f else 180f)
 
 @Composable
 fun ExploreScreen(core: Core, nutrient: String) {
@@ -75,6 +97,8 @@ fun ExploreScreen(core: Core, nutrient: String) {
         value = picked?.let { p -> runCatching { core.get(ExplorePicked.serializer().nullable, "explorePicked", JsonPrimitive(nutrient), JsonPrimitive(p.id)) }.getOrNull() }
     }
     val list = rememberLazyListState()
+    val (chartOpen, toggleChart) = rememberFold("explore.chart", true)
+    val (filtersOpen, toggleFilters) = rememberFold("explore.filters", false)
     LaunchedEffect(match) {
         if (match < 0) return@LaunchedEffect
         list.animateScrollToItem(match)
@@ -90,11 +114,18 @@ fun ExploreScreen(core: Core, nutrient: String) {
             Column(Modifier.fillMaxSize()) {
                 top?.let { t ->
                     Column(Modifier.heightIn(max = h * 0.45f).verticalScroll(rememberScrollState())) {
-                        Text(buildAnnotatedString {
-                            withStyle(SpanStyle(color = C.accent, fontWeight = FontWeight.Medium)) { append(t.label) }
-                            withStyle(SpanStyle(color = C.muted)) { append(t.per) }
-                        }, Modifier.fillMaxWidth().clickable { core.go(t.link) }, color = C.text, textAlign = TextAlign.Center)
-                        EnergyChart(t.chart)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(
+                                Modifier.size(32.dp).clip(CircleShape).background(C.panel).clickable(role = Role.Button, onClick = toggleChart)
+                                    .semantics { contentDescription = if (chartOpen) tr("Hide the chart") else tr("Show the chart") },
+                                contentAlignment = Alignment.Center,
+                            ) { FoldChevron(chartOpen) }
+                            Text(buildAnnotatedString {
+                                withStyle(SpanStyle(color = C.accent, fontWeight = FontWeight.Medium)) { append(t.label) }
+                                withStyle(SpanStyle(color = C.muted)) { append(t.per) }
+                            }, Modifier.weight(1f).clickable { core.go(t.link) }, color = C.text, textAlign = TextAlign.Center)
+                        }
+                        if (chartOpen) EnergyChart(t.chart)
                     }
                 }
                 TextBox(query, { query = it }, Modifier.padding(top = 12.dp), placeholder = tr("Find in the list"),
@@ -121,7 +152,17 @@ fun ExploreScreen(core: Core, nutrient: String) {
                     }
                     if (rows.isEmpty()) item { Muted(v.empty, Modifier.padding(8.dp)) }
                 }
-                Row(Modifier.heightIn(max = h * 0.24f).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(C.panel)
+                        .clickable(onClick = toggleFilters).padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FoldChevron(filtersOpen)
+                    val on = v.dbs.filter { it.on }.joinToString(", ") { it.label.ifEmpty { it.name } }.ifEmpty { "–" }
+                    Text("${tr("Databases")}: $on${if (loggedOnly) " · ${tr("Logged only")}" else ""}", color = C.muted, fontSize = 14.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (filtersOpen) Row(Modifier.heightIn(max = h * 0.24f).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SwitchBox(tr("Databases"), Modifier.weight(1f), v.dbs.map { it.label.ifEmpty { it.name } to it.on }) { label, on ->
                         val name = v.dbs.first { it.label.ifEmpty { it.name } == label }.name
                         off = if (on) off - name else off + name

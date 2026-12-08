@@ -9,3 +9,6 @@
 2. Camera should open default back camera
 3. Android: "+ add unit", "+ measurement" and "+ add component" should put the cursor in the new row (like the web; a component also scrolls up)
 4. 0 RIRs should be assumed errorless.
+5. The explore menu looks like shit on the phone because the pie chart and the databases are not collapsable, so in small screens the list of shit sorted by nutrient per calories is too small to be practical.
+6. Have fat be the mustardish color, and carbs be white-ish
+7. Sets must be editable! and their timeline expanded when clicking on them in the database edit field.

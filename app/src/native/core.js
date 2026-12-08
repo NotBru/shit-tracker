@@ -845,7 +845,7 @@ export async function sets(query = {}) {
         label: exercise ? ex.exerciseLabel(exercise) : t('(deleted exercise)'),
         groups: groups.map(({ text, sets }) => ({
           text,
-          sets: sets.map((s) => ({ set: s, time: timeOf(s.datetime) })),
+          sets: sets.map((s) => ({ set: s, time: timeOf(s.datetime), rest: ex.restBefore(list, s) })),
           again: { ...newSet(sets[0]), datetime: new Date().toISOString() },
         })),
       })),

@@ -512,3 +512,14 @@ export async function targetStatus(target, dayStart) {
     })
   })
 }
+
+/** The time since the set before `set` among `sets` (any exercise): "2:30", "1:05:00"; null for the first. */
+export function restBefore(sets, set) {
+  let before = null
+  for (const x of sets) if (x.datetime < set.datetime && (!before || x.datetime > before.datetime)) before = x
+  if (!before) return null
+  const s = Math.round((new Date(set.datetime) - new Date(before.datetime)) / 1000)
+  const [h, m, sec] = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+  const two = (n) => String(n).padStart(2, '0')
+  return h ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`
+}
