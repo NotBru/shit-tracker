@@ -21,6 +21,7 @@ data class HomeView(
     val user: String,
     val version: String? = null,
     val body: BodySummaryView? = null,
+    val session: RunningSession? = null,
     val win: String = "",
     val winName: String = "",
     val title: String = "",
@@ -628,14 +629,28 @@ data class BackupReply(val alert: String? = null, val confirm: String? = null, v
 // --- Exercise tracker (core.js sets, setEditor, exercises, exerciseEditor, exTargets, exTargetEditor) ---
 
 @Serializable
-data class SetsView(val day: String, val title: String, val user: String, val today: Boolean = false, val prev: String, val next: String, val new: JsonObject, val rows: List<SetRow>) {
+data class SetsView(val day: String, val title: String, val user: String, val today: Boolean = false, val prev: String, val next: String, val new: JsonObject, val sessions: List<SetSession> = emptyList()) {
     /** A new set: now on today's page (stamped here, see [stamped]), else that day at noon. */
     fun newSet() = if (today) new.stamped("datetime") else new
 }
 
-/** A set: its exercise, time, values as typed, its formulas' results; `again`, ↻+'s new set like it. */
+/** A day's sets in a session ("No session": `time` null): per exercise, per the same values. */
 @Serializable
-data class SetRow(val set: JsonObject, val label: String, val time: String, val main: String, val formulas: String? = null, val again: JsonObject)
+data class SetSession(val key: String, val name: String, val time: String? = null, val exercises: List<SetExercise> = emptyList())
+
+@Serializable
+data class SetExercise(val key: String, val label: String, val groups: List<SetGroup> = emptyList())
+
+/** Sets with the same values ("weight: 16 kg, reps: 6"), a circle each; `again`, ↻+'s new set like them. */
+@Serializable
+data class SetGroup(val text: String, val sets: List<SetDot> = emptyList(), val again: JsonObject)
+
+@Serializable
+data class SetDot(val set: JsonObject, val time: String)
+
+/** The exercise tracker's running session. */
+@Serializable
+data class RunningSession(val id: String, val name: String)
 
 @Serializable
 data class ExerciseLabel(val id: String, val label: String, val fields: String = "")

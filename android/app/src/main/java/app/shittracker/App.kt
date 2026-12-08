@@ -148,6 +148,8 @@ private fun HomeRoute(activity: MainActivity, r: Route) {
             override fun pickImport() = activity.pickImport()
             override suspend fun importFile(text: String, merge: Boolean) { engine.call("importFile", JsonPrimitive(text), JsonPrimitive(merge)) }
             override fun nextLanguage() { activity.lifecycleScope.launch { runCatching { engine.call("nextLanguage") } } }
+            override suspend fun startSession(name: String) { engine.call("startSession", JsonPrimitive(name)) }
+            override fun stopSession() { activity.lifecycleScope.launch { runCatching { engine.call("stopSession") } } }
             override fun setTracker(key: String) { activity.lifecycleScope.launch { runCatching { engine.call("setTracker", JsonPrimitive(key)) } } }
             override suspend fun backupOn() = (engine.call("backupOn") as? JsonPrimitive)?.content == "true"
             override suspend fun pieScene(n: Int, k: Float) =

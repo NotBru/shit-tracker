@@ -1,5 +1,13 @@
 package app.shittracker.ui
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.key
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -104,12 +112,14 @@ private fun AgainIcon() = Canvas(Modifier.size(18.dp)) {
     }
 }
 
-/** A day's sets, newest first (Sets.jsx). Each row's ↻+ opens a new set of the same, now, with its values. */
+/**
+ * A day's sets (Sets.jsx), by session, then exercise, then the same values, newest first: a circle per set (tapped:
+ * its editor), and ↻+, a new set of the same, now, with its values.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SetsScreen(view: SetsView?, core: Core, editing: JsonObject?, onEdit: (JsonObject?) -> Unit) {
     val context = LocalContext.current
-    var ask by remember { mutableStateOf<Asking?>(null) }
-    val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
         ScreenFrame(tr("Sets"), view?.user, onBack = core::back, right = {
             RoundIconButton(tr("Pick day"), { view?.let { v -> pickDate(context, v.day) { core.replace("/sets?day=$it") } } }) { Text("📅", fontSize = 18.sp) }
@@ -121,17 +131,33 @@ fun SetsScreen(view: SetsView?, core: Core, editing: JsonObject?, onEdit: (JsonO
                 RoundIconButton(tr("Next day"), { core.replace(view.next) }) { Chevron(rotation = 180f) }
             }
             AddRow(tr("+ add set"), { onEdit(view.newSet()) })
-            for (r in view.rows) ListCard({ onEdit(r.set) }, onDelete = {
-                ask = Asking(tr("Delete this set?"), tr("Delete")) { scope.launch { runCatching { core.call("deleteSet", r.set["id"] ?: JsonNull) } } }
-            }, actions = { ListIconButton(tr("Again: a new set like this one, now"), { onEdit(r.again.stamped("datetime")) }) { AgainIcon() } }) {
-                MainLine(r.label, r.time)
-                Text(r.main, color = C.text, fontSize = 15.sp)
-                r.formulas?.let { Muted(it, size = 13.sp) }
+            // Sets.jsx: by session, then exercise, then the same values; a circle per set (tapped: edit it).
+            for (session in view.sessions) key(session.key) {
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                    Text(session.name, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    session.time?.let { Muted(it, size = 13.sp) }
+                }
+                for (e in session.exercises) key(e.key) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(e.label, Modifier.padding(end = 8.dp), color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        for (g in e.groups) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(g.text, Modifier.weight(1f), color = C.text, fontSize = 15.sp)
+                            FlowRow(Modifier.widthIn(max = 120.dp), horizontalArrangement = Arrangement.End) {
+                                for (d in g.sets) Box(
+                                    Modifier.size(24.dp, 28.dp).clickable(role = Role.Button) { onEdit(d.set) }
+                                        .semantics { contentDescription = tr("Edit set at {time}", "time" to d.time) },
+                                    contentAlignment = Alignment.Center,
+                                ) { Box(Modifier.size(12.dp).clip(CircleShape).background(C.mustard)) }
+                            }
+                            ListIconButton(tr("Again: a new set like this one, now"), { onEdit(g.again.stamped("datetime")) }) { AgainIcon() }
+                        }
+                    }
+                }
             }
         }
         if (editing != null) SetEditor(core, editing) { onEdit(null) }
     }
-    ask?.Show { ask = null }
 }
 
 private val textsSer = MapSerializer(String.serializer(), ValueDelta.serializer())

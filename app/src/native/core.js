@@ -63,6 +63,10 @@ export async function home(query = {}) {
     const { weeks, maint } = await forms.loadBody(today(config.dayStart))
     return { ...top, body: bodySummary(weeks, maint) }
   }
+  if (tracker === 'exercise') {
+    const running = await ex.runningSession((await getCurrentUser()).id)
+    return { ...top, session: running && { id: running.id, name: ex.sessionName(running) } }
+  }
   if (tracker !== 'food') return top
   const day = today(config.dayStart)
   const win = WINDOWS.includes(query.win) ? query.win : WINDOWS[0]
@@ -816,7 +820,7 @@ export const deleteUser = async (id) => (await forms.removeUser(id)) ?? { done: 
 
 // --- Exercise tracker ---------------------------------------------------------------------------------------
 
-/** screens/Sets.jsx: a day's sets, newest first. `query`: its route's (`day`, `exercise`). */
+/** screens/Sets.jsx: a day's sets, grouped. `query`: its route's (`day`, `exercise`). */
 export async function sets(query = {}) {
   const config = await getConfig()
   const day = query.day || today(config.dayStart)
@@ -825,7 +829,6 @@ export async function sets(query = {}) {
   const list = await db.sets.where('[userId+datetime]').between([user.id, start.toISOString()], [user.id, end.toISOString()], true, false)
     .reverse().toArray()
   const { byId } = await ex.loadExercises(config)
-  const weighIns = await ex.loadWeighIns(user.id)
   // A new set: now if the day shown is today, else that day at noon (as consumptions); `from`: ↻+, its exercise and values.
   const newSet = (from) => {
     const datetime = day === today(config.dayStart) ? new Date() : new Date(`${day}T12:00`)
@@ -836,18 +839,31 @@ export async function sets(query = {}) {
     prev: `/sets?day=${addDays(day, -1)}`,
     next: `/sets?day=${addDays(day, 1)}`,
     new: newSet(),
-    rows: list.map((s) => {
-      const x = byId.get(s.exerciseId)
-      const text = ex.setText(x, s, ex.setValues(x, s, weighIns))
-      return {
-        set: s,
-        label: x ? ex.exerciseLabel(x) : t('(deleted exercise)'),
-        time: toLocalInput(new Date(s.datetime)).slice(11),
-        main: text.main, formulas: text.formulas || null,
-        again: { ...newSet(s), datetime: new Date().toISOString() },
-      }
-    }),
+    // Sets.jsx: by session, then exercise, then the same values; a circle per set.
+    sessions: ex.groupSets(list, await ex.sessionsBetween(user.id, start, end), byId).map(({ session, exercises }) => ({
+      key: session?.id ?? 'none',
+      name: session ? ex.sessionName(session) : t('No session'),
+      time: session ? `${timeOf(session.start)}–${session.end ? timeOf(session.end) : t('now')}` : null,
+      exercises: exercises.map(({ exerciseId, exercise, groups }) => ({
+        key: exerciseId ?? '',
+        label: exercise ? ex.exerciseLabel(exercise) : t('(deleted exercise)'),
+        groups: groups.map(({ text, sets }) => ({
+          text,
+          sets: sets.map((s) => ({ set: s, time: timeOf(s.datetime) })),
+          again: { ...newSet(sets[0]), datetime: new Date().toISOString() },
+        })),
+      })),
+    })),
   }
+}
+
+const timeOf = (iso) => toLocalInput(new Date(iso)).slice(11)
+
+/** The exercise tracker's session button (Home.jsx SessionButton): start one named so, or stop the running one. */
+export const startSession = async (name) => ex.startSession((await getCurrentUser()).id, name ?? '')
+export async function stopSession() {
+  const running = await ex.runningSession((await getCurrentUser()).id)
+  if (running) await ex.stopSession(running)
 }
 
 export const deleteSet = (id) => db.sets.delete(id)

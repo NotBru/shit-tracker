@@ -106,6 +106,9 @@ interface HomeActions {
     /** Opens the file picker; the picked file comes back as `importing`. */
     fun pickImport()
     suspend fun importFile(text: String, merge: Boolean)
+    /** The exercise tracker's session (core.js startSession, stopSession). */
+    suspend fun startSession(name: String) {}
+    fun stopSession() {}
     suspend fun backupOn(): Boolean
     /** The energy pie of the last view on n × n px, k px a dp (core.js pieScene). */
     suspend fun pieScene(n: Int, k: Float): PieScene? = null
@@ -131,26 +134,32 @@ fun HomeScreen(
     importing: PickedFile? = null,
     onImportClosed: () -> Unit = {},
 ) {
-    Column(Modifier.fillMaxSize().background(C.bg)) {
-        TopRow(view, sync, actions)
-        when (view?.tracker ?: "food") {
-            "food" -> FoodHome(view, actions)
-            // Body measurements: the 7-day averages and maintenance; + adds measurements, ✎ lists them.
-            "body" -> TrackerHome(Act({ actions.go("/body?new") }), Act({ actions.go("/body") })) {
-                view?.body?.let { BodySummary(it.weeks, it.maint, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) }
+    var naming by remember { mutableStateOf(false) } // the exercise tracker's new session, while its sheet is open
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(C.bg)) {
+            TopRow(view, sync, actions)
+            when (view?.tracker ?: "food") {
+                "food" -> FoodHome(view, actions)
+                // Body measurements: the 7-day averages and maintenance; + adds measurements, ✎ lists them.
+                "body" -> TrackerHome(Act({ actions.go("/body?new") }), Act({ actions.go("/body") })) {
+                    view?.body?.let { BodySummary(it.weeks, it.maint, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) }
+                }
+                // Exercise: no dashboard yet; + and ✎ list its sets, targets, temp notes and exercises; bottom left, the session.
+                "exercise" -> {
+                    fun list(add: Boolean) = Act(list = listOf(
+                        tr("Sets") to { actions.go(if (add) "/sets?new" else "/sets") },
+                        tr("Targets") to { actions.go(if (add) "/exercise-targets?new" else "/exercise-targets") },
+                        tr("Temp notes") to { actions.go(if (add) "/notes?tracker=exercise&new" else "/notes?tracker=exercise") },
+                        tr("Exercises") to { actions.go(if (add) "/exercises?new" else "/exercises") },
+                    ))
+                    TrackerHome(list(true), list(false), left = { SessionButton(view?.session, { naming = true }, actions::stopSession, it) }) {
+                        Soon(tr("No dashboard yet."))
+                    }
+                }
+                else -> Soon(tr("Not built yet."))
             }
-            // Exercise: no dashboard yet; + and ✎ list its sets, targets, temp notes and exercises.
-            "exercise" -> {
-                fun list(add: Boolean) = Act(list = listOf(
-                    tr("Sets") to { actions.go(if (add) "/sets?new" else "/sets") },
-                    tr("Targets") to { actions.go(if (add) "/exercise-targets?new" else "/exercise-targets") },
-                    tr("Temp notes") to { actions.go(if (add) "/notes?tracker=exercise&new" else "/notes?tracker=exercise") },
-                    tr("Exercises") to { actions.go(if (add) "/exercises?new" else "/exercises") },
-                ))
-                TrackerHome(list(true), list(false)) { Soon(tr("No dashboard yet.")) }
-            }
-            else -> Soon(tr("Not built yet."))
         }
+        if (naming) SessionSheet(actions) { naming = false }
     }
     if (importing != null) ImportSheet(importing, actions, onImportClosed)
 }
@@ -190,11 +199,53 @@ private fun ColumnScope.FoodHome(view: HomeView?, actions: HomeActions) {
 
 /** Another tracker's homescreen: what it shows, and its add and modify buttons at the bottom right. */
 @Composable
-private fun ColumnScope.TrackerHome(add: Act, modify: Act, content: @Composable () -> Unit) {
+private fun ColumnScope.TrackerHome(add: Act, modify: Act, left: (@Composable (Modifier) -> Unit)? = null, content: @Composable () -> Unit) {
     Box(Modifier.weight(1f).fillMaxWidth()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { content() }
+        left?.invoke(Modifier.align(Alignment.BottomStart))
         ActionBar(add, modify, Modifier.align(Alignment.BottomEnd))
     }
+}
+
+private val playIcon = svgPath("M8 5.5v13l10.5-6.5z")
+private val stopIcon = svgPath("M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z")
+
+/** Home.jsx SessionButton: bottom left of the exercise tracker; ▶ asks a name and starts a session, ■ stops it. */
+@Composable
+private fun SessionButton(running: app.shittracker.RunningSession?, onStart: () -> Unit, onStop: () -> Unit, modifier: Modifier) {
+    val label = if (running != null) tr("Stop session") else tr("Start session")
+    val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 32 - 62
+    Row(modifier.padding(start = 16.dp, bottom = 12.dp).widthIn(max = width.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(52.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(if (running != null) C.mustard else C.panel)
+                .border(1.dp, C.mustard, CircleShape)
+                .clickable(role = Role.Button) { if (running != null) onStop() else onStart() }
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            val color = if (running != null) C.onAccent else C.mustard
+            Canvas(Modifier.size(26.dp)) {
+                scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) { drawPath(if (running != null) stopIcon else playIcon, color) }
+            }
+        }
+        if (running != null) Text(running.name, Modifier.clip(RoundedCornerShape(999.dp)).background(C.panel).padding(horizontal = 12.dp, vertical = 6.dp),
+            color = C.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Home.jsx SessionSheet: a new session's name, and Start. */
+@Composable
+private fun SessionSheet(actions: HomeActions, onClose: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    fun start() = scope.launch { runCatching { actions.startSession(name) }; onClose() }
+    SheetOverlay(onClose) {
+        SheetTitle(tr("New session"))
+        Field(tr("Name")) { TextBox(name, { name = it }, placeholder = tr("Push day, legs…"), focusRequester = focus, onDone = { start() }) }
+        SheetActions(tr("Start"), { start() }, onClose)
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
 /** What + or ✎ does: one thing (`run`), or opens a list of [label, action]. */

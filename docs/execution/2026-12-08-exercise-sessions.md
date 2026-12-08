@@ -27,6 +27,16 @@ oldest, a circle per set: `weight: 16kg, reps: 6   ° °`. Web, and ported to An
   like them, now.
 - The rows no longer show formulas' results nor 🗑: the example shows neither; a set is deleted from its editor.
 
+## Checked
+
+- Web, headless Chromium at 390 px, English and Spanish: the button idle and running (name beside it), the name
+  sheet (Enter starts), the Sets screen with two sessions and sets in none, a circle opening its set, ■ stopping.
+  Starting a second session stops the first; export, merge (no repeats) and replace keep sessions.
+  `npm run check:layout` passes with the session sheet added.
+- Android 0.2.14, debug build on the emulator, nothing saved (its data is real): ▶ bottom left, the name sheet over
+  the keyboard (cancelled), ✎ → Sets. The emulator's profile has no sets, so the grouped list wasn't seen there; the
+  view feeding it (core.js `sets`, `home`, `startSession`, `stopSession`) was run in the browser with test data.
+
 ## Alternatives considered
 
 - **A `sessionId` on each set** — a set edited to another time would stay in its session; and a set added while a
