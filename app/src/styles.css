@@ -41,7 +41,9 @@ button.link { background: none; color: var(--accent); padding: 4px 0; font-weigh
 
 /* Width follows the window, up to 2.5× a phone's width (a phone: about 9:16 of the window's height, between 360 and
    480 px), then stays capped and centred. The column has no frame of its own; it blends with the page. */
-:root { --phone: clamp(360px, 56dvh, 480px); }
+:root { --phone: clamp(360px, 56lvh, 480px); }
+/* A phone's own width: an on-screen keyboard shortening the window mustn't narrow sheets. */
+@media (max-width: 480px) { :root { --phone: 480px; } }
 .screen { max-width: calc(var(--phone) * 2.5); margin: 0 auto; min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 
 /* Homescreen: exactly one screen tall. Header and buttons stay; the dashboard scrolls on its own. */
@@ -254,9 +256,16 @@ button.icon.small { width: 34px; height: 34px; font-size: 18px; }
 
 /* Modal sheet */
 .modal { position: fixed; inset: 0; background: #000a; display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+/* Over what's visible, above an on-screen keyboard (viewport.js); the whole window where that isn't known. */
+.modal:not(.viewer) { top: var(--vv-top, 0); bottom: auto; height: var(--vv-height, 100%); }
 .sheet {
   background: var(--bg); width: 100%; max-width: var(--phone); border-radius: 32px 32px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-  display: flex; flex-direction: column; gap: 12px; max-height: 90vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px; max-height: 90%; overflow-y: auto;
+}
+/* Its buttons stay in sight, at the bottom, however long the sheet (design.md, sheets). */
+.sheet > .actions:last-child {
+  position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom)); z-index: 1; background: var(--bg);
+  margin: 4px 0 calc(-16px - env(safe-area-inset-bottom)); padding: 8px 0 calc(16px + env(safe-area-inset-bottom));
 }
 .sheet h2 { margin: 0; font-size: 18px; }
 .sheet::before { content: ''; width: 40px; height: 5px; border-radius: 999px; background: var(--line); align-self: center; }

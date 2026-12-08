@@ -19,6 +19,9 @@ Everything dated is listed newest first. Dates are YYYY-MM-DD.
 Every list of entries (consumptions, foods, targets, body measurements, temp notes, users): a 🗑 at each one's right
 deletes it (once confirmed) without opening it; none on what can't be deleted (a reference database's food or exercise, the last user).
 
+Sheets (editors over a screen) sit over what's visible, above an on-screen keyboard; their buttons always in sight at
+the bottom (`npm run check:layout`).
+
 Trackers: exercise, body measurements, food, money, prices, debts (shared too).
 
 ### Homescreen

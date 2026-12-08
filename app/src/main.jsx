@@ -24,6 +24,7 @@ import Exercises from './screens/Exercises'
 import ExerciseTargets from './screens/ExerciseTargets'
 import { startAutoSync } from './backup'
 import { native, nativeRoute, startBridge } from './native/bridge'
+import { trackViewport } from './viewport'
 import './styles.css'
 
 function App() {
@@ -70,6 +71,7 @@ if (import.meta.env.PROD && !native && 'serviceWorker' in navigator && window.is
 // Ask the browser not to evict our IndexedDB data under storage pressure.
 navigator.storage?.persist?.()
 
+trackViewport()
 startAutoSync()
 if (native) startBridge()
 
