@@ -11,6 +11,7 @@ import { Chevron, go, replace, saveFile, useToday } from '../components'
 import { getState } from '../backup'
 import { SyncStatus } from './Backup'
 import { BodySummary } from './Body'
+import ExerciseDash from './ExerciseDash'
 import { loadBody } from '../forms'
 import { LANGS, getLang, plural, t } from '../i18n'
 
@@ -712,7 +713,7 @@ function BodyHome() {
   )
 }
 
-/** The exercise tracker: no dashboard yet; + and ✎ list its sets, targets, temp notes, exercises and sessions. */
+/** The exercise tracker: its dashboard (ExerciseDash); + and ✎ list its sets, targets, temp notes, exercises and sessions. */
 function ExerciseHome() {
   const list = (add) => [
     [t('Sets'), () => go(add ? '/sets?new' : '/sets')],
@@ -723,7 +724,7 @@ function ExerciseHome() {
   ]
   return (
     <main className="home-main body-home">
-      <p className="muted tracker-soon">{t('No dashboard yet.')}</p>
+      <ExerciseDash />
       <ActionBar add={list(true)} modify={list(false)} />
     </main>
   )
