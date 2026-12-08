@@ -1,4 +1,4 @@
-# Queued TODOs: explore on a phone, fat and carbs' colours, sets' timeline (Android 0.2.16)
+# Queued TODOs: explore on a phone, fat and carbs' colours, sets' timeline (Android 0.2.16, 0.2.17)
 
 - **Date:** 2026-12-08
 - **Status:** accepted
@@ -24,6 +24,9 @@ TODOs.md, queued:
   a line, its time and the rest since the set before it that day (any exercise: the rest you took), the whole row
   tapped to edit.
 
+- **Then (0.2.17), asked:** the timeline is the exercise's, not one values row's: tapping the exercise's name or any
+  of its values unfolds all its sets in that session, newest first, each with its values under its time and rest.
+
 ## Alternatives considered
 
 - **Explore: fold to fit by screen height** (folded on small screens only) — a choice remembered is simpler and
@@ -47,3 +50,5 @@ TODOs.md, queued:
 - Android 0.2.16 on the emulator, nothing saved: explore with the chart open, folded, and the filters open. The
   emulator has no sets, so the timeline wasn't seen there; core.js's sets view (times and rests) checked in the
   browser.
+- 0.2.17: web, the exercise's timeline (two values mixed, newest first; a row opens its set). Android: built, the Sets
+  screen opens; the timeline not seen there (no sets on the emulator).

@@ -184,8 +184,8 @@ A day's sets, day arrows. A set: time, exercise, a value ± Δ per field of the 
 if the exercise has it. A set is in the session whose start to end holds its time. Grouped by session (name, start–end;
 "No session"), then exercise (with its attributes), then the same values ("weight: 16 kg, reps: 6"), each newest
 first; a circle per set (tapped: edit it, delete there), and ↻+ (a plus inside a looping arrow): a new set like them,
-now, open to edit. Tapping the values unfolds their timeline: a row per set, its time and the rest since the set
-before it (any exercise); tapped: edit it. Editor "New set" / "Edit set": time, exercise (the user's own and the reference databases', searched; + new exercise), values (the
+now, open to edit. Tapping the exercise or any of its values unfolds the exercise's timeline: a row per set, newest
+first, its time, the rest since the set before it (any exercise) and its values; tapped: edit it. Editor "New set" / "Edit set": time, exercise (the user's own and the reference databases', searched; + new exercise), values (the
 exercise's last set as hints; a reference exercise's added weight starts at 0). Default Δ: counted units (reps: anything but a measure) exact; measures (kg, s, km…)
 and effort from the digits, but effort at failure (RIR 0, RPE 10) exact.
 

@@ -8,8 +8,9 @@ import { ExerciseEditor, ExercisePicker } from './Exercises'
 import { t } from '../i18n'
 
 // A day's sets (design.md, Sets screen), grouped by session, then exercise, then the same values, newest first: a
-// circle per set (tapped: edit it), and ↻+, a new set of the same, now, with its values, to edit. Tapping the values
-// unfolds their timeline: a row per set, its time and the rest since the set before it (any exercise), tapped to edit.
+// circle per set (tapped: edit it), and ↻+, a new set of the same, now, with its values, to edit. Tapping the
+// exercise or any of its values unfolds the exercise's timeline: a row per set, its time, the rest since the set
+// before it (any exercise) and its values, tapped to edit.
 
 /** ↻+: a plus inside a looping arrow. */
 function AgainIcon() {
@@ -24,7 +25,7 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
   const dateRef = useRef(null)
   const todayDay = useToday()
   const [editing, setEditing] = useState(null)
-  const [unfolded, setUnfolded] = useState(() => new Set()) // groups showing their timeline
+  const [unfolded, setUnfolded] = useState(() => new Set()) // exercises (session|exercise) showing their timeline
   const unfold = (key) => setUnfolded((u) => { const n = new Set(u); n.has(key) ? n.delete(key) : n.add(key); return n })
   const data = useLiveQuery(async () => {
     const config = await getConfig()
@@ -75,14 +76,16 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
             {session && <span className="muted small">{timeOf(session.start)}–{session.end ? timeOf(session.end) : t('now')}</span>}
           </h3>
           <ul className="list">
-            {done.map(({ exerciseId, exercise, groups }) => (
-              <li key={exerciseId} className="set-exercise">
-                <span className="list-main">{exercise ? exerciseLabel(exercise) : t('(deleted exercise)')}</span>
-                {groups.map(({ text, sets: same }) => {
-                  const key = `${session?.id}|${exerciseId}|${text}`
-                  const open = unfolded.has(key)
-                  return (
-                  <div key={text} className={`set-group${open ? ' open' : ''}`}>
+            {done.map(({ exerciseId, exercise, groups }) => {
+              const key = `${session?.id}|${exerciseId}`
+              const open = unfolded.has(key)
+              // The exercise's timeline: all its sets here, newest first, each with its values.
+              const timeline = open ? groups.flatMap((g) => g.sets.map((s) => [s, g.text])).sort(([a], [b]) => (a.datetime < b.datetime ? 1 : -1)) : []
+              return (
+              <li key={exerciseId} className={`set-exercise${open ? ' open' : ''}`}>
+                <button className="list-main set-exercise-name" aria-expanded={open} onClick={() => unfold(key)}>{exercise ? exerciseLabel(exercise) : t('(deleted exercise)')}</button>
+                {groups.map(({ text, sets: same }) => (
+                  <div key={text} className="set-group">
                     <button className="set-values" aria-expanded={open} onClick={() => unfold(key)}>{text}</button>
                     <span className="set-dots">
                       {same.map((s) => (
@@ -92,28 +95,30 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
                     </span>
                     <button className="icon trash" aria-label={t('Again')} title={t('Again: a new set like this one, now')}
                       onClick={() => setEditing({ ...newSet(same[0]), datetime: new Date().toISOString() })}><AgainIcon /></button>
-                    {open && (
-                      <ol className="set-times">
-                        {same.map((s) => {
-                          const rest = restBefore(sets, s)
-                          return (
-                            <li key={s.id}>
-                              <button onClick={() => setEditing(s)} aria-label={t('Edit set at {time}', { time: timeOf(s.datetime) })}>
-                                <span className="set-dot-mark" />
-                                <span>{timeOf(s.datetime)}</span>
-                                {rest && <span className="muted small">{t('rest {time}', { time: rest })}</span>}
-                                <span className="muted set-edit"><Chevron dir="right" /></span>
-                              </button>
-                            </li>
-                          )
-                        })}
-                      </ol>
-                    )}
                   </div>
-                  )
-                })}
+                ))}
+                {open && (
+                  <ol className="set-times">
+                    {timeline.map(([s, text]) => {
+                      const rest = restBefore(sets, s)
+                      return (
+                        <li key={s.id}>
+                          <button onClick={() => setEditing(s)} aria-label={t('Edit set at {time}', { time: timeOf(s.datetime) })}>
+                            <span className="set-dot-mark" />
+                            <span className="set-time-body">
+                              <span>{timeOf(s.datetime)}{rest && <span className="muted small"> · {t('rest {time}', { time: rest })}</span>}</span>
+                              <span className="muted small">{text}</span>
+                            </span>
+                            <span className="muted set-edit"><Chevron dir="right" /></span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                )}
               </li>
-            ))}
+              )
+            })}
           </ul>
         </section>
       ))}

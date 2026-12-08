@@ -619,11 +619,13 @@ button.set-values {
   flex: 1; min-width: 0; font-size: 15px; font-weight: 400; text-align: left; padding: 4px 0; background: none; color: var(--text);
   border-radius: 8px;
 }
-.set-group.open > button.set-values { color: var(--mustard); }
-.set-times { flex-basis: 100%; list-style: none; margin: 0 0 4px 6px; padding: 0; border-left: 2px solid var(--line); display: flex; flex-direction: column; }
+.set-exercise.open button.set-values { color: var(--mustard); }
+button.set-exercise-name { background: none; color: var(--text); padding: 0 8px 0 0; text-align: left; border-radius: 8px; font-size: 16px; font-weight: 600; }
+.set-time-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.set-times { list-style: none; margin: 4px 0 4px 6px; padding: 0; border-left: 2px solid var(--line); display: flex; flex-direction: column; }
 .set-times li { position: relative; }
 .set-times button {
-  width: 100%; display: flex; align-items: baseline; gap: 10px; padding: 7px 6px 7px 16px; background: none; color: var(--text);
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 6px 7px 16px; background: none; color: var(--text);
   font-weight: 400; border-radius: 10px; text-align: left;
 }
 .set-times button:hover { background: var(--panel-2); }
