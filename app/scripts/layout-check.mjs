@@ -6,6 +6,9 @@
 // (resizes-visual: --vv-height set as viewport.js would).
 //
 // Against a running app (./serve.sh): npm run check:layout [-- http://localhost:5173]
+// Also the explore screen (🔍): its food list keeps at least LIST_SHARE of the window, at first (the chart open, the
+// filters folded) and with the filters open, and more with the chart folded.
+//
 // Fresh browser profiles: nothing of yours is read or written.
 import { chromium } from 'playwright'
 
@@ -88,6 +91,27 @@ for (const phone of PHONES) {
     await ctx.close()
   }
 }
+// Explore: the list's share of the window, as the chart and the filters fold and unfold.
+const LIST_SHARE = { first: 0.25, 'chart folded': 0.55, 'chart folded, filters open': 0.3 }
+for (const phone of PHONES) {
+  const ctx = await browser.newContext({ viewport: phone, isMobile: true, hasTouch: true })
+  const p = await ctx.newPage()
+  p.on('pageerror', (e) => problems.push(`explore: page error ${e.message}`))
+  await p.goto(base + '/#/explore/proteins')
+  await p.waitForSelector('.ex-list li', { timeout: 15000 }); await p.waitForTimeout(300)
+  const share = () => p.evaluate(() => document.querySelector('.ex-list').getBoundingClientRect().height / innerHeight)
+  const steps = [['first', null], ['chart folded', '.ex-picked .ex-fold'], ['chart folded, filters open', '.ex-filters-bar']]
+  for (const [state, button] of steps) {
+    if (button) {
+      try { await p.click(button, { timeout: 3000 }) } catch { problems.push(`${phone.width}×${phone.height} explore: no ${button} to fold with`); break }
+    }
+    await p.waitForTimeout(200)
+    const got = await share()
+    if (got < LIST_SHARE[state]) problems.push(`${phone.width}×${phone.height} explore, ${state}: the list has ${Math.round(got * 100)}% of the window, under ${LIST_SHARE[state] * 100}%`)
+    if (process.env.VERBOSE) console.log(phone.width, state, got.toFixed(2))
+  }
+  await ctx.close()
+}
 await browser.close()
 
 if (problems.length) {
@@ -95,4 +119,4 @@ if (problems.length) {
   console.error(`\n${problems.length} problem(s) over ${checked} sheets`)
   process.exit(1)
 }
-console.log(`ok: ${checked} sheets at ${PHONES.map((x) => `${x.width}×${x.height}`).join(', ')}, keyboard up and down`)
+console.log(`ok: ${checked} sheets at ${PHONES.map((x) => `${x.width}×${x.height}`).join(', ')}, keyboard up and down; the explore list's room`)

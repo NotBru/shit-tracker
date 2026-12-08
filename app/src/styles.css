@@ -7,8 +7,8 @@
   --muted: #8b949e;
   --accent: #58a6ff;
   --prot: #ff7b72;
-  --carb: #ffa657;
-  --fat: #d2a8ff;
+  --carb: #ece6d8; /* white-ish */
+  --fat: #d9a42b; /* mustard */
   --kcal: #7ee787;
   --warn: #f2cc60;
   --range: #56d4dd; /* dashboard: the range implied by the error (value ± Δ) */
@@ -469,14 +469,23 @@ button.icon.trash:hover { color: var(--prot); }
 .screen.explore { height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height: 0; display: flex; flex-direction: column; }
 .screen.explore > main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 12px; }
 .ex-pie { flex: 0 1 auto; min-height: 0; max-height: 45%; overflow-y: auto; }
-.ex-picked { margin: 0 0 8px; text-align: center; }
+.ex-picked { margin: 0 0 8px; display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+.ex-fold { flex: none; }
+.ex-fold .chevron { transition: transform .15s; }
+.ex-fold.open .chevron { transform: rotate(90deg); }
+button.icon.ex-fold { width: 32px; height: 32px; min-width: 32px; padding: 0; }
+.ex-filters-bar {
+  flex: none; margin-top: 12px; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 16px;
+  background: var(--panel); color: var(--muted); font-size: 14px; text-align: left;
+}
+.ex-filters-sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ex-list { flex: 1 1 0; min-height: 80px; overflow-y: auto; margin-top: 12px; }
 .ex-list li { flex: none; }
 .ex-list li.on { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ex-list li.found { background: var(--panel-2); }
 .ex-search { flex: none; margin-top: 12px; }
 .ex-nomatch { flex: none; margin: 6px 4px 0; }
-.ex-bottom { flex: none; max-height: 24%; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.ex-bottom { flex: none; max-height: 24%; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .ex-bottom > section { min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-radius: 16px; padding: 8px 12px; }
 .ex-bottom h3 { flex: none; margin: 0 0 4px; font-size: 14px; color: var(--muted); }
 .ex-switches { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; }
@@ -605,8 +614,21 @@ input.formula { width: 100%; font-family: ui-monospace, monospace; font-size: 14
 .session-head { margin: 0 4px; font-size: 16px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .list li.set-exercise { cursor: default; gap: 6px; padding-right: 10px; }
 .set-exercise > .list-main { font-weight: 600; padding-right: 8px; }
-.set-group { display: flex; align-items: center; gap: 8px; }
-.set-values { flex: 1; min-width: 0; font-size: 15px; }
+.set-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+button.set-values {
+  flex: 1; min-width: 0; font-size: 15px; font-weight: 400; text-align: left; padding: 4px 0; background: none; color: var(--text);
+  border-radius: 8px;
+}
+.set-group.open > button.set-values { color: var(--mustard); }
+.set-times { flex-basis: 100%; list-style: none; margin: 0 0 4px 6px; padding: 0; border-left: 2px solid var(--line); display: flex; flex-direction: column; }
+.set-times li { position: relative; }
+.set-times button {
+  width: 100%; display: flex; align-items: baseline; gap: 10px; padding: 7px 6px 7px 16px; background: none; color: var(--text);
+  font-weight: 400; border-radius: 10px; text-align: left;
+}
+.set-times button:hover { background: var(--panel-2); }
+.set-dot-mark { position: absolute; left: -7px; top: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--mustard); }
+.set-edit { margin-left: auto; align-self: center; }
 .set-dots { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 50%; }
 button.set-dot { width: 24px; height: 28px; padding: 0; background: none; display: grid; place-items: center; }
 button.set-dot > span { width: 12px; height: 12px; border-radius: 50%; background: var(--mustard); }

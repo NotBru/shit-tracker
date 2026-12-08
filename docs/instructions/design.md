@@ -22,6 +22,8 @@ deletes it (once confirmed) without opening it; none on what can't be deleted (a
 Sheets (editors over a screen) sit over what's visible, above an on-screen keyboard; their buttons always in sight at
 the bottom (`npm run check:layout`).
 
+Macro colours: protein red, fat mustard, carbs white-ish, calories green.
+
 Trackers: exercise, body measurements, food, money, prices, debts (shared too).
 
 ### Homescreen
@@ -85,6 +87,8 @@ One nutrient over the dashboard's window: consumptions ranked, or in quintiles; 
 30 days start with a days view. Consumptions can be ticked and grouped to count as one (named).
 
 🔍 -> explore screen: foods ranked by the nutrient's share of their energy, filtered by database and "logged only".
+The picked food's chart and the filters fold (remembered on the device; the filters folded at first), so a phone has
+room for the list (`npm run check:layout`).
 
 ### Time graphs screen
 
@@ -180,7 +184,8 @@ A day's sets, day arrows. A set: time, exercise, a value ± Δ per field of the 
 if the exercise has it. A set is in the session whose start to end holds its time. Grouped by session (name, start–end;
 "No session"), then exercise (with its attributes), then the same values ("weight: 16 kg, reps: 6"), each newest
 first; a circle per set (tapped: edit it, delete there), and ↻+ (a plus inside a looping arrow): a new set like them,
-now, open to edit. Editor "New set" / "Edit set": time, exercise (the user's own and the reference databases', searched; + new exercise), values (the
+now, open to edit. Tapping the values unfolds their timeline: a row per set, its time and the rest since the set
+before it (any exercise); tapped: edit it. Editor "New set" / "Edit set": time, exercise (the user's own and the reference databases', searched; + new exercise), values (the
 exercise's last set as hints; a reference exercise's added weight starts at 0). Default Δ: counted units (reps: anything but a measure) exact; measures (kg, s, km…)
 and effort from the digits, but effort at failure (RIR 0, RPE 10) exact.
 

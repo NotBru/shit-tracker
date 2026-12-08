@@ -8,7 +8,8 @@ import { ExerciseEditor, ExercisePicker } from './Exercises'
 import { t } from '../i18n'
 
 // A day's sets (design.md, Sets screen), grouped by session, then exercise, then the same values, newest first: a
-// circle per set (tapped: edit it), and ↻+, a new set of the same, now, with its values, to edit.
+// circle per set (tapped: edit it), and ↻+, a new set of the same, now, with its values, to edit. Tapping the values
+// unfolds their timeline: a row per set, its time and the rest since the set before it (any exercise), tapped to edit.
 
 /** ↻+: a plus inside a looping arrow. */
 function AgainIcon() {
@@ -23,6 +24,8 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
   const dateRef = useRef(null)
   const todayDay = useToday()
   const [editing, setEditing] = useState(null)
+  const [unfolded, setUnfolded] = useState(() => new Set()) // groups showing their timeline
+  const unfold = (key) => setUnfolded((u) => { const n = new Set(u); n.has(key) ? n.delete(key) : n.add(key); return n })
   const data = useLiveQuery(async () => {
     const config = await getConfig()
     const day = dayParam || todayDay || today(config.dayStart)
@@ -75,9 +78,12 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
             {done.map(({ exerciseId, exercise, groups }) => (
               <li key={exerciseId} className="set-exercise">
                 <span className="list-main">{exercise ? exerciseLabel(exercise) : t('(deleted exercise)')}</span>
-                {groups.map(({ text, sets: same }) => (
-                  <div key={text} className="set-group">
-                    <span className="set-values">{text}</span>
+                {groups.map(({ text, sets: same }) => {
+                  const key = `${session?.id}|${exerciseId}|${text}`
+                  const open = unfolded.has(key)
+                  return (
+                  <div key={text} className={`set-group${open ? ' open' : ''}`}>
+                    <button className="set-values" aria-expanded={open} onClick={() => unfold(key)}>{text}</button>
                     <span className="set-dots">
                       {same.map((s) => (
                         <button key={s.id} className="set-dot" onClick={() => setEditing(s)} aria-label={t('Edit set at {time}', { time: timeOf(s.datetime) })}
@@ -86,8 +92,26 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
                     </span>
                     <button className="icon trash" aria-label={t('Again')} title={t('Again: a new set like this one, now')}
                       onClick={() => setEditing({ ...newSet(same[0]), datetime: new Date().toISOString() })}><AgainIcon /></button>
+                    {open && (
+                      <ol className="set-times">
+                        {same.map((s) => {
+                          const rest = restBefore(sets, s)
+                          return (
+                            <li key={s.id}>
+                              <button onClick={() => setEditing(s)} aria-label={t('Edit set at {time}', { time: timeOf(s.datetime) })}>
+                                <span className="set-dot-mark" />
+                                <span>{timeOf(s.datetime)}</span>
+                                {rest && <span className="muted small">{t('rest {time}', { time: rest })}</span>}
+                                <span className="muted set-edit"><Chevron dir="right" /></span>
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ol>
+                    )}
                   </div>
-                ))}
+                  )
+                })}
               </li>
             ))}
           </ul>
@@ -100,6 +124,16 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
 
 /** "13:40". */
 const timeOf = (iso) => toLocalInput(new Date(iso)).slice(11)
+
+/** The time since the set before this one that day (any exercise; sets newest first): "2:30", "1:05:00"; none for the first. */
+function restBefore(sets, set) {
+  const before = sets.find((x) => x.datetime < set.datetime)
+  if (!before) return null
+  const s = Math.round((new Date(set.datetime) - new Date(before.datetime)) / 1000)
+  const [h, m, sec] = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+  const two = (n) => String(n).padStart(2, '0')
+  return h ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`
+}
 
 /** Deletes a set, once confirmed: whether it did. */
 async function removeSet(set) {
