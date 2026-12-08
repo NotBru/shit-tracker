@@ -147,6 +147,19 @@ In order of preference:
    best per-100 g values and a category (the CIQUAL subgroup code, which sets its sampling error; leave it out if
    unsure: unknown is the widest), and a wider entry error.
 
+**No close match: look it up, don't settle.** A local cut, dish or pastry that has no close reference is a reason to
+search, not to take the nearest one at ε 0.2. Never stand in a reference from another cuisine or cut because its name
+sounds alike (tapa de asado is not a US rib-cap steak), and never a sibling recipe with another filling (pastafrola de
+dulce de leche is not the membrillo one).
+- **Cuts and local foods**: the Argentine table Argenfoods (`http://www.unlu.edu.ar/~argenfoods/Tablas/Grupo/<Grupo>.pdf`,
+  e.g. `Carnes.pdf`), then INTA/IPCVA, INAC (Uruguay), labels, and nutrition databases as a last resort. A cut that
+  isn't listed: take its raw composition from what you find and apply the cooking change of a listed cut (Argenfoods
+  has vacío raw and a la parrilla).
+- **Dishes and pastries**: find two or three published recipes (Argentine sites for Argentine food), build a recipe from
+  their middle quantities, each component's `delta` covering the spread you found, and `per` the baked/cooked weight.
+- The ε then comes from what you found: how far the sources disagree, and how sure you are it's the same thing. Say
+  what you used in the summary.
+
 **Tagging estimates**: a new food or recipe you estimated may carry `"attributes": [["database", "Claude estimate"]]`
 so the app shows where it came from. A suggestion, not a rule: the tool doesn't add it, and it's left out when the
 user says so. Never on a food filled from a label (a photo of it, or its values typed in): those aren't estimates.
@@ -187,9 +200,10 @@ misses the truth is worse than a wide one. Two knobs per consumption:
     app's form says.
   - 0.05: weighed raw, its reference that exact food (raw chicken breast → CIQUAL raw chicken breast).
   - 0.1 (the app's default): an identified food with a close reference (spit-roasted chicken → CIQUAL roasted).
-  - 0.2: the variety or preparation is guessed.
-  - 0.3–0.5: a dish whose recipe you don't know. A new food you estimated: give it a category, and an ε just wide
-    enough that its range covers the plausible references.
+  - More than 0.1 only for what's still uncertain **after looking it up** ([No close match](#picking-foods)): the
+    spread between the sources you found, or a variety the user couldn't say. Not a default for "I didn't look": an ε
+    of 0.2 on a stand-in food is a wrong food with a wide bar. A new food you estimated: give it a category, and an ε
+    just wide enough that its range covers the references you found.
 
 Rules:
 - **Don't leave things out.** Something eaten but not logged biases every total low, and no error bar covers that.

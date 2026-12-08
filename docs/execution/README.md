@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-08 | [log-food skill: no close match means looking it up, not a stand-in at ε 20 %](2026-12-08-log-food-look-up-no-default-eps.md) | accepted |
 | 2026-12-05 | [Sets: an effort at failure (RIR 0, RPE 10) is exact](2026-12-05-effort-at-failure-exact.md) | accepted |
 | 2026-12-05 | [Temp notes: a saved note is in the list at once ("saving…")](2026-12-05-notes-in-list-at-once.md) | accepted |
 | 2026-12-05 | [Android: the Camera button asks for the back camera](2026-12-05-android-back-camera.md) | accepted |
