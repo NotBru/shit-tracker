@@ -1,24 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, fold } from '../db'
-import { exerciseForm, exerciseLabel, fieldsText, formulaProblems, newField, newFormula, removeExercise, saveExercise } from '../exercise'
+import { fold } from '../db'
+import { exerciseDbName, exerciseForm, exerciseLabel, fieldsText, formulaProblems, loadExercises, newField, newFormula, removeExercise, saveExercise } from '../exercise'
 import { renameRefs } from '../formula'
 import { AttributesEditor, Field, Screen, Select, TrashButton, enterSaves, pressable, replace, useListNav } from '../components'
 import { t } from '../i18n'
 
 // The user's own exercises (design.md, Exercises screen): name, attributes, fields (name and unit), effort, formulas.
+// The reference databases' switched on are listed after them, read-only: ✎ opens a copy to save as the user's own.
 
-/** The exercises whose label holds every word of `query`, by label. */
+/** The exercises whose label holds every word of `query`: the user's own first, then by label. */
 export const matches = (list, query) => {
   const words = fold(query ?? '').split(/\s+/).filter(Boolean)
   return list.filter((x) => words.every((w) => fold(exerciseLabel(x)).includes(w)))
-    .sort((a, b) => exerciseLabel(a).localeCompare(exerciseLabel(b)))
+    .sort((a, b) => !!a.readOnly - !!b.readOnly || exerciseLabel(a).localeCompare(exerciseLabel(b)))
 }
 
 export default function Exercises({ add }) {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null)
-  const list = useLiveQuery(() => db.exercises.toArray())
+  const list = useLiveQuery(async () => (await loadExercises()).list)
   // Opened with ?new (the homescreen's +): straight into a new exercise, once; the flag leaves the URL.
   const added = useRef(false)
   useEffect(() => {
@@ -39,7 +40,8 @@ export default function Exercises({ add }) {
               <span>{exerciseLabel(x)}</span>
               <span className="muted small">{fieldsText(x)}</span>
             </div>
-            <TrashButton onDelete={() => removeExercise(x)} />
+            {/* A reference database's exercise is read-only: nothing to delete (its slot kept, so the rows line up). */}
+            {x.readOnly ? <span className="trash-gap" /> : <TrashButton onDelete={() => removeExercise(x)} />}
           </li>
         ))}
       </ul>
@@ -50,7 +52,8 @@ export default function Exercises({ add }) {
 
 /**
  * An exercise's sheet: name, attributes, fields, effort, formulas (each checked as typed). `onSaved(id)`: after
- * saving (the set editor picks the new one). Renaming a field renames it in the formulas too.
+ * saving (the set editor picks the new one). Renaming a field renames it in the formulas too. A reference
+ * database's exercise (read-only) prefills a new one: saving makes the copy.
  */
 export function ExerciseEditor({ exercise, name = '', onClose, onSaved }) {
   const [form, setForm] = useState(() => ({ ...exerciseForm(exercise), ...(!exercise && name && { name }) }))
@@ -90,8 +93,9 @@ export function ExerciseEditor({ exercise, name = '', onClose, onSaved }) {
   return (
     <div className="modal" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()} onKeyDown={enterSaves(save)}>
-        <h2>{exercise ? t('Edit exercise') : t('New exercise')}</h2>
-        <Field label={t('Name')}><input value={form.name} autoFocus={!exercise} onChange={(e) => set('name')(e.target.value)} /></Field>
+        <h2>{exercise && !exercise.readOnly ? t('Edit exercise') : t('New exercise')}</h2>
+        {exercise?.readOnly && <p className="muted small">{t('A {db} exercise, read-only: saving makes it an exercise of your own.', { db: exerciseDbName(exercise) })}</p>}
+        <Field label={t('Name')}><input value={form.name} autoFocus={!exercise || exercise.readOnly} onChange={(e) => set('name')(e.target.value)} /></Field>
         <Field label={t('Attributes')}><AttributesEditor value={form.attributes} onChange={set('attributes')} /></Field>
 
         <h3>{t('Fields')}</h3>
@@ -135,7 +139,7 @@ export function ExerciseEditor({ exercise, name = '', onClose, onSaved }) {
         </ul>
 
         <div className="row actions">
-          {exercise && <button className="danger" onClick={remove}>{t('Delete')}</button>}
+          {exercise && !exercise.readOnly && <button className="danger" onClick={remove}>{t('Delete')}</button>}
           <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
           <button onClick={save}>{t('Save')}</button>
         </div>
@@ -148,10 +152,11 @@ export function ExerciseEditor({ exercise, name = '', onClose, onSaved }) {
  * Search box over the user's exercises; ↑/↓/Enter pick, Esc closes. `onNew(text)`: "+ new exercise", named from
  * what's typed.
  */
-export function ExercisePicker({ exercises, value, onChange, onNew, autoFocus }) {
+export function ExercisePicker({ exercises, value, selected: given, onChange, onNew, autoFocus }) {
   const [query, setQuery] = useState(null) // null = closed
   const inputRef = useRef(null)
-  const selected = exercises.find((x) => x.id === value)
+  // `selected`: the exercise picked, given when it may not be in the list (its database switched off).
+  const selected = given ?? exercises.find((x) => x.id === value)
   const list = matches(exercises, query)
   const nav = useListNav(list.length, (i) => { onChange(list[i].id); inputRef.current.blur() }, () => inputRef.current.blur())
   return (

@@ -108,6 +108,11 @@ fun ConfigScreen(core: Core) {
             }
             SwitchPanel(C.panel2) { Switch("searchKcal", tr("Calories in food searches"), tr("Each food's kcal per 100 g (or 100 ml) beside its name.")) }
         }
+        Block(tr("Exercise database")) {
+            Field(tr("Reference databases (their exercises are listed with yours)")) {
+                SwitchPanel(C.panel2) { for (r in s.exerciseDbs) SwitchItem(r.name, r.about, form.bool(r.key)) { set(r.key, it) } }
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { PillButton(tr("Save"), { save() }) }
         ask?.Show { ask = null }
     }

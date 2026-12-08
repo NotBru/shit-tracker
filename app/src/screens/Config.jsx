@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_CONFIG, getConfig } from '../db'
-import { REFERENCE_DBS, configForm, pct, saveConfigForm } from '../forms'
+import { REFERENCE_DBS, configForm, exerciseDbSwitches, pct, saveConfigForm } from '../forms'
 import { Field, Screen, Select, enterSaves, go } from '../components'
 import { t, translated } from '../i18n'
 
@@ -96,6 +96,15 @@ export default function Config() {
             <Switch form={form} setForm={setForm} k="searchKcal" title={t('Calories in food searches')}
               about={t("Each food's kcal per 100 g (or 100 ml) beside its name.")} />
           </ul>
+        </section>
+        <section className="config-block">
+          <h2>{t('Exercise database')}</h2>
+          <div className="field">
+            <span>{t('Reference databases (their exercises are listed with yours)')}</span>
+            <ul className="switch-list">
+              {exerciseDbSwitches().map(({ key, name, about }) => <Switch key={key} form={form} setForm={setForm} k={key} title={name} about={about} />)}
+            </ul>
+          </div>
         </section>
         <div className="row actions"><button onClick={save}>{t('Save')}</button></div>
       </div>

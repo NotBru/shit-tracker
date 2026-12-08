@@ -6,7 +6,8 @@ import { consumptionNutrients, loadContext, sumNutrients } from './calc'
 import { addDays, dayBounds, logicalDay } from './time'
 import { NUTRIENTS, calories, deltaText, fmt, measure, rangeLabel, rangeText } from './nutrients'
 import { BUILTIN_FIELDS, KCAL_PER_KG, MAINT_DAYS, MIN_SPAN, MIN_WEIGH_INS, dailyValues, extraNames, fieldValue, lookalike, maintenance, measures, nameKey, weekMean } from './body'
-import { plural, t } from './i18n'
+import { getLang, plural, t } from './i18n'
+import { EXERCISE_DBS } from './exerciseDbs'
 
 // --- Targets -----------------------------------------------------------------
 // design.md: targets are listed latest first; each holds user-chosen nutrients (energy included) and is valid
@@ -190,6 +191,10 @@ export const REFERENCE_DBS = [
   ['usda', 'USDA', 'FoodData Central (Foundation Foods, SR Legacy): ~8.1k generic foods, English and Spanish names, with household measures.'],
 ]
 
+/** The exercise reference databases' switches (exerciseDbs.js): [{key, name, about}], in the app's language. */
+export const exerciseDbSwitches = () =>
+  EXERCISE_DBS.map(([key, , en, es, , about]) => ({ key, name: getLang() === 'es' ? es : en, about: t(about) }))
+
 // Coverage is stored as a share (0.9) and typed as a percentage (90).
 export const pct = (p) => String(+(p * 100).toPrecision(4))
 
@@ -198,6 +203,7 @@ export const configForm = (c) => ({
   dayStart: c.dayStart, dashboard: c.dashboard, coverage: pct(c.coverage), ciqual: c.ciqual, usda: c.usda,
   capMin: String(c.adjCap.min), capMax: String(c.adjCap.max), adjGhost: c.adjGhost, showVersion: c.showVersion, onlyTargets: c.onlyTargets,
   pie: c.pie, pieSquare: c.pieSquare, searchKcal: c.searchKcal,
+  ...Object.fromEntries(EXERCISE_DBS.map(([k]) => [k, c[k]])),
 })
 
 export async function saveConfigForm(form) {
@@ -211,6 +217,7 @@ export async function saveConfigForm(form) {
     dayStart: form.dayStart || DEFAULT_CONFIG.dayStart, dashboard: form.dashboard, coverage: p, ciqual: form.ciqual, usda: form.usda,
     adjCap, adjGhost: form.adjGhost, showVersion: form.showVersion, onlyTargets: !!form.onlyTargets,
     pie: !!form.pie, pieSquare: !!form.pieSquare, searchKcal: !!form.searchKcal,
+    ...Object.fromEntries(EXERCISE_DBS.map(([k]) => [k, !!form[k]])),
   })
   return null
 }

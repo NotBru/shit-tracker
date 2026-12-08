@@ -1,7 +1,7 @@
 # Exercise databases: gym, calisthenics, cardio (proposal)
 
 - **Date:** 2026-12-05
-- **Status:** proposed
+- **Status:** accepted; built in [2026-12-08-exercise-databases-built](2026-12-08-exercise-databases-built.md) (the open questions' answers there)
 - **Instructions:** [`docs/instructions/design.md`](../instructions/design.md) (Exercises screen; Config: food
   database's reference databases); request in chat
 

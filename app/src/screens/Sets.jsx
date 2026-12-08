@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getConfig, getCurrentUser } from '../db'
 import { addDays, dayBounds, prettyDay, toLocalInput, today } from '../time'
-import { autoDelta, exerciseLabel, loadWeighIns, readSet, resultText, saveSet, setRows, setText, setTexts, setValues } from '../exercise'
+import { autoDelta, exerciseLabel, loadExercises, loadWeighIns, readSet, resultText, saveSet, setRows, setText, setTexts, setValues, withDefaults } from '../exercise'
 import { Chevron, DateTimeInput, DeltaInput, Field, Screen, TrashButton, enterSaves, replace, useToday } from '../components'
 import { ExerciseEditor, ExercisePicker } from './Exercises'
 import { t } from '../i18n'
@@ -30,8 +30,8 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
     const user = await getCurrentUser()
     const sets = await db.sets.where('[userId+datetime]').between([user.id, start.toISOString()], [user.id, end.toISOString()], true, false)
       .reverse().toArray()
-    const exercises = await db.exercises.toArray()
-    return { day, config, user, sets, exercises, weighIns: await loadWeighIns(user.id) }
+    const { list: exercises, byId } = await loadExercises(config)
+    return { day, config, user, sets, exercises, byId, weighIns: await loadWeighIns(user.id) }
   }, [dayParam, todayDay])
 
   // A new set: now if the day shown is today, else that day at noon (as consumptions).
@@ -50,8 +50,7 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
   }, [add, data])
 
   if (!data) return null
-  const { day, sets, exercises, weighIns } = data
-  const byId = new Map(exercises.map((x) => [x.id, x]))
+  const { day, sets, exercises, byId, weighIns } = data
   const setDay = (d) => replace(`/sets?day=${d}`)
 
   return (
@@ -84,7 +83,7 @@ export default function Sets({ day: dayParam, add, exercise: exerciseParam }) {
           )
         })}
       </ul>
-      {editing && <SetEditor set={editing} exercises={exercises} weighIns={weighIns} onClose={() => setEditing(null)} />}
+      {editing && <SetEditor set={editing} exercises={exercises} byId={byId} weighIns={weighIns} onClose={() => setEditing(null)} />}
     </Screen>
   )
 }
@@ -99,12 +98,14 @@ async function removeSet(set) {
 /** The newest set of an exercise (its values hint the new set's). */
 const lastSetOf = (exerciseId) => (exerciseId ? db.sets.where('exerciseId').equals(exerciseId).reverse().sortBy('datetime').then((l) => l[0] ?? null) : null)
 
-function SetEditor({ set, exercises, weighIns, onClose }) {
+function SetEditor({ set, exercises, byId, weighIns, onClose }) {
   const [datetime, setDatetime] = useState(toLocalInput(new Date(set.datetime)))
   const [exerciseId, setExerciseId] = useState(set.exerciseId)
   const [texts, setTextsState] = useState(() => setTexts(set))
   const [creating, setCreating] = useState(null) // the new exercise's name, while its sheet is open
-  const exercise = exercises.find((x) => x.id === exerciseId) ?? null
+  // Looked up among all (an old set's exercise may be in a database switched off since); a new one isn't in byId yet.
+  const exercise = byId.get(exerciseId) ?? exercises.find((x) => x.id === exerciseId) ?? null
+  const shown = withDefaults(exercise, texts)
   const last = useLiveQuery(() => lastSetOf(exerciseId), [exerciseId])
   const put = (key, part) => (v) => setTextsState((x) => ({ ...x, [key]: { ...x[key], [part]: v } }))
 
@@ -133,13 +134,13 @@ function SetEditor({ set, exercises, weighIns, onClose }) {
           <DateTimeInput value={datetime} onChange={setDatetime} />
         </Field>
         <Field label={t('Exercise')}>
-          <ExercisePicker exercises={exercises} value={exerciseId} onChange={setExerciseId} onNew={setCreating} autoFocus={!set.exerciseId} />
+          <ExercisePicker exercises={exercises} value={exerciseId} selected={exercise} onChange={setExerciseId} onNew={setCreating} autoFocus={!set.exerciseId} />
         </Field>
         {exercise && (
           <div className="nutrients">
             <div className="n-row n-head"><span /><span>{t('value')}</span><span>± Δ</span></div>
             {setRows(exercise).map((r) => {
-              const value = texts[r.key]?.value ?? ''
+              const value = shown[r.key]?.value ?? ''
               const auto = autoDelta(value, r)
               return (
                 <div className="n-row" key={r.key}>

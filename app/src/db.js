@@ -372,6 +372,9 @@ export const DEFAULT_CONFIG = {
   ciqual: true, // CIQUAL's generic foods listed in the food database
   usda: true, // USDA's (FoodData Central) likewise
   searchKcal: true, // food searches: each food's kcal per 100 g
+  exGym: true, // the exercise reference databases (exerciseDbs.js) listed with the user's exercises: gym's,
+  exCalisthenics: true, // calisthenics',
+  exCardio: false, // cardio's
   adjCap: { min: 500, max: 500 }, // kcal: how far the 7-day correction may move each bound of the daily calorie target
   adjGhost: false, // dashboard: the calorie bar/gauge the uncapped correction would give, a faint grey ghost over the real one
 }

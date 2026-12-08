@@ -458,7 +458,7 @@ data class UserRow(val user: JsonObject, val name: String, val current: Boolean,
 // --- Config ---
 
 @Serializable
-data class ConfigView(val form: JsonObject, val placeholders: Map<String, String>, val references: List<ReferenceDb>)
+data class ConfigView(val form: JsonObject, val placeholders: Map<String, String>, val references: List<ReferenceDb>, val exerciseDbs: List<ReferenceDb> = emptyList())
 
 @Serializable
 data class ReferenceDb(val key: String, val name: String, val about: String)
@@ -652,7 +652,11 @@ data class SetEditorView(
 )
 
 @Serializable
-data class SetEditorRow(val key: String, val label: String, val unit: String = "", val hint: String? = null, val last: String = "", val deltaPlaceholder: String = "")
+data class SetEditorRow(
+    val key: String, val label: String, val unit: String = "", val hint: String? = null, val last: String = "", val deltaPlaceholder: String = "",
+    /** Shown and saved while nothing's typed (a reference exercise's added weight: 0). */
+    val default: String? = null,
+)
 
 @Serializable
 data class FormulaResult(val name: String, val text: String)
@@ -661,7 +665,7 @@ data class FormulaResult(val name: String, val text: String)
 data class ExercisesView(val rows: List<ExerciseRow>)
 
 @Serializable
-data class ExerciseRow(val exercise: JsonObject, val label: String, val fields: String)
+data class ExerciseRow(val exercise: JsonObject, val label: String, val fields: String, val readOnly: Boolean = false)
 
 @Serializable
 data class ExerciseEditorView(
@@ -673,6 +677,9 @@ data class ExerciseEditorView(
     val newFormula: JsonObject,
     val efforts: List<SelectOption>,
     val formulasHelp: String,
+    /** A reference database's exercise: saving makes a copy (this says so), and there's nothing to delete. */
+    val note: String? = null,
+    val canDelete: Boolean = true,
 )
 
 @Serializable

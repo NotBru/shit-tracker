@@ -163,7 +163,8 @@ private fun SetEditor(core: Core, set: JsonObject, onClose: () -> Unit) {
     val v = view
     if (v == null) { ask?.Show { ask = null; onClose() }; return }
     fun put(key: String, value: String? = null, delta: String? = null) {
-        val cur = texts[key] ?: ValueDelta()
+        // Nothing typed yet: the row's default stays (a ± typed first keeps the added weight's 0).
+        val cur = texts[key] ?: ValueDelta(v.rows.firstOrNull { it.key == key }?.default ?: "")
         texts = texts + (key to ValueDelta(value ?: cur.value, delta ?: cur.delta))
     }
     fun save() = scope.launch {
@@ -190,7 +191,7 @@ private fun SetEditor(core: Core, set: JsonObject, onClose: () -> Unit) {
                     }, color = C.text, fontSize = 14.sp)
                     r.hint?.let { Muted(it, size = 12.sp) }
                 }
-                TextBox(texts[r.key]?.value ?: "", { put(r.key, value = it) }, Modifier.width(96.dp), placeholder = r.last, decimal = true,
+                TextBox(texts[r.key]?.value ?: r.default ?: "", { put(r.key, value = it) }, Modifier.width(96.dp), placeholder = r.last, decimal = true,
                     contentPadding = small, textStyle = smallText)
                 DeltaBox(texts[r.key]?.delta ?: "", r.deltaPlaceholder, { put(r.key, delta = it) }, Modifier.width(80.dp), small = true)
             }
@@ -255,12 +256,13 @@ fun ExercisesScreen(view: ExercisesView?, query: String, onQuery: (String) -> Un
         ScreenFrame(tr("Exercises"), onBack = core::back) {
             TextBox(query, onQuery, Modifier.padding(bottom = 4.dp), placeholder = tr("Search exercises…"), imeAction = androidx.compose.ui.text.input.ImeAction.Search)
             AddRow(tr("+ add new exercise"), { onEdit(JsonObject(emptyMap())) })
-            for (r in view?.rows ?: emptyList()) ListCard({ onEdit(r.exercise) }, onDelete = {
+            // A reference database's exercise is read-only: no 🗑 (its slot kept, so the rows line up).
+            for (r in view?.rows ?: emptyList()) ListCard({ onEdit(r.exercise) }, trashGap = r.readOnly, onDelete = if (r.readOnly) null else ({
                 scope.launch {
                     val q = runCatching { (core.call("deleteExerciseQuestion", r.exercise) as JsonPrimitive).content }.getOrNull() ?: return@launch
                     ask = Asking(q, tr("Delete")) { scope.launch { runCatching { core.call("deleteExercise", r.exercise) } } }
                 }
-            }) {
+            })) {
                 Text(r.label, color = C.text, fontSize = 16.sp)
                 Muted(r.fields, size = 13.sp)
             }
@@ -317,9 +319,10 @@ fun ExerciseEditor(core: Core, exercise: JsonObject?, name: String, onSaved: (St
     val formulas = f.objects("formulas")
     SheetOverlay(onClose) {
         SheetTitle(v.title)
+        v.note?.let { Muted(it, size = 13.sp) }
         val nameFocus = remember { FocusRequester() }
         Field(tr("Name")) { TextBox(f.str("name"), { set("name", it) }, focusRequester = nameFocus) }
-        if (exercise == null) LaunchedEffect(Unit) { runCatching { nameFocus.requestFocus() } }
+        if (exercise == null || v.note != null) LaunchedEffect(Unit) { runCatching { nameFocus.requestFocus() } }
         Field(tr("Attributes")) { AttributesEditor(f.pairs("attributes")) { set("attributes", it) } }
 
         H3(tr("Fields"))
@@ -377,7 +380,7 @@ fun ExerciseEditor(core: Core, exercise: JsonObject?, name: String, onSaved: (St
             focusKey = k
         })
 
-        SheetActions(tr("Save"), { save() }, onClose, onDelete = if (exercise == null) null else ({
+        SheetActions(tr("Save"), { save() }, onClose, onDelete = if (exercise == null || !v.canDelete) null else ({
             scope.launch {
                 val q = runCatching { (core.call("deleteExerciseQuestion", exercise) as JsonPrimitive).content }.getOrNull() ?: return@launch
                 ask = Asking(q, tr("Delete")) { scope.launch { runCatching { core.call("deleteExercise", exercise) }; onClose() } }

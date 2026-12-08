@@ -24,12 +24,13 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-08 | [Exercise databases built: gym, calisthenics, cardio; Android 0.2.13](2026-12-08-exercise-databases-built.md) | accepted |
 | 2026-12-08 | [log-food skill: no close match means looking it up, not a stand-in at ε 20 %](2026-12-08-log-food-look-up-no-default-eps.md) | accepted |
 | 2026-12-05 | [Sets: an effort at failure (RIR 0, RPE 10) is exact](2026-12-05-effort-at-failure-exact.md) | accepted |
 | 2026-12-05 | [Temp notes: a saved note is in the list at once ("saving…")](2026-12-05-notes-in-list-at-once.md) | accepted |
 | 2026-12-05 | [Android: the Camera button asks for the back camera](2026-12-05-android-back-camera.md) | accepted |
 | 2026-12-05 | [Android: "+ add unit", "+ measurement", "+ add component" put the cursor in the new row](2026-12-05-android-add-row-cursor.md) | accepted |
-| 2026-12-05 | [Exercise databases: gym, calisthenics, cardio](2026-12-05-exercise-databases.md) | proposed |
+| 2026-12-05 | [Exercise databases: gym, calisthenics, cardio](2026-12-05-exercise-databases.md) | accepted; built in [exercise-databases-built](2026-12-08-exercise-databases-built.md) |
 | 2026-12-05 | [Android 0.2.12: trackers, action buttons, 🗑 on lists, the exercise tracker, the secret's QR, nutrients' ±](2026-12-05-android-port-0.2.12.md) | accepted |
 | 2026-12-04 | [Exercise tracker: exercises, sets, targets with formulas](2026-12-04-exercise-tracker.md) | accepted |
 | 2026-12-04 | [A trash button on every list entry](2026-12-04-list-trash.md) | accepted |

@@ -17,7 +17,7 @@ A backup server beside it, holding only ciphertext. A copy of Open Food Facts be
 
 Everything dated is listed newest first. Dates are YYYY-MM-DD.
 Every list of entries (consumptions, foods, targets, body measurements, temp notes, users): a 🗑 at each one's right
-deletes it (once confirmed) without opening it; none on what can't be deleted (a reference database's food, the last user).
+deletes it (once confirmed) without opening it; none on what can't be deleted (a reference database's food or exercise, the last user).
 
 Trackers: exercise, body measurements, food, money, prices, debts (shared too).
 
@@ -176,8 +176,8 @@ A new note doesn't open the keyboard on a phone. Save closes it at once, even wi
 Like the consumptions screen: a day's sets, newest first, day arrows. A set: time, exercise, a value ± Δ per field of
 the exercise (negatives allowed), effort ± Δ if the exercise has it; one entry per set. Rows show the values and the
 formulas' results. Each row: ↻+ (a plus inside a looping arrow): a new set of that exercise, now, its values copied,
-open to edit. Editor "New set" / "Edit set": time, exercise (the user's own, searched; + new exercise), values (the
-exercise's last set as hints). Default Δ: counted units (reps: anything but a measure) exact; measures (kg, s, km…)
+open to edit. Editor "New set" / "Edit set": time, exercise (the user's own and the reference databases', searched; + new exercise), values (the
+exercise's last set as hints; a reference exercise's added weight starts at 0). Default Δ: counted units (reps: anything but a measure) exact; measures (kg, s, km…)
 and effort from the digits, but effort at failure (RIR 0, RPE 10) exact.
 
 ### Exercises screen
@@ -187,6 +187,10 @@ number, each a name and a unit: reps, kg, s…); effort (none, RIR: reps in rese
 name, a unit and a formula: + - * /, parentheses, numbers, names in braces: its fields, earlier formulas, effort, and
 bodyweight, the user's latest weight at the set's time; `{distance} / {time} * 60`). Renaming a field keeps the
 formulas and targets using it. Deleting an exercise deletes its sets.
+Reference databases (gym, calisthenics, cardio; English and Spanish) listed after the user's own, read-only (no 🗑),
+editing makes a copy; a progression's steps are a `step` attribute. Their weighted exercises: volume, e1RM (Epley,
+reps in reserve counted as done); push-ups, a share of bodyweight (measured); pull-ups, dips, muscle-ups:
+bodyweight + added weight; holds and cardio without effort.
 
 ### Exercise targets screen
 
@@ -204,7 +208,7 @@ shared.
 
 ### Config screen
 
-- In blocks: General, Dashboard, Food database.
+- In blocks: General, Dashboard, Food database, Exercise database.
 - General:
   - Backup (button)
   - Offset for day start. Default, 0500
@@ -217,6 +221,7 @@ shared.
   - Only nutrients with a target (switch; off: calories, protein, fat, carbs always too)
   - Ghost of the uncapped calorie bar (switch)
 - Food database: reference databases (a switch each); calories in food searches (switch, on by default)
+- Exercise database: reference databases (a switch each: gym and calisthenics on, cardio off)
 - Backup: encrypted on the device, one blob per public key on the server; a invite code to start. The secret moves
   to other devices as a QR link (the Android app scans it) or text, and can be changed (signed by the old key).
   Claude's log-food skill syncs as

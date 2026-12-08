@@ -6,12 +6,15 @@
 //   formulas: [{ key, name, unit, formula }] }. Formulas are stored with keys ({@key}), shown with names ({reps}).
 // A set: { id, userId, exerciseId, datetime, values: { [field key | 'effort']: {value, text, delta, auto} } }.
 // A target: { id, userId, validFrom, exercises: [{ exerciseId, checks: [{ formula, window: 'day' | 'week' }] }] }.
+// The reference databases' exercises (exerciseDbs.js: "gym:…", "calisthenics:…", "cardio:…") aren't in the tables:
+// they're read-only, listed with the user's own while their database is switched on, and found by id always.
 import Dexie from 'dexie'
-import { db, fold, itemLabel } from './db'
+import { db, fold, getConfig, itemLabel } from './db'
+import { exerciseDbOf, referenceExercises } from './exerciseDbs'
 import { BUILTIN_UNITS, deltaFromInput, fmt, normalizeNumber } from './nutrients'
 import { addDays, dayBounds, today } from './time'
 import { FormulaError, evaluate, holds, parse, renameRefs } from './formula'
-import { t } from './i18n'
+import { getLang, t } from './i18n'
 
 export const exerciseLabel = itemLabel
 
@@ -110,6 +113,30 @@ export function formulaProblem(ex, text, mode = 'check', upTo) {
 
 // --- Exercises ----------------------------------------------------------------------
 
+/**
+ * The exercises to pick from: the user's own, then the reference databases' switched on in the config (`list`); and
+ * every exercise by id (`byId`), the switched-off databases' too, as sets and targets may point there.
+ */
+export async function loadExercises(config) {
+  config ??= await getConfig()
+  const own = await db.exercises.toArray()
+  const refs = referenceExercises(getLang())
+  return {
+    list: [...own, ...refs.filter((x) => config[exerciseDbOf(x.id)[0]])],
+    byId: new Map([...own, ...refs].map((x) => [x.id, x])),
+  }
+}
+
+/** An exercise by id, the user's own or a reference database's (switched on or not); null if there's none. */
+export async function getExercise(id) {
+  if (id == null || id === '') return null
+  if (exerciseDbOf(id)) return referenceExercises(getLang()).find((x) => x.id === id) ?? null
+  return (await db.exercises.get(id)) ?? null
+}
+
+/** "Gym" or "Gimnasio": a reference exercise's database, as its `database` attribute names it. */
+export const exerciseDbName = (ex) => ex?.attributes?.find(([k]) => k === 'database')?.[1] ?? ''
+
 const newKey = () => `k${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => (b % 36).toString(36)).join('')}`
 
 /** The editor's form for an exercise (a new one: blank, with one field). Formulas as shown. */
@@ -133,8 +160,9 @@ export function formulaProblems(form) {
 
 const identity = (x) => `${fold(x.name.trim())}|${(x.attributes ?? []).filter(([k]) => k.trim()).map(([k, v]) => `${fold(k.trim())}:${fold(v.trim())}`).sort().join(',')}`
 
-/** Checks and saves an exercise from its form: {alert} if it can't, else {id}. */
+/** Checks and saves an exercise from its form: {alert} if it can't, else {id}. A reference one's form saves a copy. */
 export async function saveExercise(ex, form) {
+  if (ex?.readOnly) ex = null
   const name = form.name.trim()
   if (!name) return { alert: t('Give the exercise a name.') }
   const fields = form.fields.map((f) => ({ ...f, name: f.name.trim(), unit: f.unit.trim() })).filter((f) => f.name || f.unit)
@@ -163,7 +191,8 @@ export async function saveExercise(ex, form) {
   const rec = {
     name,
     attributes,
-    fields: fields.map(({ key, name, unit }) => ({ key, name, unit })),
+    // A field's default (a reference exercise's "added weight": 0) stays on the copy.
+    fields: fields.map(({ key, name, unit, default: d }) => ({ key, name, unit, ...(d != null && { default: d }) })),
     effort: form.effort || '',
     formulas: formulas.map(({ key, name, unit, formula }, i) => ({ key, name, unit, formula: storedFormula(formula, resolver(draft, i)) })),
   }
@@ -191,6 +220,7 @@ export async function removeExercise(ex) {
 
 /** Deletes an exercise with its sets; targets drop it (a target left empty goes). */
 export async function deleteExercise(ex) {
+  if (ex.readOnly) return
   await db.transaction('rw', db.exercises, db.sets, db.exTargets, async () => {
     await db.sets.where('exerciseId').equals(ex.id).delete()
     for (const tg of await db.exTargets.toArray()) {
@@ -263,13 +293,26 @@ export function setTexts(set) {
 
 /** The rows of a set's editor for an exercise: its fields, then effort. */
 export const setRows = (ex) => [
-  ...ex.fields.map((f) => ({ key: f.key, label: f.name, unit: f.unit })),
+  ...ex.fields.map((f) => ({ key: f.key, label: f.name, unit: f.unit, ...(f.default != null && { default: f.default }) })),
   ...(ex.effort ? [{ key: 'effort', label: EFFORTS[ex.effort], unit: '', measure: true, effort: ex.effort, hint: ex.effort === 'rir' ? t('reps in reserve') : t('0–10') }] : []),
 ]
+
+/**
+ * The editor's texts with the exercise's defaults where nothing was typed yet (a reference exercise's "added weight"
+ * starts at 0): what the editor shows and saves. A value typed and cleared stays blank.
+ */
+export function withDefaults(ex, texts) {
+  const out = { ...texts }
+  for (const f of ex?.fields ?? []) {
+    if (f.default != null && out[f.key]?.value == null) out[f.key] = { ...out[f.key], value: f.default, delta: out[f.key]?.delta ?? '' }
+  }
+  return out
+}
 
 /** A set's values from the editor's texts (throws an Error to show, on what isn't a number). */
 export function readSet(ex, texts) {
   const values = {}
+  texts = withDefaults(ex, texts)
   for (const r of setRows(ex)) {
     const x = reading(texts[r.key]?.value, texts[r.key]?.delta, r)
     if (x) values[r.key] = x
@@ -304,6 +347,18 @@ export function targetForm(target, exercises) {
     exerciseId: e.exerciseId,
     checks: e.checks.map((c) => ({ formula: byId.get(e.exerciseId) ? shownFormula(byId.get(e.exerciseId), c.formula) : c.formula, window: c.window })),
   }))
+}
+
+/**
+ * The exercises a target's block can pick ({value, label}): the user's own first, then by label; with those its
+ * blocks already have that aren't in the list (their database switched off since).
+ */
+export function targetOptions(list, blocks, byId) {
+  const ids = new Set(list.map((x) => x.id))
+  const kept = blocks.map((b) => byId.get(b.exerciseId)).filter((x) => x && !ids.has(x.id))
+  return [...list, ...new Set(kept)]
+    .sort((a, b) => !!a.readOnly - !!b.readOnly || exerciseLabel(a).localeCompare(exerciseLabel(b)))
+    .map((x) => ({ value: x.id, label: exerciseLabel(x) }))
 }
 
 /** A new target: from now, with the latest's checks. */
@@ -344,7 +399,7 @@ export async function targetStatus(target, dayStart) {
   const starts = { day: dayBounds(day, dayStart)[0].toISOString(), week: dayBounds(addDays(day, -6), dayStart)[0].toISOString() }
   const sets = await db.sets.where('[userId+datetime]').between([target.userId, starts.week], [target.userId, end], true, false).toArray()
   const weighIns = await loadWeighIns(target.userId)
-  const exercises = new Map((await db.exercises.bulkGet(target.exercises.map((e) => e.exerciseId))).filter(Boolean).map((e) => [e.id, e]))
+  const exercises = new Map((await Promise.all(target.exercises.map((e) => getExercise(e.exerciseId)))).filter(Boolean).map((e) => [e.id, e]))
   return target.exercises.map((b) => {
     const ex = exercises.get(b.exerciseId)
     return b.checks.map((c) => {

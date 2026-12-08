@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getConfig, getCurrentUser } from '../db'
-import { WINDOWS, exerciseLabel, formulaProblem, newExTarget, saveExTarget, shownFormula, targetForm, targetStatus } from '../exercise'
+import { WINDOWS, exerciseLabel, formulaProblem, loadExercises, newExTarget, targetOptions, saveExTarget, shownFormula, targetForm, targetStatus } from '../exercise'
 import { formatDateTime, toLocalInput } from '../time'
 import { DateTimeInput, Field, Screen, Select, TrashButton, enterSaves, pressable, replace } from '../components'
 import { t } from '../i18n'
@@ -15,11 +15,12 @@ export default function ExerciseTargets({ add }) {
   const data = useLiveQuery(async () => {
     const user = await getCurrentUser()
     const targets = await db.exTargets.where('userId').equals(user.id).reverse().sortBy('validFrom')
-    const exercises = await db.exercises.toArray()
+    const config = await getConfig()
+    const { list: exercises, byId } = await loadExercises(config)
     const now = new Date().toISOString()
     const active = targets.find((tg) => tg.validFrom <= now)
-    const status = active ? await targetStatus(active, (await getConfig()).dayStart) : null
-    return { user, targets, exercises, active, status, now }
+    const status = active ? await targetStatus(active, config.dayStart) : null
+    return { user, targets, exercises, byId, active, status, now }
   })
   const [editing, setEditing] = useState(null)
   const newTarget = () => setEditing(newExTarget(data.user.id, data.targets[0]))
@@ -32,8 +33,7 @@ export default function ExerciseTargets({ add }) {
   }, [add, data])
 
   if (!data) return null
-  const { user, targets, exercises, active, status, now } = data
-  const byId = new Map(exercises.map((x) => [x.id, x]))
+  const { user, targets, exercises, byId, active, status, now } = data
   return (
     <Screen title={t('Exercise targets')} subtitle={user.name}>
       <ul className="list">
@@ -71,7 +71,7 @@ export default function ExerciseTargets({ add }) {
           </li>
         ))}
       </ul>
-      {editing && <TargetEditor target={editing} exercises={exercises} onClose={() => setEditing(null)} />}
+      {editing && <TargetEditor target={editing} exercises={exercises} byId={byId} onClose={() => setEditing(null)} />}
     </Screen>
   )
 }
@@ -85,16 +85,17 @@ async function removeTarget(target) {
 
 const emptyCheck = () => ({ formula: '', window: 'day' })
 
-function TargetEditor({ target, exercises, onClose }) {
+// `exercises`: those to pick; `byId`: every one (a target's may be in a database switched off since).
+function TargetEditor({ target, exercises, byId, onClose }) {
   const [validFrom, setValidFrom] = useState(toLocalInput(new Date(target.validFrom)))
-  const [blocks, setBlocks] = useState(() => targetForm(target, exercises))
-  const byId = new Map(exercises.map((x) => [x.id, x]))
+  const all = [...byId.values()]
+  const [blocks, setBlocks] = useState(() => targetForm(target, all))
   const setBlock = (i, patch) => setBlocks((bs) => bs.map((b, j) => (j === i ? { ...b, ...patch } : b)))
   const setCheck = (i, k, patch) => setBlocks((bs) => bs.map((b, j) => (j === i ? { ...b, checks: b.checks.map((c, m) => (m === k ? { ...c, ...patch } : c)) } : b)))
-  const options = [...exercises].sort((a, b) => exerciseLabel(a).localeCompare(exerciseLabel(b))).map((x) => ({ value: x.id, label: exerciseLabel(x) }))
+  const options = targetOptions(exercises, blocks, byId)
 
   async function save() {
-    const problem = await saveExTarget(target, validFrom, blocks, exercises)
+    const problem = await saveExTarget(target, validFrom, blocks, all)
     if (problem) return alert(problem.alert)
     onClose()
   }

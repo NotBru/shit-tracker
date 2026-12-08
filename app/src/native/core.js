@@ -824,7 +824,7 @@ export async function sets(query = {}) {
   const user = await getCurrentUser()
   const list = await db.sets.where('[userId+datetime]').between([user.id, start.toISOString()], [user.id, end.toISOString()], true, false)
     .reverse().toArray()
-  const byId = new Map((await db.exercises.toArray()).map((x) => [x.id, x]))
+  const { byId } = await ex.loadExercises(config)
   const weighIns = await ex.loadWeighIns(user.id)
   // A new set: now if the day shown is today, else that day at noon (as consumptions); `from`: ↻+, its exercise and values.
   const newSet = (from) => {
@@ -854,7 +854,7 @@ export const deleteSet = (id) => db.sets.delete(id)
 
 /** The exercise picker's matches for what's typed (Exercises.jsx ExercisePicker): [{id, label, fields}]. */
 export async function exerciseSearch(query = '') {
-  return exerciseMatches(await db.exercises.toArray(), query).map((x) => ({ id: x.id, label: ex.exerciseLabel(x), fields: ex.fieldsText(x) }))
+  return exerciseMatches((await ex.loadExercises()).list, query).map((x) => ({ id: x.id, label: ex.exerciseLabel(x), fields: ex.fieldsText(x) }))
 }
 
 /**
@@ -864,9 +864,11 @@ export async function exerciseSearch(query = '') {
  */
 export async function setEditor({ set, exerciseId, texts, datetime }) {
   const user = await getCurrentUser()
-  const exercise = exerciseId ? (await db.exercises.get(exerciseId)) ?? null : null
+  const exercise = await ex.getExercise(exerciseId)
   texts ??= ex.setTexts(set)
   datetime ??= toLocalInput(new Date(set.datetime))
+  // What a row shows where nothing was typed yet: the exercise's default (a reference one's added weight: 0).
+  const shown = ex.withDefaults(exercise, texts)
   const last = exercise ? (await db.sets.where('exerciseId').equals(exercise.id).reverse().sortBy('datetime'))[0] ?? null : null
   let preview = null
   if (exercise?.formulas.length) {
@@ -881,10 +883,10 @@ export async function setEditor({ set, exerciseId, texts, datetime }) {
     datetime, texts,
     exercise: exercise && { id: exercise.id, label: ex.exerciseLabel(exercise) },
     rows: exercise ? ex.setRows(exercise).map((r) => {
-      const value = texts[r.key]?.value ?? ''
+      const value = shown[r.key]?.value ?? ''
       const auto = ex.autoDelta(value, r)
       return {
-        key: r.key, label: r.label, unit: r.unit, hint: r.hint ?? null,
+        key: r.key, label: r.label, unit: r.unit, hint: r.hint ?? null, default: r.default ?? null,
         last: last?.values?.[r.key]?.text ?? '',
         // components.jsx DeltaInput with `auto`: blank until a value is typed.
         deltaPlaceholder: value.trim() && Number.isFinite(auto) ? String(+auto.toPrecision(3)) : 'auto',
@@ -896,14 +898,18 @@ export async function setEditor({ set, exerciseId, texts, datetime }) {
 
 /** Saves the set editor's: {alert}, or {done}. */
 export async function saveSet({ set, exerciseId, texts, datetime }) {
-  const exercise = exerciseId ? (await db.exercises.get(exerciseId)) ?? null : null
+  const exercise = await ex.getExercise(exerciseId)
   return (await ex.saveSet(set, { exercise, texts, datetime })) ?? { done: true }
 }
 
-/** screens/Exercises.jsx: the exercises whose label holds what's typed. */
+/**
+ * screens/Exercises.jsx: the exercises whose label holds what's typed, the user's own first; the reference databases'
+ * (`readOnly`: no 🗑, ✎ opens a copy) after them.
+ */
 export async function exercises(query = '') {
   return {
-    rows: exerciseMatches(await db.exercises.toArray(), query).map((x) => ({ exercise: x, label: ex.exerciseLabel(x), fields: ex.fieldsText(x) })),
+    rows: exerciseMatches((await ex.loadExercises()).list, query)
+      .map((x) => ({ exercise: x, label: ex.exerciseLabel(x), fields: ex.fieldsText(x), readOnly: !!x.readOnly })),
   }
 }
 
@@ -933,9 +939,13 @@ function renamed(form, names) {
 export function exerciseEditor({ exercise, name, form, names }) {
   if (!form) form = { ...ex.exerciseForm(exercise), ...(!exercise && name && { name }) }
   else if (names) form = renamed(form, names)
+  const copy = !!exercise?.readOnly
   return {
     form, names: formNames(form),
-    title: exercise ? t('Edit exercise') : t('New exercise'),
+    title: exercise && !copy ? t('Edit exercise') : t('New exercise'),
+    // A reference database's exercise: saving makes a copy, and there's nothing to delete.
+    note: copy ? t('A {db} exercise, read-only: saving makes it an exercise of your own.', { db: ex.exerciseDbName(exercise) }) : null,
+    canDelete: !!exercise && !copy,
     problems: ex.formulaProblems(form),
     newField: ex.newField(), newFormula: ex.newFormula(),
     efforts: [
@@ -961,10 +971,11 @@ export const deleteExercise = (exercise) => ex.deleteExercise(exercise)
 export async function exTargets() {
   const user = await getCurrentUser()
   const list = await db.exTargets.where('userId').equals(user.id).reverse().sortBy('validFrom')
-  const byId = new Map((await db.exercises.toArray()).map((x) => [x.id, x]))
+  const config = await getConfig()
+  const { byId } = await ex.loadExercises(config)
   const now = new Date().toISOString()
   const active = list.find((tg) => tg.validFrom <= now)
-  const status = active ? await ex.targetStatus(active, (await getConfig()).dayStart) : null
+  const status = active ? await ex.targetStatus(active, config.dayStart) : null
   return {
     user: user.name,
     new: ex.newExTarget(user.id, list[0]),
@@ -998,9 +1009,8 @@ export async function exTargets() {
  * target's own if not given). Returns them, each check's problem, the exercises to pick and the windows.
  */
 export async function exTargetEditor({ target, blocks }) {
-  const list = await db.exercises.toArray()
-  const byId = new Map(list.map((x) => [x.id, x]))
-  blocks ??= ex.targetForm(target, list)
+  const { list, byId } = await ex.loadExercises()
+  blocks ??= ex.targetForm(target, [...byId.values()])
   return {
     title: target.id ? t('Edit target') : t('New target'),
     isNew: !target.id,
@@ -1008,14 +1018,14 @@ export async function exTargetEditor({ target, blocks }) {
     blocks,
     problems: blocks.map((b) => b.checks.map((c) => (byId.get(b.exerciseId) && c.formula.trim() ? ex.formulaProblem(byId.get(b.exerciseId), c.formula) : null))),
     exercises: [{ value: '', label: t('Pick an exercise') },
-      ...[...list].sort((a, b) => ex.exerciseLabel(a).localeCompare(ex.exerciseLabel(b))).map((x) => ({ value: x.id, label: ex.exerciseLabel(x) }))],
+      ...ex.targetOptions(list, blocks, byId)],
     windows: Object.entries(ex.WINDOWS).map(([value, label]) => ({ value, label: t(label) })),
   }
 }
 
 /** Saves the exercise target editor's: {alert}, or {done}. */
 export async function saveExTarget(target, validFrom, blocks) {
-  return (await ex.saveExTarget(target, validFrom, blocks, await db.exercises.toArray())) ?? { done: true }
+  return (await ex.saveExTarget(target, validFrom, blocks, [...(await ex.loadExercises()).byId.values()])) ?? { done: true }
 }
 
 export const deleteExTarget = (id) => db.exTargets.delete(id)
@@ -1027,6 +1037,7 @@ export async function config() {
     form: forms.configForm(await getConfig()),
     placeholders: { coverage: forms.pct(DEFAULT_CONFIG.coverage), capMin: String(DEFAULT_CONFIG.adjCap.min), capMax: String(DEFAULT_CONFIG.adjCap.max) },
     references: forms.REFERENCE_DBS.map(([key, name, about]) => ({ key, name, about: t(about) })),
+    exerciseDbs: forms.exerciseDbSwitches(),
   }
 }
 
