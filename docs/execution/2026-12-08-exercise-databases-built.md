@@ -77,3 +77,12 @@ no Delete on a copy, the set editor's default (also kept when a ± is typed firs
 - An entry's id is permanent; renaming or re-attributing one keeps its id.
 - Labels are long on a phone ("Pull-up (step: regular, database: Calisthenics)"); they wrap.
 - The steps sort alphabetically, not in progression order.
+
+## Checked
+
+- Web, headless Chromium at 390 px, English and Spanish: the Exercises list and search, a reference exercise's copy
+  editor, the set editor (added weight 0; load, volume from a weigh-in), the Sets list, Config, the target editor's
+  picker. In-page logic: a set on a database switched off since still resolves, a target's check over it holds, a copy
+  keeps the default, a reference one isn't deleted.
+- Android 0.2.13 (debug build) on the emulator, looking only: Config's block, the Exercises list (no 🗑), the copy
+  editor (note, no Delete), the set editor (added weight 0).
