@@ -63,10 +63,6 @@ export async function home(query = {}) {
     const { weeks, maint } = await forms.loadBody(today(config.dayStart))
     return { ...top, body: bodySummary(weeks, maint) }
   }
-  if (tracker === 'exercise') {
-    const running = await ex.runningSession((await getCurrentUser()).id)
-    return { ...top, session: running && { id: running.id, name: ex.sessionName(running) } }
-  }
   if (tracker !== 'food') return top
   const day = today(config.dayStart)
   const win = WINDOWS.includes(query.win) ? query.win : WINDOWS[0]
@@ -859,12 +855,27 @@ export async function sets(query = {}) {
 
 const timeOf = (iso) => toLocalInput(new Date(iso)).slice(11)
 
-/** The exercise tracker's session button (Home.jsx SessionButton): start one named so, or stop the running one. */
-export const startSession = async (name) => ex.startSession((await getCurrentUser()).id, name ?? '')
-export async function stopSession() {
-  const running = await ex.runningSession((await getCurrentUser()).id)
-  if (running) await ex.stopSession(running)
+/** screens/Sessions.jsx: the user's sessions, newest first; `new`, what "+ add session" opens. */
+export async function sessions() {
+  const user = await getCurrentUser()
+  const list = await ex.loadSessions(user.id)
+  const sets = await db.sets.where('[userId+datetime]').between([user.id, ''], [user.id, '\uffff']).toArray()
+  const count = (x) => sets.filter((s) => s.datetime >= x.start && (!x.end || s.datetime < x.end)).length
+  return {
+    user: user.name,
+    new: await ex.sessionToOpen(user.id),
+    rows: list.map((x) => ({
+      session: x, name: ex.sessionName(x), running: !x.end,
+      line: `${ex.sessionTimes(x)} · ${plural(count(x), '{n} set', '{n} sets')}`,
+      deleteText: t('Delete the session “{name}”? Its sets stay.', { name: ex.sessionName(x) }),
+    })),
+  }
 }
+
+/** Sessions.jsx SessionEditor: its title and texts ({name, start, end}: end '' while running). */
+export const sessionEditor = (session) => ({ title: session.id ? t('Edit session') : t('New session'), isNew: !session.id, form: ex.sessionForm(session) })
+export const saveSession = async (session, form) => (await ex.saveSession(session, form)) ?? {}
+export const deleteSession = (id) => db.sessions.delete(id)
 
 export const deleteSet = (id) => db.sets.delete(id)
 

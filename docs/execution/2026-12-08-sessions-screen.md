@@ -31,3 +31,7 @@ of the add and edit buttons, to the bottom right, so that sessions can be edited
   "Edit session" with end now; an end before the start and an overlap with an older session are refused; the list
   with a running and a past session and their sets' counts; the Sets screen still groups by them. `check:layout`
   passes with the editor in place of the old sheet.
+- Android 0.2.15 on the emulator, nothing saved: no button left at the bottom left; ✎ and + list Sessions last; ✎ →
+  the empty Sessions screen; "+ add session" and + → Sessions open "New session" with start now and a grey "TBD" end,
+  Save and Cancel above the keyboard. Editing a running session (end now) wasn't seen there, since it needs a saved
+  one; it runs the same core.js as the web, checked above.

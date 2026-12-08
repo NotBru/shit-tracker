@@ -579,14 +579,17 @@ fun parseDateTime(t: String): String? {
  * not a valid date and back to the last valid one when left; 📅 picks it. `value`, `onChange`: "YYYY-MM-DDTHH:MM".
  */
 @Composable
-fun DateTimeBox(value: String, onChange: (String) -> Unit) {
+fun DateTimeBox(value: String, blank: String? = null, onChange: (String) -> Unit) {
+    // `blank`: greyed while empty, and then empty is allowed (onChange("")).
     var text by remember(value) { mutableStateOf(value.replace('T', ' ')) }
     val context = LocalContext.current
+    fun empty(t: String) = blank != null && t.isBlank()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextBox(text, { t -> text = t; parseDateTime(t)?.let(onChange) }, Modifier.weight(1f), placeholder = "YYYY-MM-DD HH:MM",
-            plain = true, invalid = parseDateTime(text) == null, onFocus = { if (!it) text = value.replace('T', ' ') })
+        TextBox(text, { t -> text = t; (if (empty(t)) "" else parseDateTime(t))?.let(onChange) }, Modifier.weight(1f), placeholder = blank ?: "YYYY-MM-DD HH:MM",
+            plain = true, invalid = parseDateTime(text) == null && !empty(text), onFocus = { if (!it) text = value.replace('T', ' ') })
         SmallIconButton(tr("Pick date and time"), {
-            val cur = parseDateTime(value) ?: value
+            // Blank: the picker starts at now.
+            val cur = parseDateTime(value) ?: java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.ROOT).format(java.util.Date())
             val (date, time) = cur.split('T').let { it[0] to it.getOrElse(1) { "12:00" } }
             pickDate(context, date) { d ->
                 val (h, mi) = time.split(':').map { it.toInt() }

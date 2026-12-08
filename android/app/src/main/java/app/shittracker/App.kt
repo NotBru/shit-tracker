@@ -30,6 +30,7 @@ import app.shittracker.ui.ExerciseTargetsScreen
 import app.shittracker.ui.ExercisesScreen
 import app.shittracker.ui.ExploreScreen
 import app.shittracker.ui.SetsScreen
+import app.shittracker.ui.SessionsScreen
 import app.shittracker.ui.ExternalScreen
 import app.shittracker.ui.FoodScreen
 import app.shittracker.ui.FoodsScreen
@@ -77,6 +78,7 @@ fun App(activity: MainActivity) {
             parts == listOf("sets") -> SetsRoute(activity, r)
             parts == listOf("exercises") -> ExercisesRoute(activity, r)
             parts == listOf("exercise-targets") -> ExTargetsRoute(activity, r)
+            parts == listOf("sessions") -> SessionsRoute(activity, r)
             parts == listOf("body") -> BodyRoute(activity, r)
             parts == listOf("users") -> UsersScreen(watchView(activity, "users", emptyList(), UsersView.serializer()), engine)
             parts == listOf("config") -> ConfigScreen(engine)
@@ -148,8 +150,6 @@ private fun HomeRoute(activity: MainActivity, r: Route) {
             override fun pickImport() = activity.pickImport()
             override suspend fun importFile(text: String, merge: Boolean) { engine.call("importFile", JsonPrimitive(text), JsonPrimitive(merge)) }
             override fun nextLanguage() { activity.lifecycleScope.launch { runCatching { engine.call("nextLanguage") } } }
-            override suspend fun startSession(name: String) { engine.call("startSession", JsonPrimitive(name)) }
-            override fun stopSession() { activity.lifecycleScope.launch { runCatching { engine.call("stopSession") } } }
             override fun setTracker(key: String) { activity.lifecycleScope.launch { runCatching { engine.call("setTracker", JsonPrimitive(key)) } } }
             override suspend fun backupOn() = (engine.call("backupOn") as? JsonPrimitive)?.content == "true"
             override suspend fun pieScene(n: Int, k: Float) =
@@ -260,6 +260,20 @@ private fun ExercisesRoute(activity: MainActivity, r: Route) {
         activity.engine.replace("/exercises")
     }
     ExercisesScreen(view, query, { query = it }, activity.engine, editing) { editing = it }
+}
+
+@Composable
+private fun SessionsRoute(activity: MainActivity, r: Route) {
+    val view = watchView(activity, "sessions", emptyList(), SessionsView.serializer())
+    var editing by remember { mutableStateOf<JsonObject?>(null) }
+    // ?new (the homescreen's +): straight into a new session, or the running one ending now; once.
+    val adding = "new" in r.query
+    LaunchedEffect(adding, view != null) {
+        if (!adding || view == null) return@LaunchedEffect
+        editing = view.open()
+        activity.engine.replace("/sessions")
+    }
+    SessionsScreen(view, activity.engine, editing) { editing = it }
 }
 
 @Composable

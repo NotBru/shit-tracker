@@ -21,7 +21,6 @@ data class HomeView(
     val user: String,
     val version: String? = null,
     val body: BodySummaryView? = null,
-    val session: RunningSession? = null,
     val win: String = "",
     val winName: String = "",
     val title: String = "",
@@ -648,9 +647,22 @@ data class SetGroup(val text: String, val sets: List<SetDot> = emptyList(), val 
 @Serializable
 data class SetDot(val set: JsonObject, val time: String)
 
-/** The exercise tracker's running session. */
+/** core.js sessions: newest first; `new`, what "+ add session" opens (a new one, or the running one ending now). */
 @Serializable
-data class RunningSession(val id: String, val name: String)
+data class SessionsView(val user: String, val new: JsonObject, val rows: List<SessionRow> = emptyList()) {
+    /** Stamped now (see [stamped]): a new one's start, or the running one's end. */
+    fun open() = if (new["id"] == null) new.stamped("start") else new.stamped("end")
+}
+
+@Serializable
+data class SessionRow(val session: JsonObject, val name: String, val running: Boolean = false, val line: String, val deleteText: String)
+
+/** A session's texts: end "" while running. */
+@Serializable
+data class SessionForm(val name: String = "", val start: String = "", val end: String = "")
+
+@Serializable
+data class SessionEditorView(val title: String, val isNew: Boolean, val form: SessionForm)
 
 @Serializable
 data class ExerciseLabel(val id: String, val label: String, val fields: String = "")
