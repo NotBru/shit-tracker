@@ -25,10 +25,7 @@ const SHEETS = [
   ['new food target', '/#/targets?new', async () => {}],
   ['new consumption', '/#/consumptions?new', async () => {}],
   ['new body measurement', '/#/body?new', async () => {}],
-  ['new session', '/', async (p) => {
-    await p.evaluate(async () => (await import('/src/db.js')).setTracker('exercise'))
-    await p.click('.session-bar button')
-  }],
+  ['new session', '/#/sessions?new', async () => {}],
 ]
 
 const measure = (p) => p.evaluate(() => {

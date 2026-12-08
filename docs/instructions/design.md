@@ -38,8 +38,7 @@ Trackers: exercise, body measurements, food, money, prices, debts (shared too).
   add (+) above modify (✎), small round buttons floating over what scrolls (a scrolling dashboard ends in room to
   clear them), each opening its list to their left (one per row) or doing its one thing.
 - Body measurements: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body measurements screen.
-- Exercise: no dashboard yet. +: sets, targets, temp notes, exercises (each -> its screen's new one); ✎: the same (-> their screens).
-  Bottom left, session: ▶ asks the session's name and starts it; while it runs, ■ (its name beside it) stops it.
+- Exercise: no dashboard yet. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
 - Food:
 - Dashboard first, showing in colorful plain text how much has been eaten in the selected time window. Time windows are changed by swiping left/right on a header for the dashboard, which shows the selected time window. Options: daily, last 7 days, last 30 days. Daily has day arrows and a "Today" button, up to tomorrow. Longer windows show per-day averages. If set up, show whether the target is being reached: a gauge or progress bar per nutrient, tinted below min, within range and above max. The error range is a hatched band, and a target only counts as reached if the whole range is within it. Hovering a bar shows the amount under the cursor. Bars: slim rows; every number is a note at its place on the bar: the value and its range's ends above, the target's min and max below, each lane on one line, the notes a minimum distance apart (never overlapping); without a target, a grey bar on the same scale.
 - Energy pie (switch): the dashboard's first tile, only the pie, square, as wide as a bar (or a whole number of
@@ -196,6 +195,12 @@ Reference databases (gym, calisthenics, cardio; English and Spanish) listed afte
 editing makes a copy; a progression's steps are a `step` attribute. Their weighted exercises: volume, e1RM (Epley,
 reps in reserve counted as done); push-ups, a share of bodyweight (measured); pull-ups, dips, muscle-ups:
 bodyweight + added weight; holds and cardio without effort.
+
+### Sessions screen (exercise)
+
+The user's sessions, newest first: name, start–end ("TBD" while running), its sets' count; 🗑 (its sets stay).
+A session: name, start time, end time (blank: running). New ("+ add session", + → Sessions): with none running, start
+now and end blank (TBD, grey); else it edits the running one, end now. Sessions don't overlap; one runs at most.
 
 ### Exercise targets screen
 

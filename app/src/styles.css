@@ -611,14 +611,3 @@ input.formula { width: 100%; font-family: ui-monospace, monospace; font-size: 14
 button.set-dot { width: 24px; height: 28px; padding: 0; background: none; display: grid; place-items: center; }
 button.set-dot > span { width: 12px; height: 12px; border-radius: 50%; background: var(--mustard); }
 button.set-dot:hover > span { box-shadow: 0 0 0 3px #d9a42b4d; }
-
-/* The exercise tracker's session: a round button at the bottom left of its homescreen (▶ starts one, ■ stops it),
-   the running session's name beside it. */
-.session-bar { position: absolute; left: 16px; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px - 62px); }
-.session-bar > button {
-  flex: none; width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center;
-  background: var(--panel); color: var(--mustard); box-shadow: 0 4px 12px #0008, inset 0 0 0 1px var(--mustard);
-}
-.session-bar > button.running { background: var(--mustard); color: #0b0f14; }
-.session-bar svg { width: 26px; height: 26px; fill: currentColor; }
-.session-bar > .session-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 12px; border-radius: 999px; background: var(--panel); font-size: 14px; }

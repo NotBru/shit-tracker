@@ -129,7 +129,8 @@ export function Screen({ title, subtitle, back = true, right, className = '', ch
  * valid date; until then the field is marked invalid, and on blur it falls back to the last valid value. 📅 opens
  * the native picker (a hidden input).
  */
-export function DateTimeInput({ value, onChange }) {
+/** `blank`: a text shown greyed while it's empty (then empty is allowed: onChange('')). */
+export function DateTimeInput({ value, onChange, blank }) {
   const shown = (v) => (v ?? '').replace('T', ' ')
   const [text, setText] = useState(shown(value))
   const pickerRef = useRef(null)
@@ -142,11 +143,12 @@ export function DateTimeInput({ value, onChange }) {
     const ok = dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d && h < 24 && mi < 60
     return ok ? `${m[1]}-${m[2]}-${m[3]}T${String(h).padStart(2, '0')}:${m[5]}` : null
   }
-  const valid = parse(text) != null
+  const empty = (t) => blank != null && !t.trim()
+  const valid = parse(text) != null || empty(text)
   return (
     <span className="datetime">
-      <input value={text} inputMode="text" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="YYYY-MM-DD HH:MM" className={valid ? '' : 'invalid'}
-        onChange={(e) => { setText(e.target.value); const v = parse(e.target.value); if (v) onChange(v) }}
+      <input value={text} inputMode="text" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder={blank ?? 'YYYY-MM-DD HH:MM'} className={valid ? '' : 'invalid'}
+        onChange={(e) => { setText(e.target.value); const v = empty(e.target.value) ? '' : parse(e.target.value); if (v != null) onChange(v) }}
         onBlur={() => setText(shown(value))} />
       <button type="button" className="icon small" aria-label={t('Pick date and time')}
         onClick={(e) => { e.preventDefault(); const el = pickerRef.current; el.showPicker ? el.showPicker() : el.focus() }}>📅</button>

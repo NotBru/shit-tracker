@@ -1,7 +1,7 @@
 # Exercise sessions; the Sets screen grouped by session, exercise and values (Android 0.2.14)
 
 - **Date:** 2026-12-08
-- **Status:** accepted
+- **Status:** accepted; the start/stop button superseded by [sessions-screen](2026-12-08-sessions-screen.md)
 - **Instructions:** [`docs/instructions/design.md`](../instructions/design.md) (Homescreen: exercise; Sets screen)
 
 ## Context

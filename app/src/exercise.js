@@ -12,7 +12,7 @@ import Dexie from 'dexie'
 import { db, fold, getConfig, itemLabel } from './db'
 import { exerciseDbOf, referenceExercises } from './exerciseDbs'
 import { BUILTIN_UNITS, deltaFromInput, fmt, normalizeNumber } from './nutrients'
-import { addDays, dayBounds, today } from './time'
+import { addDays, dayBounds, toLocalInput, today } from './time'
 import { FormulaError, evaluate, holds, parse, renameRefs } from './formula'
 import { getLang, t } from './i18n'
 
@@ -337,28 +337,66 @@ export async function saveSet(set, { exercise, texts, datetime }) {
 }
 
 // --- Sessions ----------------------------------------------------------------------------
-// A session: a name and a start; stopped, an end too. A set is in the session whose start..end holds its time (a
-// running one: from its start on). See design.md (Homescreen: exercise; Sets screen).
+// A session: a name, a start and an end; while running, no end. A set is in the session whose start..end holds its
+// time (a running one: from its start on). Sessions don't overlap; one runs at most. See design.md (Homescreen:
+// exercise; Sets screen; Sessions screen).
 
 const sessionsOf = (userId, until = Dexie.maxKey) => db.sessions.where('[userId+start]').between([userId, Dexie.minKey], [userId, until], true, true)
 
-/** The user's running session, or null. */
+/** The user's sessions, newest first. */
+export const loadSessions = async (userId) => (await sessionsOf(userId).toArray()).reverse()
+
+/** The user's running session (no end), or null. */
 export async function runningSession(userId) {
-  const last = await sessionsOf(userId).last()
-  return last && !last.end ? last : null
+  return (await loadSessions(userId)).find((x) => !x.end) ?? null
 }
 
-/** Starts a session (stopping one running). */
-export async function startSession(userId, name) {
-  const now = new Date().toISOString()
-  await db.transaction('rw', db.sessions, async () => {
-    const running = await runningSession(userId)
-    if (running) await db.sessions.update(running.id, { end: now })
-    await db.sessions.add({ userId, name: name.trim(), start: now, end: null })
-  })
+/**
+ * What + → Sessions opens: with none running, a new one from now, its end blank (to be decided); else the running
+ * one, ending now.
+ */
+export async function sessionToOpen(userId) {
+  const running = await runningSession(userId)
+  return running ? { ...running, end: new Date().toISOString() } : { userId, name: '', start: new Date().toISOString(), end: null }
 }
 
-export const stopSession = (session) => db.sessions.update(session.id, { end: new Date().toISOString() })
+/** The editor's texts for a session: {name, start, end} (local "YYYY-MM-DDTHH:MM"; end '' if none). */
+export const sessionForm = (session) => ({
+  name: session.name ?? '',
+  start: toLocalInput(new Date(session.start)),
+  end: session.end ? toLocalInput(new Date(session.end)) : '',
+})
+
+/** Saves a session from its editor's texts: {alert} if it can't (an end before its start, an overlap, two running). */
+export async function saveSession(session, form) {
+  const start = new Date(form.start)
+  const end = form.end ? new Date(form.end) : null
+  if (Number.isNaN(start.getTime()) || (end && Number.isNaN(end.getTime()))) return { alert: t('Fill in the start time.') }
+  if (end && end <= start) return { alert: t('The end must be after the start.') }
+  const others = (await loadSessions(session.userId)).filter((x) => x.id !== session.id)
+  if (!end && others.some((x) => !x.end)) return { alert: t('Another session is running: end it first.') }
+  const clash = others.find((x) => (!end || x.start < end.toISOString()) && (!x.end || x.end > start.toISOString()))
+  if (clash) return { alert: t('It overlaps “{name}”, {when}.', { name: sessionName(clash), when: sessionTimes(clash) }) }
+  const rec = { userId: session.userId, name: form.name.trim(), start: start.toISOString(), end: end?.toISOString() ?? null }
+  if (session.id) await db.sessions.update(session.id, rec)
+  else await db.sessions.add(rec)
+  return null
+}
+
+/** Deletes a session, once confirmed: its sets stay, in no session. Whether it did. */
+export async function removeSession(session) {
+  if (!confirm(t('Delete the session “{name}”? Its sets stay.', { name: sessionName(session) }))) return false
+  await db.sessions.delete(session.id)
+  return true
+}
+
+/** "2026-12-08 13:40–14:55", "2026-12-08 13:40–TBD" (running). */
+export function sessionTimes(session) {
+  const start = toLocalInput(new Date(session.start)).replace('T', ' ')
+  if (!session.end) return `${start}–${t('TBD')}`
+  const end = toLocalInput(new Date(session.end)).replace('T', ' ')
+  return `${start}–${end.slice(0, 10) === start.slice(0, 10) ? end.slice(11) : end}`
+}
 
 /** The user's sessions overlapping start..end (Dates). */
 export async function sessionsBetween(userId, start, end) {

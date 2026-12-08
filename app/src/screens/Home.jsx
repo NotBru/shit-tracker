@@ -7,8 +7,7 @@ import { bounds, sdOf, zero } from '../stats'
 import { WINDOWS, WINDOW_NAMES, addDays, daysBetween, versionStamp } from '../time'
 import { ROWS, barFor, barNotes, exportFileName, fillEnd, fillPieces, ghostFor, hasMean, loadDashboard, statusMark, windowTitle } from '../dashboard'
 import { pieFull, pieModel, pieReadout, piePalette, pieScene, rgbOf } from '../pie'
-import { Chevron, Field, enterSaves, go, replace, saveFile, useToday } from '../components'
-import { runningSession, sessionName, startSession, stopSession } from '../exercise'
+import { Chevron, go, replace, saveFile, useToday } from '../components'
 import { getState } from '../backup'
 import { SyncStatus } from './Backup'
 import { BodySummary } from './Body'
@@ -713,69 +712,20 @@ function BodyHome() {
   )
 }
 
-/** The exercise tracker: no dashboard yet; + and ✎ list its sets, targets, temp notes and exercises. */
+/** The exercise tracker: no dashboard yet; + and ✎ list its sets, targets, temp notes, exercises and sessions. */
 function ExerciseHome() {
   const list = (add) => [
     [t('Sets'), () => go(add ? '/sets?new' : '/sets')],
     [t('Targets'), () => go(add ? '/exercise-targets?new' : '/exercise-targets')],
     [t('Temp notes'), () => go(add ? '/notes?tracker=exercise&new' : '/notes?tracker=exercise')],
     [t('Exercises'), () => go(add ? '/exercises?new' : '/exercises')],
+    [t('Sessions'), () => go(add ? '/sessions?new' : '/sessions')],
   ]
   return (
     <main className="home-main body-home">
       <p className="muted tracker-soon">{t('No dashboard yet.')}</p>
-      <SessionButton />
       <ActionBar add={list(true)} modify={list(false)} />
     </main>
-  )
-}
-
-const PlayIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
-const StopIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
-
-/** Bottom left of the exercise tracker: ▶ asks a name and starts a session; while one runs, ■ stops it. */
-function SessionButton() {
-  const data = useLiveQuery(async () => {
-    const user = await getCurrentUser()
-    return { user, running: await runningSession(user.id) }
-  })
-  const [naming, setNaming] = useState(false)
-  if (!data) return null
-  const { user, running } = data
-  return (
-    <>
-    <div className="session-bar">
-      {running ? (
-        <button className="running" onClick={() => stopSession(running)} aria-label={t('Stop session')} title={t('Stop session')}><StopIcon /></button>
-      ) : (
-        <button onClick={() => setNaming(true)} aria-label={t('Start session')} title={t('Start session')}><PlayIcon /></button>
-      )}
-      {running && <span className="session-name">{sessionName(running)}</span>}
-    </div>
-    {/* Outside the bar: over the + and ✎ too. */}
-    {naming && <SessionSheet onStart={(name) => startSession(user.id, name)} onClose={() => setNaming(false)} />}
-    </>
-  )
-}
-
-/** A new session's name. */
-function SessionSheet({ onStart, onClose }) {
-  const [name, setName] = useState('')
-  const start = async () => {
-    await onStart(name)
-    onClose()
-  }
-  return (
-    <div className="modal" onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()} onKeyDown={enterSaves(start)}>
-        <h2>{t('New session')}</h2>
-        <Field label={t('Name')}><input value={name} autoFocus placeholder={t('Push day, legs…')} onChange={(e) => setName(e.target.value)} /></Field>
-        <div className="row actions">
-          <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
-          <button onClick={start}>{t('Start')}</button>
-        </div>
-      </div>
-    </div>
   )
 }
 
