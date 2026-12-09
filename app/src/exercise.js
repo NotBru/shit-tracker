@@ -340,6 +340,8 @@ export async function saveSet(set, { exercise, texts, datetime }) {
 // A session: a name, a start and an end; while running, no end. A set is in the session whose start..end holds its
 // time (a running one: from its start on). Sessions don't overlap; one runs at most. See design.md (Homescreen:
 // exercise; Sets screen; Sessions screen).
+// Its effort (optional): how hard the whole session was, session RPE 0–10 { value, text, delta } (Δ from the digits;
+// 10, the most there is, exact like an RPE 10 set's); its load, effort × minutes (docs/execution/2026-12-09-session-effort.md).
 
 const sessionsOf = (userId, until = Dexie.maxKey) => db.sessions.where('[userId+start]').between([userId, Dexie.minKey], [userId, until], true, true)
 
@@ -357,14 +359,44 @@ export async function runningSession(userId) {
  */
 export async function sessionToOpen(userId) {
   const running = await runningSession(userId)
-  return running ? { ...running, end: new Date().toISOString() } : { userId, name: '', start: new Date().toISOString(), end: null }
+  // `ending`: the editor puts the cursor on the effort (not saved).
+  return running ? { ...running, end: new Date().toISOString(), ending: true } : { userId, name: '', start: new Date().toISOString(), end: null }
 }
 
-/** The editor's texts for a session: {name, start, end} (local "YYYY-MM-DDTHH:MM"; end '' if none). */
+/** A session's effort typed as `text`: { value, text, delta }, null when blank, or { alert } if it isn't 0–10. */
+export function parseSessionEffort(text) {
+  const s = normalizeNumber(String(text ?? '').trim().replace(',', '.'))
+  if (s === '') return null
+  const value = Number(s)
+  if (!Number.isFinite(value) || value < 0 || value > 10) return { alert: t('The effort is a number from 0 to 10.') }
+  return { value, text: s, delta: value === 10 ? 0 : deltaFromInput(s) }
+}
+
+/** A session's minutes, start to end (null while running). */
+export const sessionMinutes = (session) => (session.end ? (Date.parse(session.end) - Date.parse(session.start)) / 6e4 : null)
+
+/** A session's load, effort × minutes: { value, delta }, or null (no effort, or running). */
+export function sessionLoad(session) {
+  const m = sessionMinutes(session)
+  const e = session.effort
+  return e && Number.isFinite(e.value) && m != null ? { value: e.value * m, delta: (e.delta || 0) * m } : null
+}
+
+/** "effort 7 · load 420 ±60" ("effort 7" while running), '' without an effort. */
+export function sessionEffortText(session) {
+  const e = session.effort
+  if (!e || !Number.isFinite(e.value)) return ''
+  const pm = (d) => (d > 0 ? ` ±${fmt(d, 1)}` : '')
+  const load = sessionLoad(session)
+  return [`${t('effort')} ${e.text}${pm(e.delta)}`, load && `${t('load')} ${fmt(load.value, 1)}${pm(load.delta)}`].filter(Boolean).join(' · ')
+}
+
+/** The editor's texts for a session: {name, start, end, effort} (local "YYYY-MM-DDTHH:MM"; end '' if none). */
 export const sessionForm = (session) => ({
   name: session.name ?? '',
   start: toLocalInput(new Date(session.start)),
   end: session.end ? toLocalInput(new Date(session.end)) : '',
+  effort: session.effort?.text ?? '',
 })
 
 /** Saves a session from its editor's texts: {alert} if it can't (an end before its start, an overlap, two running). */
@@ -373,11 +405,13 @@ export async function saveSession(session, form) {
   const end = form.end ? new Date(form.end) : null
   if (Number.isNaN(start.getTime()) || (end && Number.isNaN(end.getTime()))) return { alert: t('Fill in the start time.') }
   if (end && end <= start) return { alert: t('The end must be after the start.') }
+  const effort = parseSessionEffort(form.effort)
+  if (effort?.alert) return effort
   const others = (await loadSessions(session.userId)).filter((x) => x.id !== session.id)
   if (!end && others.some((x) => !x.end)) return { alert: t('Another session is running: end it first.') }
   const clash = others.find((x) => (!end || x.start < end.toISOString()) && (!x.end || x.end > start.toISOString()))
   if (clash) return { alert: t('It overlaps “{name}”, {when}.', { name: sessionName(clash), when: sessionTimes(clash) }) }
-  const rec = { userId: session.userId, name: form.name.trim(), start: start.toISOString(), end: end?.toISOString() ?? null }
+  const rec = { userId: session.userId, name: form.name.trim(), start: start.toISOString(), end: end?.toISOString() ?? null, effort }
   if (session.id) await db.sessions.update(session.id, rec)
   else await db.sessions.add(rec)
   return null

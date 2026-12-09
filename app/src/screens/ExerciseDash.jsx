@@ -10,7 +10,8 @@ import { t } from '../i18n'
 
 // The exercise tracker's dashboard (exerciseDash.js): a card per exercise done in the last 30 days, the most recently
 // done first: its last session against the one before by each attribute's average and max, and its trend (folded at
-// first): one attribute's average and max per session, over a span picked on a slider (Time graphs' stops).
+// first): one attribute's average and max per session, over a span picked on a slider (Time graphs' stops). The
+// sessions' card (`single`) has one value a session: no average and max, one line.
 
 export const DEFAULT_STOP = SLIDER_STOPS.findIndex((s) => s.months === 3)
 
@@ -36,18 +37,19 @@ function ExerciseCard({ e, dayStart }) {
   const [open, setOpen] = useState(false)
   const { last, prev, attributes } = e
   const rows = attributes.filter((a) => last.stats[a.key] || prev.stats[a.key])
+  const cols = e.single ? ['avg'] : ['avg', 'max']
   return (
     <section className="ex-card">
       <h3>{e.label}</h3>
       <p className="muted small ex-when">{prev === last ? when(last) : `${when(prev)} → ${when(last)}`}</p>
       {rows.length > 0 && (
         <table className="ex-compare">
-          <thead><tr><th /><th>{t('average')}</th><th>{t('max')}</th></tr></thead>
+          <thead><tr><th />{e.single ? <th>{t('value')}</th> : <><th>{t('average')}</th><th>{t('max')}</th></>}</tr></thead>
           <tbody>
             {rows.map((a) => (
               <tr key={a.key}>
                 <th>{a.label}{a.unit && <small className="muted"> {a.unit}</small>}</th>
-                {['avg', 'max'].map((k) => {
+                {cols.map((k) => {
                   const p = prev.stats[a.key]?.[k], l = last.stats[a.key]?.[k]
                   return (
                     <td key={k}>
@@ -72,7 +74,8 @@ function ExerciseCard({ e, dayStart }) {
 /** One attribute's average and max per session, over the span the slider picks. */
 function Trend({ e, dayStart }) {
   const charted = e.attributes.filter((a) => e.sessions.some((s) => s.stats[a.key]))
-  const preferred = [...charted].reverse().find((a) => e.exercise?.formulas.some((f) => f.key === a.key)) ?? charted[0]
+  const preferred = charted.find((a) => a.key === e.preferred) ??
+    [...charted].reverse().find((a) => e.exercise?.formulas.some((f) => f.key === a.key)) ?? charted[0]
   const [key, setKey] = useState(preferred?.key)
   const [stop, setStop] = useState(DEFAULT_STOP)
   const a = charted.find((x) => x.key === key) ?? preferred
@@ -93,15 +96,15 @@ function Trend({ e, dayStart }) {
           aria-valuetext={t(SLIDER_STOPS[stop].label)} onChange={(ev) => setStop(Number(ev.target.value))} />
         <span className="muted small ex-span">{t(SLIDER_STOPS[stop].label)}</span>
       </div>
-      {points.length ? <TrendChart points={points} start={start} end={end} unit={a.unit} /> : <p className="muted small">{t('No session in this span.')}</p>}
-      <p className="small ex-legend"><span className="ex-avg">━</span> {t('average')} <span className="ex-max">━</span> {t('max')}</p>
+      {points.length ? <TrendChart points={points} start={start} end={end} unit={a.unit} single={e.single} /> : <p className="muted small">{t('No session in this span.')}</p>}
+      {!e.single && <p className="small ex-legend"><span className="ex-avg">━</span> {t('average')} <span className="ex-max">━</span> {t('max')}</p>}
     </div>
   )
 }
 
 const W = 320, H = 130, L = 34, R = 8, T = 8, B = 18
 
-function TrendChart({ points, start, end, unit }) {
+function TrendChart({ points, start, end, unit, single }) {
   const ys = points.flatMap((p) => [p.avg, p.max])
   let lo = Math.min(...ys), hi = Math.max(...ys)
   const pad = (hi - lo) * 0.1 || Math.abs(hi) * 0.1 || 1
@@ -120,7 +123,7 @@ function TrendChart({ points, start, end, unit }) {
       ))}
       <text x={L} y={H - 4} className="ex-tick">{day(start)}</text>
       <text x={W - R} y={H - 4} textAnchor="end" className="ex-tick">{day(end)}</text>
-      {['avg', 'max'].map((k) => (
+      {(single ? ['avg'] : ['avg', 'max']).map((k) => (
         <g key={k} className={`ex-line ex-${k}`}>
           {points.length > 1 && <path d={line(k)} />}
           {points.map((p) => <circle key={p.x} cx={X(p.x)} cy={Y(p[k])} r="2.6" />)}

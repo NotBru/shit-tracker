@@ -44,7 +44,7 @@ Trackers: exercise, body, food, money.
 - Exercise: every exercise done in the last 30 days, most recently done first: its last two sessions compared, each
   attribute's (fields, effort, formulas) average and max, no errors (one session: against itself); its trend, folded
   at first: an attribute's average and max per session, the span on a slider. A session: one of the user's, or a day's
-  sets outside any. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
+  sets outside any. First, a Sessions card: rated sessions (with or without sets), effort, duration and load, one value each. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
 - Money: buckets, the last used first, each its balance per currency (above zero green, below red); + add bucket;
   people you share with; set or change the password; archived ones, folded. With a password, Money and its screens
   ask for it before showing, every time (after another tracker, the app in the background or reloaded), and so do
@@ -213,9 +213,10 @@ bodyweight + added weight; holds and cardio without effort.
 
 ### Sessions screen (exercise)
 
-The user's sessions, newest first: name, start–end ("TBD" while running), its sets' count; 🗑 (its sets stay).
-A session: name, start time, end time (blank: running). New ("+ add session", + → Sessions): with none running, start
-now and end blank (TBD, grey); else it edits the running one, end now. Sessions don't overlap; one runs at most.
+The user's sessions, newest first: name, start–end ("TBD" while running), its sets' count, effort and load; 🗑 (its
+sets stay). A session: name, start time, end time (blank: running), effort (optional; session RPE 0–10, ± from the
+digits). Load: effort × minutes. New ("+ add session", + → Sessions): with none running, start now and end blank (TBD,
+grey); else it edits the running one, end now, cursor on effort. Sessions don't overlap; one runs at most.
 
 ### Bucket screen (money)
 

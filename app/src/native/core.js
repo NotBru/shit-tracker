@@ -889,14 +889,15 @@ export async function sessions() {
     new: await ex.sessionToOpen(user.id),
     rows: list.map((x) => ({
       session: x, name: ex.sessionName(x), running: !x.end,
-      line: `${ex.sessionTimes(x)} · ${plural(count(x), '{n} set', '{n} sets')}`,
+      line: [ex.sessionTimes(x), plural(count(x), '{n} set', '{n} sets'), ex.sessionEffortText(x)].filter(Boolean).join(' · '),
       deleteText: t('Delete the session “{name}”? Its sets stay.', { name: ex.sessionName(x) }),
     })),
   }
 }
 
-/** Sessions.jsx SessionEditor: its title and texts ({name, start, end}: end '' while running). */
-export const sessionEditor = (session) => ({ title: session.id ? t('Edit session') : t('New session'), isNew: !session.id, form: ex.sessionForm(session) })
+/** Sessions.jsx SessionEditor: its title and texts ({name, start, end, effort}: end '' while running); `ending`: the
+ * running one being ended (the cursor goes to its effort). */
+export const sessionEditor = (session) => ({ title: session.id ? t('Edit session') : t('New session'), isNew: !session.id, ending: !!session.ending, form: ex.sessionForm(session) })
 export const saveSession = async (session, form) => (await ex.saveSession(session, form)) ?? {}
 export const deleteSession = (id) => db.sessions.delete(id)
 
@@ -1474,13 +1475,14 @@ async function exerciseHome(config) {
     cards: list.map((e) => {
       const { last, prev } = e
       const charted = e.attributes.filter((a) => e.sessions.some((x) => x.stats[a.key]))
-      const preferred = [...charted].reverse().find((a) => e.exercise?.formulas.some((f) => f.key === a.key)) ?? charted[0]
+      const preferred = charted.find((a) => a.key === e.preferred) ??
+        [...charted].reverse().find((a) => e.exercise?.formulas.some((f) => f.key === a.key)) ?? charted[0]
       return {
-        id: e.exerciseId, label: e.label,
+        id: e.exerciseId, label: e.label, single: !!e.single,
         when: prev === last ? sessionWhen(last) : `${sessionWhen(prev)} → ${sessionWhen(last)}`,
         rows: e.attributes.filter((a) => last.stats[a.key] || prev.stats[a.key]).map((a) => ({
           label: a.label, unit: a.unit ?? '',
-          cells: ['avg', 'max'].map((k) => {
+          cells: (e.single ? ['avg'] : ['avg', 'max']).map((k) => {
             const p = prev.stats[a.key]?.[k], l = last.stats[a.key]?.[k]
             return { prev: fmt(p, 2), last: fmt(l, 2), diff: Number.isFinite(p) && Number.isFinite(l) ? signedDiff(l - p) : null }
           }),
@@ -1506,7 +1508,7 @@ export function exerciseTrend(exerciseId, key, stop) {
   const points = e.sessions.filter((x) => x.stats[key] && Date.parse(x.start) >= start)
     .map((x) => ({ x: Date.parse(x.start), avg: x.stats[key].avg, max: x.stats[key].max }))
   const day = (ms) => toLocalInput(new Date(ms)).slice(5, 10)
-  const out = { stops: gr.SLIDER_STOPS.length, stop: i, span: t(gr.SLIDER_STOPS[i].label), start: day(start), end: day(end), points: [], ticks: [] }
+  const out = { stops: gr.SLIDER_STOPS.length, stop: i, span: t(gr.SLIDER_STOPS[i].label), start: day(start), end: day(end), points: [], ticks: [], single: !!e.single }
   if (!points.length) return { ...out, empty: t('No session in this span.') }
   const ys = points.flatMap((p) => [p.avg, p.max])
   let lo = Math.min(...ys), hi = Math.max(...ys)
