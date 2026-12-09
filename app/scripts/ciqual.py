@@ -76,6 +76,12 @@ CODES = set(CONST) | {c for options in FALLBACK.values() for o in options for c 
 # "< x" there is the lab's limit, not a trace, and the few values found (cashews 0.032 g of DHA) are noise. So their
 # EPA and DHA are 0 whatever the table says. Seaweed is in group 10 (1007), not here, and keeps its values.
 NO_EPA_DHA = ('02', '0601', '060201', '060202', '060203', '060205', '060301', '060302', '060303')
+# Elsewhere an EPA or DHA "< x" isn't x/2: where CIQUAL and USDA measured both under 0.01 g, EPA + DHA averaged 1.3 mg
+# (median 0): cereal products 0.4, dairy 1.1, confectionery 0.9; mixed dishes 4.5, meat, egg and fish 2.4 (USDA:
+# baked goods 1.9, fast food 3.8, poultry 6.9). So each is that share of its limit (1 mg for "< 0,01"; 2.5 in dishes
+# and meat), still anywhere from 0 to the limit (docs/execution/2026-12-09-epa-dha-below-limit.md).
+BELOW_LIMIT_SHARE = {'01': 0.25, '04': 0.25}  # CIQUAL group -> share; the rest 0.1
+BELOW_LIMIT_DEFAULT = 0.1
 # CIQUAL has no caffeine, so its caffeinated drinks would count 0 mg: left out, USDA's have it
 # (docs/execution/2026-11-08-ciqual-no-caffeinated-drinks.md). Decaffeinated and caffeine-free ones stay.
 EXCLUDE = {
@@ -166,19 +172,24 @@ def n3_sum(cells, cap):
     ps = [parts(c) for c in cells]
     lo = sum(interval(c)[0] for c in cells)
     hi = sum(interval(c)[1] for c in cells)
-    if cap is not None and hi > cap[1]:
+    if cap is not None and hi > cap[1]:  # the parts' sum, kept within what's left, ± as far as its ends
         hi = cap[1]
         lo = min(lo, hi)
-        return [mg((lo + hi) / 2), round_sig((hi - lo) / 2 * 1000)]
+        v = min(max(sum(v for v, _, _ in ps), lo), hi)
+        return [mg(v), round_sig(max(v - lo, hi - v) * 1000)]
     decimals = max(d for _, _, d in ps) - 3
     return [mg(sum(v for v, _, _ in ps), decimals), round_sig(sum(d for _, d, _ in ps) * 1000)]
 
 
-def omega3_cells(cells, plant):
+def omega3_cells(cells, plant, below, group):
     """{'omega3Mg': cell, 'epaDha': cell} from a food's CIQUAL cells (g): a part above its whole can't be, so the
-    total is capped at the polyunsaturated fat's high end and EPA + DHA at the total's (n3_sum)."""
+    total is capped at the polyunsaturated fat's high end and EPA + DHA at the total's (n3_sum). `below`: the limits
+    of its EPA and DHA given as "< x" ({const_code: x}), filled in as BELOW_LIMIT_SHARE says."""
     if plant:
         cells = {**cells, EPA: ['0', 0], DHA: ['0', 0]}
+    else:
+        share = BELOW_LIMIT_SHARE.get(group, BELOW_LIMIT_DEFAULT)
+        cells = {**cells, **{c: [f'{round_sig(x * share):g}', round_sig(x * (1 - share))] for c, x in below.items()}}
     out = {}
     pufa = interval(cells[PUFA]) if PUFA in cells else None
     if all(c in cells for c in (ALA, EPA, DHA)):
@@ -196,11 +207,13 @@ def main(src, version):
         groups[g['alim_ssgrp_code']] = g['alim_ssgrp_nom_eng'] if g['alim_ssgrp_code'] != '000000' else g['alim_grp_nom_eng']
     foods = {}
     plants = set()  # NO_EPA_DHA
+    groups_of = {}  # alim_code -> CIQUAL group (BELOW_LIMIT_SHARE)
     alim = next(p for p in glob.glob(os.path.join(src, 'alim_*.xml')) if 'alim_grp' not in p)
     for a in rows(alim, 'ALIM'):
         if int(a['alim_code']) in EXCLUDE:
             continue
         foods[a['alim_code']] = [int(a['alim_code']), a['alim_nom_eng'], a['alim_nom_fr'], a['alim_ssgrp_code'], [''] * len(KEYS)]
+        groups_of[a['alim_code']] = a['alim_grp_code']
         if any(a[k].startswith(NO_EPA_DHA) for k in ('alim_grp_code', 'alim_ssgrp_code', 'alim_ssssgrp_code') if a.get(k)):
             plants.add(a['alim_code'])
     compo = [c for c in rows(one('compo_*.xml'), 'COMPO') if int(c['const_code']) in CODES and c['alim_code'] in foods]
@@ -212,8 +225,12 @@ def main(src, version):
             seen.setdefault(int(c['const_code']), Counter())[float(num(m[1]))] += 1
     limits = {k: n.most_common(1)[0][0] for k, n in seen.items()}
     given = {}  # alim_code -> {const_code: cell}
+    below = {}  # alim_code -> {EPA or DHA: x of its "< x"}
     for c in compo:
         code = int(c['const_code'])
+        m = re.fullmatch(r'<\s*([\d,.]+)', c['teneur'].strip())
+        if m and code in (EPA, DHA):
+            below.setdefault(c['alim_code'], {})[code] = float(num(m[1]))
         v = cell(c['teneur'], c.get('min', ''), c.get('max', ''), round_sig(limits[code] / 2) if code in limits else None)
         if v is not None:
             given.setdefault(c['alim_code'], {})[code] = v
@@ -229,7 +246,7 @@ def main(src, version):
                 if all(code in cells for code in o):
                     values[KEYS.index(key)] = cells[o[0]] if len(o) == 1 else total(cells[code] for code in o)
                     break
-        for key, c in omega3_cells(cells, alim in plants).items():
+        for key, c in omega3_cells(cells, alim in plants, below.get(alim, {}), groups_of[alim]).items():
             values[KEYS.index(key)] = c
     out = {
         'source': f'ANSES-CIQUAL {version}',
