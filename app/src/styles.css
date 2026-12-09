@@ -674,7 +674,8 @@ button.bucket-card {
 .bucket-name { font-weight: 600; font-size: 17px; display: flex; align-items: center; gap: 8px; }
 .bucket-balances { display: flex; flex-wrap: wrap; gap: 4px 16px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .bucket-balances b { color: var(--text); font-size: 18px; }
-.bucket-balances .neg b, .bucket-total.neg b { color: var(--prot); }
+.bucket-balances .neg b, .bucket-total.neg b, .bucket-people .neg { color: var(--prot); }
+.bucket-balances .pos b, .bucket-total.pos b, .bucket-people .pos { color: var(--kcal); }
 .bucket-top { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 12px; }
 .bucket-total { margin: 0; font-size: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .bucket-total b { font-size: 28px; color: var(--text); }
@@ -703,6 +704,9 @@ button.bucket-card {
 .share-box { display: flex; flex-direction: column; gap: 8px; }
 .list li.link { background: none; color: var(--accent); font-weight: 600; text-align: center; padding: 8px 18px; }
 .switch-row { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; }
+.money-lock { display: flex; flex-direction: column; gap: 10px; width: min(100%, 360px); margin: 48px auto 0; padding: 0 16px; text-align: center; }
+.money-lock p { margin: 0; }
+.list.in-out { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bucket-actions { justify-content: center; gap: 8px; margin-bottom: 10px; }
 .settle { border: 2px solid var(--panel); border-radius: 16px; padding: 10px 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
 .settle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }

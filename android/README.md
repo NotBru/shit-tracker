@@ -52,7 +52,11 @@ listed are the web app's screens.
 
 ## Next port
 
-Nothing yet (ported up to 0.2.18).
+Ported up to 0.2.18. Since (web):
+- Bucket screen: "+ in" and "− out" apart, side by side (each opens the sheet on its side).
+- Money: balances above zero green (cards, totals, people's shares).
+- Money's password (moneyLock.js, `MoneyGate`): set / change on the Money home; the tab and bucket, people, person
+  screens ask for it until Money is left (another tracker, the app in the background, a reload).
 
 ## Build, install, update
 

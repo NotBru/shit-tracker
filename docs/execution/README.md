@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-09 | [Money: in and out apart, green balances, a password before Money shows](2026-12-09-money-todos.md) | accepted; the password's storage open |
 | 2026-12-09 | [Android 0.2.18: the exercise dashboard, Money (buckets, sheets, shared buckets, people)](2026-12-09-android-port-0.2.18.md) | accepted |
 | 2026-12-08 | [Shared buckets: people's keys, a secret from everyone's shares, who owes whom](2026-12-08-shared-buckets.md) | accepted |
 | 2026-12-08 | [Money: buckets, their history, shared buckets](2026-12-08-money.md) | accepted; shared buckets superseded by [shared-buckets](2026-12-08-shared-buckets.md) |

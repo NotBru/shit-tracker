@@ -23,7 +23,7 @@ import Sets from './screens/Sets'
 import Exercises from './screens/Exercises'
 import ExerciseTargets from './screens/ExerciseTargets'
 import Sessions from './screens/Sessions'
-import { Bucket, People, PersonLink } from './screens/Money'
+import { Bucket, MoneyGate, People, PersonLink } from './screens/Money'
 import { startAutoSync } from './backup'
 import { native, nativeRoute, startBridge } from './native/bridge'
 import { trackViewport } from './viewport'
@@ -50,9 +50,9 @@ function App() {
   if (a === 'sets') return <Sets day={query.day} add={query.new != null} exercise={query.exercise} />
   if (a === 'exercises') return <Exercises add={query.new != null} />
   if (a === 'sessions') return <Sessions add={query.new != null} />
-  if (a === 'bucket') return <Bucket id={b} />
-  if (a === 'people') return <People />
-  if (a === 'person') return <PersonLink key={query.key} personKey={query.key} name={query.name} />
+  if (a === 'bucket') return <MoneyGate screen><Bucket id={b} /></MoneyGate>
+  if (a === 'people') return <MoneyGate screen><People /></MoneyGate>
+  if (a === 'person') return <MoneyGate screen><PersonLink key={query.key} personKey={query.key} name={query.name} /></MoneyGate>
   if (a === 'exercise-targets') return <ExerciseTargets add={query.new != null} />
   if (a === 'graphs') return <Graphs days={query.days} end={query.end} />
   if (a === 'explore') return <Explore nutrient={b} />

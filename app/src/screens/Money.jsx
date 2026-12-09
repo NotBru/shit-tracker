@@ -8,6 +8,7 @@ import {
   settlement, shownBalances, signedMoney, standings, unitPrice,
 } from '../money'
 import { isShared, myPersonLink, syncShared, waiting } from '../moneyShare'
+import { hasLock, isOpen, onLockChange, setLock, unlock } from '../moneyLock'
 import { toLocalInput } from '../time'
 import { DateTimeInput, Field, ItemPicker, Screen, enterSaves, go, replace } from '../components'
 import { Qr } from './Backup'
@@ -29,6 +30,70 @@ function useSharedSync(on = true) {
   }, [on])
 }
 
+/**
+ * Money's screens behind the user's password (moneyLock.js): `children` once it's given, else a password box. `screen`:
+ * for a route of its own (a bucket, People), so the box gets a screen with a back button.
+ */
+export function MoneyGate({ screen = false, children }) {
+  const user = useLiveQuery(getCurrentUser)
+  const [, bump] = useState(0)
+  useEffect(() => onLockChange(() => bump((n) => n + 1)), [])
+  if (!user) return null
+  if (isOpen(user)) return children
+  const box = <LockBox user={user} />
+  return screen ? <Screen title={t('Money')}>{box}</Screen> : box
+}
+
+function LockBox({ user }) {
+  const [password, setPassword] = useState('')
+  const [wrong, setWrong] = useState(false)
+  const submit = (e) => {
+    e.preventDefault()
+    if (!unlock(user, password)) setWrong(true)
+  }
+  return (
+    <form className="money-lock" onSubmit={submit}>
+      <p>{t('Money is locked.')}</p>
+      <input type="password" value={password} autoFocus autoComplete="current-password" placeholder={t('Password')} aria-label={t('Password')}
+        onChange={(e) => { setPassword(e.target.value); setWrong(false) }} />
+      {wrong && <p className="small warn-text" role="alert">{t('Wrong password.')}</p>}
+      <button type="submit">{t('Unlock')}</button>
+    </form>
+  )
+}
+
+/** Sets, changes or removes the password Money asks for (both boxes empty: removed). */
+function PasswordSheet({ user, onClose }) {
+  const [form, setForm] = useState({ password: '', again: '' })
+  const had = hasLock(user)
+  async function save() {
+    if (form.password !== form.again) return alert(t('The two passwords differ.'))
+    if (form.password || had) await setLock(user, form.password)
+    onClose()
+  }
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} onKeyDown={enterSaves(save)}>
+        <h2>{had ? t('Change the password') : t('Set a password')}</h2>
+        <p className="small muted">
+          {t('Money asks for it before it shows, each time: after another tracker, or the app was in the background.')}
+          {had && ` ${t('Leave both empty to remove it.')}`}
+        </p>
+        <Field label={t('Password')}>
+          <input type="password" value={form.password} autoFocus autoComplete="new-password" onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        </Field>
+        <Field label={t('Again')}>
+          <input type="password" value={form.again} autoComplete="new-password" onChange={(e) => setForm({ ...form, again: e.target.value })} />
+        </Field>
+        <div className="row actions">
+          <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
+          <button onClick={save}>{t('Save')}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** The homescreen: the user's buckets, the last used first; each its balances. */
 export function BucketList() {
   const data = useLiveQuery(async () => {
@@ -37,13 +102,14 @@ export function BucketList() {
   })
   const [editing, setEditing] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
+  const [password, setPassword] = useState(false)
   useSharedSync()
   if (!data) return null
   const card = ({ bucket, entries }) => (
     <button key={bucket.id} className="bucket-card" onClick={() => go(`/bucket/${bucket.id}`)}>
       <span className="bucket-name">{bucket.name || '…'}{isShared(bucket) && <span className="tag">{t('shared')}</span>}</span>
       <span className="bucket-balances">
-        {shownBalances(bucket, entries).map(([c, v]) => <span key={c} className={v < 0 ? 'neg' : ''}><b>{money(v)}</b> {c}</span>)}
+        {shownBalances(bucket, entries).map(([c, v]) => <span key={c} className={signClass(v)}><b>{money(v)}</b> {c}</span>)}
       </span>
     </button>
   )
@@ -53,6 +119,7 @@ export function BucketList() {
       <ul className="list">
         <li className="add" onClick={() => setEditing(true)}>{t('+ add bucket')}</li>
         <li className="link" onClick={() => go('/people')}>{t('People you share with')}</li>
+        <li className="link" onClick={() => setPassword(true)}>{hasLock(data.user) ? t('Change the password') : t('Set a password')}</li>
         {data.archived.length > 0 && (
           <li className="link" onClick={() => setShowArchived(!showArchived)}>
             {showArchived ? '▾' : '▸'} {t('Archived ({n})', { n: data.archived.length })}
@@ -61,6 +128,7 @@ export function BucketList() {
       </ul>
       {showArchived && data.archived.map(card)}
       {editing && <BucketEditor bucket={null} user={data.user} onClose={() => setEditing(false)} />}
+      {password && <PasswordSheet user={data.user} onClose={() => setPassword(false)} />}
     </div>
   )
 }
@@ -98,6 +166,9 @@ function BucketSelect({ buckets, value, onChange, label }) {
 
 const now = () => toLocalInput(new Date())
 
+/** A balance's colour class: green above zero, red below (a rounding speck is zero). */
+export const signClass = (v) => (v >= 0.005 ? 'pos' : v <= -0.005 ? 'neg' : '')
+
 /** Whether the bucket `id` (of `buckets`) is more than one person's. */
 const severalIn = (buckets, id) => memberIds(buckets.find((x) => x.bucket.id === id)?.bucket ?? {}).length > 1
 
@@ -112,14 +183,14 @@ function PooledSwitch({ value, onChange }) {
 }
 
 /** + / −: money in or out of a bucket; out, maybe a food bought (and how much of it). */
-export function EntrySheet({ onClose, bucketId }) {
+export function EntrySheet({ onClose, bucketId, sign = -1 }) {
   const buckets = useBuckets()
   const ctx = useLiveQuery(loadContext)
   const [form, setForm] = useState(null)
   useEffect(() => {
     if (form || !buckets) return
     const b = buckets.find((x) => x.bucket.id === bucketId) ?? buckets[0]
-    setForm({ bucketId: b?.bucket.id ?? '', sign: -1, amount: '', currency: b?.bucket.currencies?.[0] ?? '', datetime: now(), note: '', product: null })
+    setForm({ bucketId: b?.bucket.id ?? '', sign, amount: '', currency: b?.bucket.currencies?.[0] ?? '', datetime: now(), note: '', product: null })
   }, [buckets])
   if (!buckets || !form) return null
   if (!buckets.length) return <NoBuckets onClose={onClose} />
@@ -298,7 +369,7 @@ export function Bucket({ id }) {
     return d && { ...d, user: await getCurrentUser(), waiting: await waiting(d.bucket) }
   }, [id])
   const [editing, setEditing] = useState(false)
-  const [sheet, setSheet] = useState(null) // 'entry' | 'gift'
+  const [sheet, setSheet] = useState(null) // 'in' | 'out' | 'gift'
   const [settling, setSettling] = useState(false)
   const [syncError, setSyncError] = useState(null)
   const shared = isShared(data?.bucket)
@@ -321,12 +392,16 @@ export function Bucket({ id }) {
     <Screen title={bucket.name} subtitle={[members.map((m) => m.name).join(', '), bucket.archived && t('archived')].filter(Boolean).join(' · ')}
       right={<button className="icon" onClick={() => setEditing(true)} aria-label={t('Edit bucket')} title={t('Edit bucket')}><EditIcon /></button>}>
       <div className="bucket-top">
-        {shownBalances(bucket, entries).map(([c, v]) => <p key={c} className={`bucket-total${v < 0 ? ' neg' : ''}`}><b>{money(v)}</b> {c}</p>)}
+        {shownBalances(bucket, entries).map(([c, v]) => <p key={c} className={`bucket-total ${signClass(v)}`}><b>{money(v)}</b> {c}</p>)}
         {several && (
           <div className="bucket-people small" aria-label={t('Whose it is')}>
             {members.map((m) => {
               const own = Object.entries(standing).map(([c, mm]) => [c, mm.get(m.id) ?? 0]).filter(([, v]) => Math.abs(v) >= 0.005)
-              return <span key={m.id}><b>{m.name}</b> {own.length ? own.map(([c, v]) => `${money(v)} ${c}`).join(', ') : '0'}</span>
+              return (
+                <span key={m.id}><b>{m.name}</b>{' '}
+                  {own.length ? own.map(([c, v], i) => <span key={c} className={signClass(v)}>{i > 0 && ', '}{money(v)} {c}</span>) : '0'}
+                </span>
+              )
             })}
           </div>
         )}
@@ -343,15 +418,16 @@ export function Bucket({ id }) {
       {several && (settling || pending.length > 0) && (
         <Settle settle={settling ? settlement(standing) : []} pending={pending} bucketId={bucket.id} me={user.id} name={name} />
       )}
-      <ul className="list">
-        <li className="add" onClick={() => setSheet('entry')}>{t('+ in or out')}</li>
+      <ul className="list in-out">
+        <li className="add" onClick={() => setSheet('in')}>+ {t('in')}</li>
+        <li className="add" onClick={() => setSheet('out')}>− {t('out')}</li>
       </ul>
       <ol className="money-history">
         {history.map((e) => <HistoryRow key={e.id} e={e} history={history} name={name} />)}
         {!history.length && <li className="muted">{t('Nothing in or out yet.')}</li>}
       </ol>
       {editing && <BucketEditor bucket={bucket} user={user} asked={asks.has(user.id)} onClose={() => setEditing(false)} />}
-      {sheet === 'entry' && <EntrySheet bucketId={bucket.id} onClose={() => setSheet(null)} />}
+      {(sheet === 'in' || sheet === 'out') && <EntrySheet bucketId={bucket.id} sign={sheet === 'in' ? 1 : -1} onClose={() => setSheet(null)} />}
       {sheet === 'gift' && <GiftSheet bucket={bucket} by={user.id} onClose={() => setSheet(null)} />}
     </Screen>
   )

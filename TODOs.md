@@ -1,8 +1,10 @@
 ## Queued
+- User-set password before displaying the money tab, each time. Ask me how to handle this (encrypt vs. hold plaintext but have it far from the user)
 
 ## Not queued
-1. Try a CV model inside the app
-2. Energy chart: every component needs two lines traced (from least to more energy), which are the minimum and maximum fraction they hold as computed by scaling the (prots, fats, carbs) vector to fit the energy level, and setting the least and greatest value of the nutrient while keeping the rest fixed at their mean. Don't color the middle, but rather only the lines. The rest should be black (or white, according to the theme)
+- Ensure PQ
+- Try a CV model inside the app
+- Energy chart: every component needs two lines traced (from least to more energy), which are the minimum and maximum fraction they hold as computed by scaling the (prots, fats, carbs) vector to fit the energy level, and setting the least and greatest value of the nutrient while keeping the rest fixed at their mean. Don't color the middle, but rather only the lines. The rest should be black (or white, according to the theme)
 
 ## Solved
 1. Notes that have hit "save" too soon don't show immediately in the log. They should show immediately in the log.
@@ -12,3 +14,5 @@
 5. The explore menu looks like shit on the phone because the pie chart and the databases are not collapsable, so in small screens the list of shit sorted by nutrient per calories is too small to be practical.
 6. Have fat be the mustardish color, and carbs be white-ish
 7. Sets must be editable! and their timeline expanded when clicking on them in the database edit field.
+8. + in or out should just be split into in or out, one button at the left and another at the right
+9. Have positive balances be green.

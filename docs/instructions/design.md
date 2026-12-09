@@ -44,8 +44,10 @@ Trackers: exercise, body, food, money.
   attribute's (fields, effort, formulas) average and max, no errors (one session: against itself); its trend, folded
   at first: an attribute's average and max per session, the span on a slider. A session: one of the user's, or a day's
   sets outside any. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
-- Money: buckets, the last used first, each its balance per currency; + add bucket; people you share with; archived
-  ones, folded. Bottom right: +/− (money in or
+- Money: buckets, the last used first, each its balance per currency (above zero green, below red); + add bucket;
+  people you share with; set or change the password; archived ones, folded. With a password, Money and its screens
+  ask for it before showing, every time (after another tracker, the app in the background or reloaded); for now only
+  the screen is blocked. Bottom right: +/− (money in or
   out of a bucket; out, maybe a food bought and how much of it) above ⇄ (moving money between buckets, maybe changing
   currency: both amounts, or one and a price, "1 USD = 1200 ARS", either way round).
 - Food:
@@ -216,8 +218,8 @@ now and end blank (TBD, grey); else it edits the running one, end now. Sessions 
 
 ### Bucket screen (money)
 
-A bucket: name, currencies (free codes: ARS, USD…; no rates), owners (one or more of the app's users). Its balances;
-its history, newest first, each a delta to the bucket (who, when, note; a move's other bucket; a food bought, with its
+A bucket: name, currencies (free codes: ARS, USD…; no rates), owners (one or more of the app's users). Its balances
+(above zero green, below red); + in at the left, − out at the right; its history, newest first, each a delta to the bucket (who, when, note; a move's other bucket; a food bought, with its
 price per unit). ✕ cancels one (a move: both sides): if nobody else can have it yet (not synced), it's gone; else an
 entry reversing it is added and both stay, struck through. Amounts: "1.500" and "1,500" are 1500, "18,5" 18.5.
 ✎: name, currencies, owners, shared with, archive, delete. Shared: with people from the user's list (their keys, added

@@ -12,7 +12,8 @@ import { getState } from '../backup'
 import { SyncStatus } from './Backup'
 import { BodySummary } from './Body'
 import ExerciseDash from './ExerciseDash'
-import { BucketList, EntrySheet, TransferSheet } from './Money'
+import { BucketList, EntrySheet, MoneyGate, TransferSheet } from './Money'
+import { lock } from '../moneyLock'
 import { loadBody } from '../forms'
 import { LANGS, getLang, plural, t } from '../i18n'
 
@@ -742,11 +743,13 @@ function MoneyHome() {
   const [sheet, setSheet] = useState(null)
   return (
     <main className="home-main body-home">
-      <BucketList />
-      <ActionBar add={() => setSheet('entry')} modify={() => setSheet('move')}
-        icons={{ add: ['Money in or out', PlusMinusIcon], modify: ['Move money', MoveIcon] }} />
-      {sheet === 'entry' && <EntrySheet onClose={() => setSheet(null)} />}
-      {sheet === 'move' && <TransferSheet onClose={() => setSheet(null)} />}
+      <MoneyGate>
+        <BucketList />
+        <ActionBar add={() => setSheet('entry')} modify={() => setSheet('move')}
+          icons={{ add: ['Money in or out', PlusMinusIcon], modify: ['Move money', MoveIcon] }} />
+        {sheet === 'entry' && <EntrySheet onClose={() => setSheet(null)} />}
+        {sheet === 'move' && <TransferSheet onClose={() => setSheet(null)} />}
+      </MoneyGate>
     </main>
   )
 }
@@ -764,6 +767,10 @@ export default function Home({ query = {} }) {
   const config = useLiveQuery(getConfig)
   const user = useLiveQuery(getCurrentUser)
   const tracker = TRACKERS.some(([k]) => k === config?.tracker) ? config.tracker : 'food'
+  // Money left for another tracker: its password is asked again (moneyLock.js).
+  useEffect(() => {
+    if (config && tracker !== 'money') lock()
+  }, [config, tracker])
   return (
     <div className="screen home">
       <div className="home-top">
