@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { targetBar } from '../calc'
-import { fmt, pmText, rangeLabel, rangeText } from '../nutrients'
+import { digitsOfTotal, fmt, pmText, rangeLabel, rangeText } from '../nutrients'
 import { bounds, sdOf } from '../stats'
 import { addDays, prettyDay } from '../time'
 import { Screen, go, replace, useToday } from '../components'
@@ -209,8 +209,8 @@ function TimeChart({ row, data, shown, onPick, onPan }) {
         <span className="muted">{shown && prettyDay(shown)} · </span>
         {v ? (
           <>
-            <b className={row.cls}>{v.estimated ? '~' : ''}{fmt(v.value, 0)}</b> {row.unit} {pmText(v)}
-            {sdOf(v) > 0 && <span className="err-range"> ({rangeText(v)})</span>}
+            <b className={row.cls}>{v.estimated ? '~' : ''}{fmt(v.value, digitsOfTotal(v))}</b> {row.unit} {pmText(v, Math.max(1, digitsOfTotal(v)))}
+            {sdOf(v) > 0 && <span className="err-range"> ({rangeText(v, digitsOfTotal(v))})</span>}
           </>
         ) : <span className="muted">{t('no consumptions')}</span>}
         {range && (Number.isFinite(range.min) || Number.isFinite(range.max)) && (
@@ -220,8 +220,8 @@ function TimeChart({ row, data, shown, onPick, onPan }) {
         <span className="muted">{t('7-day average')} · </span>
         {avg ? (
           <>
-            <b className="tg-avg">{avg.estimated ? '~' : ''}{fmt(avg.value, 0)}</b> {row.unit} {pmText(avg)}
-            {sdOf(avg) > 0 && <span className="err-range"> ({rangeText(avg)})</span>}
+            <b className="tg-avg">{avg.estimated ? '~' : ''}{fmt(avg.value, digitsOfTotal(avg))}</b> {row.unit} {pmText(avg, Math.max(1, digitsOfTotal(avg)))}
+            {sdOf(avg) > 0 && <span className="err-range"> ({rangeText(avg, digitsOfTotal(avg))})</span>}
           </>
         ) : <span className="muted">{t('no consumptions')}</span>}
       </p>

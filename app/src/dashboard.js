@@ -2,7 +2,7 @@
 // and the Android app's native one (native/core.js).
 import { db, getConfig, getCurrentUser } from './db'
 import { averageTargets, barScale, consumptionNutrients, loadContext, perDay, sumNutrients, targetBar, weeklyCorrection } from './calc'
-import { NUTRIENTS, calories, fmt } from './nutrients'
+import { NUTRIENTS, calories, digitsFor, fmt } from './nutrients'
 import { bounds } from './stats'
 import { ROLLING, addDays, dayBounds, logicalDay, prettyDay, toDateStr, toLocalInput, today, windowDays } from './time'
 import { t, translated } from './i18n'
@@ -43,7 +43,8 @@ export function barNotes(row, val, range = {}) {
   const spread = hi > lo
   const bar = targetBar(val, range, pos) ??
     { fill: pos(val.value), minAt: null, maxAt: null, status: 'none', dummy: true, errLo: spread ? pos(lo) : null, errHi: spread ? pos(hi) : null }
-  const n = (x) => fmt(x, 0)
+  const d = digitsFor(Math.max(Math.abs(hi), Number.isFinite(range.min) ? range.min : 0, Number.isFinite(range.max) ? range.max : 0))
+  const n = (x) => fmt(x, d)
   const value = { at: bar.fill, text: `${val.estimated ? '~' : ''}${n(val.value)}`, kind: 'value' }
   const top = spread ? [{ at: pos(lo), text: n(lo), kind: 'lo' }, value, { at: pos(hi), text: n(hi), kind: 'hi' }] : [value]
   const bottom = [['min', range.min, bar.minAt], ['max', range.max, bar.maxAt]]

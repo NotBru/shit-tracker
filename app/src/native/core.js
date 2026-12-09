@@ -3,7 +3,7 @@
 // no logic is copied there. One function per native screen; the web screen it replaces uses the same modules.
 import { liveQuery } from 'dexie'
 import { DEFAULT_EXPIRY_DAYS, NOTE_DAYS, conflictingFoods, db, expiresAt, exportAll, makeId, getConfig, getCurrentUser, importAll, itemLabel, kindOf, madeText } from '../db'
-import { NUTRIENTS, amountText, autoAmountDelta, calories, fmt, normalizeNumber, pmText, rangeLabel, rangeText } from '../nutrients'
+import { NUTRIENTS, amountText, autoAmountDelta, calories, digitsOfTotal, fmt, normalizeNumber, pmText, rangeLabel, rangeText } from '../nutrients'
 import { bounds, getCoverage, sdOf, setCoverage, zero } from '../stats'
 import { ROLLING, WINDOWS, WINDOW_NAMES, addDays, dayBounds, daysBetween, formatDateTime, prettyDay, toLocalInput, today, versionStamp } from '../time'
 import { energySplit } from '../energy'
@@ -96,9 +96,9 @@ export async function home(query = {}) {
     const left = r.key === 'energy' && Number.isFinite(range?.max) ? range.max - bounds(val)[1] : null
     return {
       key: r.key, label: r.label, unit: r.unit, color: r.cls,
-      value: `${val.estimated ? '~' : ''}${fmt(val.value, 0)}`,
-      pm: pmText(val),
-      err: sdOf(val) > 0 ? rangeText(val) : '',
+      value: `${val.estimated ? '~' : ''}${fmt(val.value, digitsOfTotal(val))}`,
+      pm: pmText(val, Math.max(1, digitsOfTotal(val))),
+      err: sdOf(val) > 0 ? rangeText(val, digitsOfTotal(val)) : '',
       bar: bar && {
         status: bar.status, dummy: !!bar.dummy, minAt: finite(bar.minAt), maxAt: finite(bar.maxAt), fill: finite(bar.fill),
         end: finite(fillEnd(bar)), pieces: fillPieces(bar), mean: hasMean(bar),
@@ -1325,8 +1325,8 @@ export async function graphsReadout(query, day) {
     const avg = sc.avgOf(day)
     const range = data.targets[day]?.[row.key]
     const bar = v && targetBar(v, range, sc.pos)
-    const value = (x, cls) => [{ t: `${x.estimated ? '~' : ''}${fmt(x.value, 0)}`, b: true, c: cls }, { t: ` ${row.unit} ${pmText(x)}` },
-      ...(sdOf(x) > 0 ? [{ t: ` (${rangeText(x)})`, c: 'range', small: true }] : [])]
+    const value = (x, cls) => [{ t: `${x.estimated ? '~' : ''}${fmt(x.value, digitsOfTotal(x))}`, b: true, c: cls }, { t: ` ${row.unit} ${pmText(x, Math.max(1, digitsOfTotal(x)))}` },
+      ...(sdOf(x) > 0 ? [{ t: ` (${rangeText(x, digitsOfTotal(x))})`, c: 'range', small: true }] : [])]
     out[row.key] = {
       line1: [head, ...(v ? value(v, row.cls || null) : [{ t: t('no consumptions'), m: true }]),
         ...(range && (Number.isFinite(range.min) || Number.isFinite(range.max))

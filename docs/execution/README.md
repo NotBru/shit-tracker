@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-09 | [Small amounts keep their decimals (graphs, dashboard bars, target labels)](2026-12-09-small-amounts-decimals.md) | accepted |
 | 2026-12-09 | [Money's password over Export and Import; Android 0.2.19 (password, in / out, green)](2026-12-09-money-password-0.2.19.md) | accepted |
 | 2026-12-09 | [Money: in and out apart, green balances, a password before Money shows](2026-12-09-money-todos.md) | accepted |
 | 2026-12-09 | [Android 0.2.18: the exercise dashboard, Money (buckets, sheets, shared buckets, people)](2026-12-09-android-port-0.2.18.md) | accepted |

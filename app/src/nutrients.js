@@ -130,13 +130,24 @@ export function fmt(x, digits = 1) {
   return x.toFixed(Math.abs(x) >= 100 ? 0 : digits).replace(/\.0+$/, '')
 }
 
-/** "1800–2200", "≥ 120" or "≤ 2300" for a target range. */
+/**
+ * Decimals for showing amounts up to `x` (the largest on show): none from 10 up, one from 1, two below, so a small
+ * amount (0.25 g of creatine, a target of 1.5 g of salt) isn't rounded to 0 or 1.
+ */
+export const digitsFor = (x) => (!(Math.abs(x) < 10) ? 0 : Math.abs(x) >= 1 ? 1 : 2)
+
+/** "1800–2200", "≥ 120" or "≤ 2300" for a target range; "0.25–0.5" for a small one (digitsFor). */
 export function rangeLabel({ min, max } = {}) {
   const hasMin = Number.isFinite(min)
   const hasMax = Number.isFinite(max)
-  if (hasMin && hasMax) return `${fmt(min, 0)}–${fmt(max, 0)}`
-  return hasMin ? `≥ ${fmt(min, 0)}` : `≤ ${fmt(max, 0)}`
+  const d = digitsFor(Math.max(hasMin ? Math.abs(min) : 0, hasMax ? Math.abs(max) : 0))
+  const f = (x) => fmt(x, d).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') // a target as typed: 0.5, not 0.50
+  if (hasMin && hasMax) return `${f(min)}–${f(max)}`
+  return hasMin ? `≥ ${f(min)}` : `≤ ${f(max)}`
 }
+
+/** Decimals for a nutrient total `n` ({value, v, s}) on show with its interval: digitsFor its high end. */
+export const digitsOfTotal = (n) => digitsFor(Math.max(Math.abs(n.value), Math.abs(bounds(n)[1])))
 
 /** A nutrient's interval around its value, "±12" or, when lopsided, "−10 +14" (stats.js bounds). */
 export function pmText(n, digits = 1) {

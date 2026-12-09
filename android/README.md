@@ -52,7 +52,10 @@ listed are the web app's screens.
 
 ## Next port
 
-Ported up to 0.2.19. Since (web): nothing yet.
+Ported up to 0.2.19. Since (web):
+
+- Small amounts keep their decimals (core.js `home`, `graphsReadout`, `rangeLabel`): comes with the rebuild, no
+  Kotlin change.
 
 ## Build, install, update
 
