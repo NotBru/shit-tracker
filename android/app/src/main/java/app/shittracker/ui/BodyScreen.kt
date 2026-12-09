@@ -58,14 +58,14 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-// Body measurements, native: a port of app/src/screens/Body.jsx (data: core.js body; saving: app/src/forms.js).
+// Body, native: a port of app/src/screens/Body.jsx (data: core.js body; saving: app/src/forms.js).
 
 @Composable
 fun BodyScreen(view: BodyView?, core: Core, editing: JsonObject?, onEdit: (JsonObject?) -> Unit) {
     var ask by remember { mutableStateOf<Asking?>(null) }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
-        ScreenFrame(tr("Body measurements"), view?.user, onBack = core::back) {
+        ScreenFrame(tr("Body"), view?.user, onBack = core::back) {
             if (view == null) return@ScreenFrame
             BodySummary(view.weeks, view.maint, Modifier.padding(bottom = 4.dp))
             AddRow(tr("+ add measurements"), { onEdit(newBodyEntry(view)) })

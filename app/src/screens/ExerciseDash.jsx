@@ -12,7 +12,7 @@ import { t } from '../i18n'
 // done first: its last session against the one before by each attribute's average and max, and its trend (folded at
 // first): one attribute's average and max per session, over a span picked on a slider (Time graphs' stops).
 
-const DEFAULT_STOP = SLIDER_STOPS.findIndex((s) => s.months === 3)
+export const DEFAULT_STOP = SLIDER_STOPS.findIndex((s) => s.months === 3)
 
 export default function ExerciseDash() {
   const data = useLiveQuery(async () => {
@@ -28,9 +28,9 @@ export default function ExerciseDash() {
   )
 }
 
-const signed = (x) => `${x > 0 ? '+' : x < 0 ? '−' : '±'}${fmt(Math.abs(x), 2)}`
+export const signed = (x) => `${x > 0 ? '+' : x < 0 ? '−' : '±'}${fmt(Math.abs(x), 2)}`
 /** "Pull day · 12-08", or "Mon 2026-12-08" for a day's sets outside sessions. */
-const when = (s) => (s.name ? `${s.name} · ${toLocalInput(new Date(s.start)).slice(5, 10)}` : prettyDay(s.day))
+export const when = (s) => (s.name ? `${s.name} · ${toLocalInput(new Date(s.start)).slice(5, 10)}` : prettyDay(s.day))
 
 function ExerciseCard({ e, dayStart }) {
   const [open, setOpen] = useState(false)

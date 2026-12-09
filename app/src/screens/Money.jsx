@@ -4,7 +4,7 @@ import { db, getCurrentUser, itemLabel } from '../db'
 import { loadContext } from '../calc'
 import {
   addEntry, addGift, addPayment, addPerson, addTransfer, askToDelete, bucketForm, cancelEntry, confirmPayment, deleteAsks,
-  live, loadBucket, loadBuckets, memberIds, money, parseAmount, removeBucket, removePerson, saveBucket, setArchived,
+  live, loadBucket, loadBuckets, memberIds, money, parseAmount, typedNumber, removeBucket, removePerson, saveBucket, setArchived,
   settlement, shownBalances, signedMoney, standings, unitPrice,
 } from '../money'
 import { isShared, myPersonLink, syncShared, waiting } from '../moneyShare'
@@ -199,6 +199,12 @@ export function receivedAmount(form) {
   return form.priceOf === 'in' ? out / p : out * p
 }
 
+/** The move form with its price the other way round ("1 USD = 1200 ARS" -> "1 ARS = 0.000833333 USD"). */
+export function swappedPrice(form) {
+  const p = parseAmount(form.price)
+  return { priceOf: form.priceOf === 'in' ? 'out' : 'in', price: p > 0 ? typedNumber(1 / p) : form.price }
+}
+
 /** Moving money from one bucket to another, maybe changing currency: both amounts, or one and a price. */
 export function TransferSheet({ onClose }) {
   const buckets = useBuckets()
@@ -254,7 +260,7 @@ export function TransferSheet({ onClose }) {
                 <input inputMode="decimal" value={form.price} aria-label={t('Price')} onChange={(e) => set({ price: e.target.value })} />
                 <span>{otherOf}</span>
                 <button className="icon" aria-label={t('Swap the price')} title={t('Swap the price')}
-                  onClick={() => { const p = parseAmount(form.price); set({ priceOf: form.priceOf === 'in' ? 'out' : 'in', price: p > 0 ? money(1 / p) : form.price }) }}>⇄</button>
+                  onClick={() => set(swappedPrice(form))}>⇄</button>
               </div>
             )}
           </>
@@ -280,7 +286,7 @@ const EditIcon = () => (
 )
 
 /** Payments not confirmed yet (nor taken back). */
-const pendingPayments = (entries) => {
+export const pendingPayments = (entries) => {
   const list = live(entries)
   const confirmed = new Set(list.filter((e) => e.kind === 'confirm').map((e) => e.of))
   return list.filter((e) => e.kind === 'pay' && !confirmed.has(e.id))
@@ -380,38 +386,52 @@ function Settle({ settle, pending, bucketId, me, name }) {
   )
 }
 
-function HistoryRow({ e, history, name }) {
-  const cancelled = e.cancelledBy
+/**
+ * A history entry as shown: {delta: {text, cls (pos | neg | '')}, what, price, meta (when · who · cancelled),
+ * cancelled, cancelling, canCancel}. `name`: a person's name by id.
+ */
+export function historyLine(e, history, name) {
+  const cancelled = !!e.cancelledBy
   const target = e.cancels && history.find((x) => x.id === e.cancels)
   const price = unitPrice(e)
   const describe = (x) => (x.kind ? markText(x, name) : `${signedMoney(x.amount, x.currency)} ${when(x.datetime)}`)
-  const what = e.kind ? markText(e, name) : [
+  const what = e.cancels ? t('Cancels {what}', { what: target ? describe(target) : t('an entry') }) : e.kind ? markText(e, name) : [
     e.transfer && (e.amount < 0 ? t('to {name}', { name: e.transfer.counterpart ?? t('another bucket') }) : t('from {name}', { name: e.transfer.counterpart ?? t('another bucket') })),
     e.product && `${e.product.label}${e.product.amount ? ` · ${money(e.product.amount)} ${e.product.unit}` : ''}`,
     e.pooled && t('given to the bucket'),
     e.note,
   ].filter(Boolean).join(' · ')
+  const delta = e.kind ? { text: e.value ? `${money(e.value)} ${e.currency}` : '·', cls: '' }
+    : e.cancels && target?.kind ? { text: '·', cls: '' }
+      : { text: signedMoney(e.amount, e.currency), cls: e.amount < 0 ? 'neg' : 'pos' }
+  return {
+    delta, what, price: price && `${money(price.price)} ${price.currency}/${price.per}`,
+    meta: `${when(e.datetime)}${e.by ? ` · ${name(e.by)}` : ''}${cancelled ? ` · ${t('cancelled')}` : ''}`,
+    cancelled, cancelling: !!e.cancels, canCancel: !e.cancels && !cancelled,
+  }
+}
+
+function HistoryRow({ e, history, name }) {
+  const l = historyLine(e, history, name)
   return (
-    <li className={`money-entry${cancelled ? ' cancelled' : ''}${e.cancels ? ' cancelling' : ''}`}>
+    <li className={`money-entry${l.cancelled ? ' cancelled' : ''}${l.cancelling ? ' cancelling' : ''}`}>
       <div className="money-entry-main">
-        {e.kind
-          ? <span className="money-delta">{e.value ? `${money(e.value)} ${e.currency}` : '·'}</span>
-          : !e.cancels || !target?.kind ? <span className={`money-delta ${e.amount < 0 ? 'neg' : 'pos'}`}>{signedMoney(e.amount, e.currency)}</span> : <span className="money-delta">·</span>}
+        <span className={`money-delta ${l.delta.cls}`}>{l.delta.text}</span>
         <span className="money-what">
-          {e.cancels ? t('Cancels {what}', { what: target ? describe(target) : t('an entry') }) : what}
-          {price && <small className="muted"> · {money(price.price)} {price.currency}/{price.per}</small>}
+          {l.what}
+          {l.price && <small className="muted"> · {l.price}</small>}
         </span>
-        {!e.cancels && !cancelled && (
+        {l.canCancel && (
           <button className="icon trash" aria-label={t('Cancel this entry')} title={t('Cancel this entry')} onClick={() => cancelEntry(e)}>✕</button>
         )}
       </div>
-      <span className="muted small">{when(e.datetime)}{e.by && ` · ${name(e.by)}`}{cancelled && ` · ${t('cancelled')}`}</span>
+      <span className="muted small">{l.meta}</span>
     </li>
   )
 }
 
 /** What an entry with no amount says: a gift, a payment (and whether it's confirmed), a confirmation, a deletion request. */
-function markText(e, name) {
+export function markText(e, name) {
   if (e.kind === 'give') return [t('{name} gave it to the bucket', { name: name(e.by) }), e.note].filter(Boolean).join(' · ')
   if (e.kind === 'pay') return `${t('{from} paid {to}', { from: name(e.by), to: name(e.to) })}${e.confirmedBy ? '' : ` · ${t('not confirmed yet')}`}`
   if (e.kind === 'confirm') return t('{name} confirmed the payment', { name: name(e.by) })
@@ -529,6 +549,13 @@ function BucketEditor({ bucket, user, asked, onClose }) {
 
 // --- People ------------------------------------------------------------------------
 
+/** A person from what's pasted (their link, or their key) and a name typed (else the link's): {key, name}. */
+export function personFrom(text, typed = '') {
+  const m = text.trim().match(/[?&]key=([A-Za-z0-9_-]{43})(?:&name=([^&]*))?/)
+  if (!m) return { key: text.trim(), name: typed }
+  return { key: m[1], name: typed.trim() || (m[2] ? decodeURIComponent(m[2]) : '') }
+}
+
 /** Whom the user shares buckets with (their keys, added by hand), and the user's own key for others to add. */
 export function People() {
   const user = useLiveQuery(getCurrentUser)
@@ -541,13 +568,7 @@ export function People() {
   useSharedSync(!!people?.length)
   if (!user || !people) return null
   async function add() {
-    const text = form.link.trim()
-    let key = text, name = form.name
-    const m = text.match(/[?&]key=([A-Za-z0-9_-]{43})(?:&name=([^&]*))?/)
-    if (m) {
-      key = m[1]
-      if (!name.trim() && m[2]) name = decodeURIComponent(m[2])
-    }
+    const { key, name } = personFrom(form.link, form.name)
     const problem = await addPerson(user.id, key, name)
     if (problem) return alert(problem.alert)
     setForm({ link: '', name: '' })

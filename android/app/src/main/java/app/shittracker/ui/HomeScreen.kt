@@ -115,6 +115,8 @@ interface HomeActions {
     fun nextLanguage() {}
     /** Shows another tracker (core.js setTracker). */
     fun setTracker(key: String) {}
+    /** The web app's core, for trackers whose homescreen asks it more (the exercise trend, money's sheets). */
+    val core: app.shittracker.Core? get() = null
 }
 
 /** A picked file for Import databases. */
@@ -135,11 +137,11 @@ fun HomeScreen(
         TopRow(view, sync, actions)
         when (view?.tracker ?: "food") {
             "food" -> FoodHome(view, actions)
-            // Body measurements: the 7-day averages and maintenance; + adds measurements, ✎ lists them.
+            // Body: the 7-day averages and maintenance; + adds measurements, ✎ lists them.
             "body" -> TrackerHome(Act({ actions.go("/body?new") }), Act({ actions.go("/body") })) {
                 view?.body?.let { BodySummary(it.weeks, it.maint, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) }
             }
-            // Exercise: no dashboard yet; + and ✎ list its sets, targets, temp notes, exercises and sessions.
+            // Exercise: its dashboard (ExerciseDash.kt); + and ✎ list its sets, targets, temp notes, exercises and sessions.
             "exercise" -> {
                 fun list(add: Boolean) = Act(list = listOf(
                     tr("Sets") to { actions.go(if (add) "/sets?new" else "/sets") },
@@ -148,7 +150,19 @@ fun HomeScreen(
                     tr("Exercises") to { actions.go(if (add) "/exercises?new" else "/exercises") },
                     tr("Sessions") to { actions.go(if (add) "/sessions?new" else "/sessions") },
                 ))
-                TrackerHome(list(true), list(false)) { Soon(tr("No dashboard yet.")) }
+                TrackerHome(list(true), list(false)) { ExerciseDash(view?.exercise, actions.core) }
+            }
+            // Money: its buckets (MoneyScreens.kt); +/− puts money in or takes it out, ⇄ moves it between buckets.
+            "money" -> {
+                var sheet by remember { mutableStateOf<String?>(null) }
+                TrackerHome(Act({ sheet = "entry" }), Act({ sheet = "move" }), icons = listOf(tr("Money in or out") to plusMinusIcon, tr("Move money") to moveIcon)) {
+                    MoneyHome(view?.money, actions.core, actions::go)
+                }
+                val core = actions.core
+                if (core != null) when (sheet) {
+                    "entry" -> EntrySheet(core, null) { sheet = null }
+                    "move" -> MoveSheet(core) { sheet = null }
+                }
             }
             else -> Soon(tr("Not built yet."))
         }
@@ -191,10 +205,10 @@ private fun ColumnScope.FoodHome(view: HomeView?, actions: HomeActions) {
 
 /** Another tracker's homescreen: what it shows, and its add and modify buttons at the bottom right. */
 @Composable
-private fun ColumnScope.TrackerHome(add: Act, modify: Act, content: @Composable () -> Unit) {
+private fun ColumnScope.TrackerHome(add: Act, modify: Act, icons: List<Pair<String, Path>>? = null, content: @Composable () -> Unit) {
     Box(Modifier.weight(1f).fillMaxWidth()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { content() }
-        ActionBar(add, modify, Modifier.align(Alignment.BottomEnd))
+        ActionBar(add, modify, Modifier.align(Alignment.BottomEnd), icons)
     }
 }
 
@@ -204,6 +218,9 @@ private class Act(val run: (() -> Unit)? = null, val list: List<Pair<String, () 
 private val plusIcon = svgPath("M12 5v14M5 12h14")
 private val pencilIcon = svgPath("M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4")
 private val chartIcon = svgPath("M4 4v16h16M8 16v-4M12 16V8M16 16v-6")
+// Money's: + over − (in or out); ← over → (a move between buckets).
+private val plusMinusIcon = svgPath("M12 3.5v8M8 7.5h8M8 18h8")
+private val moveIcon = svgPath("M19 8H5m3.5-3.5L5 8l3.5 3.5M5 16h14m-3.5-3.5L19 16l-3.5 3.5")
 private val databaseIcon = svgPath("M5 6a7 2.8 0 1 0 14 0a7 2.8 0 1 0 -14 0M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8")
 
 @Composable
@@ -219,7 +236,7 @@ private fun Icon24(path: Path, color: Color, size: androidx.compose.ui.unit.Dp, 
  * at a time.
  */
 @Composable
-private fun ActionBar(add: Act, modify: Act, modifier: Modifier = Modifier) {
+private fun ActionBar(add: Act, modify: Act, modifier: Modifier = Modifier, icons: List<Pair<String, Path>>? = null) {
     var group by remember { mutableStateOf(openGroup) }
     fun press(g: String, a: Act) {
         a.run?.let { return it() }
@@ -236,7 +253,9 @@ private fun ActionBar(add: Act, modify: Act, modifier: Modifier = Modifier) {
             for ((label, action) in open.list) PillButton(label, action, Modifier.fillMaxWidth(), bg = C.mustard, fg = C.onAccent, padding = PaddingValues(14.dp), fontSize = 17.sp)
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((g, label, icon) in listOf(Triple("add", tr("Add"), plusIcon), Triple("modify", tr("Modify"), pencilIcon))) {
+            val shown = icons ?: listOf(tr("Add") to plusIcon, tr("Modify") to pencilIcon)
+            for ((g, labelIcon) in listOf("add", "modify").zip(shown)) {
+                val (label, icon) = labelIcon
                 val on = open != null && group == g
                 Box(
                     Modifier.size(52.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(if (on) C.mustard else C.panel)

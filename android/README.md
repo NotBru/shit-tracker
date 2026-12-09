@@ -12,7 +12,7 @@ Design: `../docs/instructions/design.md` · Decisions: `../docs/execution/2026-1
 
 | Route | Screen | Ports (layout) | Its data (shared with the web) |
 |-------|--------|----------------|--------------------------------|
-| `/` | `ui/HomeScreen.kt` | `app/src/screens/Home.jsx` (food, body and exercise homes; `ui/BodyScreen.kt` `BodySummary`) | `app/src/dashboard.js`, `app/src/pie.js`, `app/src/native/core.js` `home`, `setTracker`, `pieScene`, `pieReadout` |
+| `/` | `ui/HomeScreen.kt` | `app/src/screens/Home.jsx` (food, body, exercise and money homes; `ui/BodyScreen.kt` `BodySummary`; `ui/ExerciseDash.kt`: `ExerciseDash.jsx`; `ui/MoneyScreens.kt` `MoneyHome`, `EntrySheet`, `MoveSheet`: `Money.jsx`) | `app/src/dashboard.js`, `app/src/pie.js`, `app/src/exerciseDash.js`, `app/src/money.js`, `app/src/native/core.js` `home`, `setTracker`, `pieScene`, `pieReadout`, `exerciseTrend`, `moneySync`, `moneySheets`, `saveMoneyEntry`, `movePreview`, `moveSwap`, `saveMove` |
 | `/consumptions` | `ui/ConsumptionsScreen.kt` | `app/src/screens/Consumptions.jsx` | `app/src/consumptionForm.js`, core.js `consumptions`, `consumptionEditor` |
 | `/foods` | `ui/FoodsScreen.kt` `FoodsScreen` | `app/src/screens/Foods.jsx` FoodList | `search.js foodListMatches`, core.js `foods` |
 | `/foods/external` | `ui/ExternalScreen.kt` | `app/src/screens/External.jsx`, `ScanSheet.jsx` | `app/src/external.js`, core.js `offSearch`, `offPick`; the scanner: zxing-android-embedded |
@@ -29,6 +29,8 @@ Design: `../docs/instructions/design.md` · Decisions: `../docs/execution/2026-1
 | `/graphs` | `ui/GraphsScreen.kt` | `app/src/screens/Graphs.jsx` | `app/src/graphs.js`, core.js `graphs`, `graphsReadout` |
 | `/breakdown/:nutrient` | `ui/BreakdownScreen.kt` | `app/src/screens/Breakdown.jsx` | `app/src/breakdown.js`, core.js `breakdown`, `breakdownGroup`, `renameGroup`, `ungroup` |
 | `/explore/:nutrient` | `ui/ExploreScreen.kt` | `app/src/screens/Explore.jsx` | `app/src/explore.js`, core.js `explore`, `exploreFind`, `explorePicked` |
+| `/bucket/:id` | `ui/MoneyScreens.kt` `BucketScreen`, `BucketEditorSheet` | `app/src/screens/Money.jsx` Bucket, BucketEditor, GiftSheet | `app/src/money.js`, `app/src/moneyShare.js`, core.js `bucketScreen`, `bucketPay`, `bucketConfirm`, `bucketCancel`, `bucketGift`, `bucketEditor`, `saveBucketForm`, `bucketArchive`, `bucketDelete` |
+| `/people`, `/person` | `ui/MoneyScreens.kt` `PeopleScreen`, `PersonScreen` | `app/src/screens/Money.jsx` People, PersonLink | `app/src/moneyShare.js`, core.js `moneyPeople`, `addPersonFrom`, `dropPerson`, `personIntro` |
 | `/consumptions/:id` | `ui/ConsumptionInfoScreen.kt` | `app/src/screens/ConsumptionInfo.jsx` (+ `EnergyChart.jsx`, `FoodInfo.jsx` NutrientTable, `LabelSheet.jsx`) | `app/src/energy.js`, `app/src/label.js`, core.js `consumptionInfo`, `labelSheet`, `labelImage` |
 
 Shared controls (top bar, sheets, food picker, …): `ui/Kit.kt`; info parts (donut, tables): `ui/Info.kt`. Routes not
@@ -50,13 +52,7 @@ listed are the web app's screens.
 
 ## Next port
 
-Ported up to 0.2.17. Since (web):
-- Trackers: "Body" (was Body measurements); Prices and Debts gone (core.js `trackers` already follows).
-- Exercise dashboard (screens/ExerciseDash.jsx, exerciseDash.js): the homescreen's exercise tab.
-- Money (screens/Money.jsx, money.js, moneyShare.js): buckets, +/− and move sheets, the bucket screen; the homescreen's
-  money tab (now "Not built yet." there). Shared buckets: people (db v22 `people`, format 12; People you share with,
-  `#/person` links), each person's X25519 key, channels, the secret from everyone's shares; what's whose, who owes
-  whom, payments and their confirmation, giving to the bucket, archiving, deleting by agreement.
+Nothing yet (ported up to 0.2.18).
 
 ## Build, install, update
 

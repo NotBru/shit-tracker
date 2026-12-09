@@ -40,6 +40,15 @@ export function parseAmount(text) {
   return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN
 }
 
+/**
+ * A number as typed back into an amount box: 6 significant digits, a dot for decimals, and never exactly three
+ * decimals (parseAmount would read "2.125" as thousands: it becomes "2.1250").
+ */
+export function typedNumber(x) {
+  const s = String(+x.toPrecision(6))
+  return /\.\d{3}$/.test(s) ? `${s}0` : s
+}
+
 /** "1.500,5" (Spanish) or "1,500.5": up to two decimals. */
 export const money = (x) => new Intl.NumberFormat(getLang() === 'es' ? 'es-AR' : 'en-US', { maximumFractionDigits: 2 }).format(x)
 /** "+1.500 ARS", "−20 USD". */
@@ -135,9 +144,9 @@ export async function saveBucket(bucket, form) {
   return { id }
 }
 
-/** Deletes a bucket of no one else's here, and its history, once confirmed. Whether it did. */
-export async function removeBucket(bucket) {
-  if (!confirm(t('Delete “{name}” and its history?', { name: bucket.name }))) return false
+/** Deletes a bucket of no one else's here, and its history, once `question` is confirmed (null: no question). Whether it did. */
+export async function removeBucket(bucket, question = t('Delete “{name}” and its history?', { name: bucket.name })) {
+  if (question && !confirm(question)) return false
   await db.transaction('rw', db.buckets, db.money, async () => {
     await db.money.where('[bucketId+datetime]').between([bucket.id, Dexie.minKey], [bucket.id, Dexie.maxKey]).delete()
     await db.buckets.delete(bucket.id)
@@ -352,9 +361,9 @@ export async function addPerson(userId, key, name) {
   return null
 }
 
-/** Takes someone off the user's people, once confirmed: nothing more is shared with them (buckets already are). */
-export async function removePerson(person) {
-  if (!confirm(t('Take {name} off your people? Buckets already shared with them stay shared.', { name: person.name }))) return false
+/** Takes someone off the user's people, once `question` is confirmed (null: none): nothing more is shared with them (buckets already are). */
+export async function removePerson(person, question = t('Take {name} off your people? Buckets already shared with them stay shared.', { name: person.name })) {
+  if (question && !confirm(question)) return false
   await db.people.delete(person.id)
   return true
 }

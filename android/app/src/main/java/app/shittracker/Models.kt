@@ -39,6 +39,10 @@ data class HomeView(
     val addConsumption: String = "/consumptions?new",
     /** The energy pie, when on (Config); its picture comes from core.js pieScene. */
     val pie: PieRef? = null,
+    /** The exercise tracker's dashboard (ExerciseDash.jsx). */
+    val exercise: ExerciseDashView? = null,
+    /** The money tracker's buckets (Money.jsx BucketList). */
+    val money: MoneyHomeView? = null,
 )
 
 /** A tracker of the homescreen's dropdown, named in the app's language. */
@@ -739,3 +743,129 @@ data class ExTargetEditorView(
     val exercises: List<SelectOption>,
     val windows: List<SelectOption>,
 )
+
+// --- Exercise dashboard (core.js home's `exercise`, exerciseTrend) ---
+
+@Serializable
+data class ExerciseDashView(val empty: String? = null, val cards: List<ExCard> = emptyList())
+
+/** An exercise's card: its last two sessions compared per attribute (avg, max: prev → last, the change). */
+@Serializable
+data class ExCard(
+    val id: String,
+    val label: String,
+    val `when`: String,
+    val rows: List<ExRow> = emptyList(),
+    val charted: List<SelectOption> = emptyList(),
+    val preferred: String? = null,
+    val stop: Int = 0,
+)
+
+@Serializable data class ExRow(val label: String, val unit: String = "", val cells: List<ExCell>)
+@Serializable data class ExCell(val prev: String, val last: String, val diff: String? = null)
+
+/** A trend: points and ticks at 0–1 across and up the chart. */
+@Serializable
+data class ExTrend(
+    val stops: Int,
+    val stop: Int,
+    val span: String,
+    val start: String,
+    val end: String,
+    val points: List<ExPoint> = emptyList(),
+    val ticks: List<ExTick> = emptyList(),
+    val empty: String? = null,
+)
+
+@Serializable data class ExPoint(val x: Double, val avg: Double, val max: Double)
+@Serializable data class ExTick(val y: Double, val text: String)
+
+// --- Money (core.js moneyHome, moneySheets, bucketScreen, bucketEditor, moneyPeople) ---
+
+@Serializable
+data class MoneyHomeView(val buckets: List<BucketCard> = emptyList(), val archived: List<BucketCard> = emptyList())
+
+@Serializable
+data class BucketCard(val id: String, val name: String, val shared: Boolean = false, val balances: List<MoneyAmount> = emptyList())
+
+@Serializable data class MoneyAmount(val amount: String, val currency: String, val neg: Boolean = false)
+
+/** The +/− and move sheets: the user's buckets, currencies known, each sheet's new form (kept as core.js made it). */
+@Serializable
+data class MoneySheets(val buckets: List<SheetBucket>, val currencies: List<String> = emptyList(), val entry: JsonObject, val move: JsonObject)
+
+@Serializable
+data class SheetBucket(val id: String, val name: String, val currencies: List<String> = emptyList(), val several: Boolean = false)
+
+@Serializable
+data class MovePreview(val exchange: Boolean, val received: String, val unitOf: String = "", val otherOf: String = "")
+
+@Serializable
+data class BucketView(
+    val id: String,
+    /** No such bucket here (deleted, or gone for everyone). */
+    val missing: String? = null,
+    val title: String = "",
+    val subtitle: String = "",
+    val shared: Boolean = false,
+    val several: Boolean = false,
+    val balances: List<MoneyAmount> = emptyList(),
+    val people: List<BucketPerson> = emptyList(),
+    val waiting: String? = null,
+    val asks: String? = null,
+    val settle: List<SettleRow> = emptyList(),
+    val pending: List<PendingRow> = emptyList(),
+    val even: String? = null,
+    val history: List<HistoryLine> = emptyList(),
+    val currencies: List<String> = emptyList(),
+)
+
+@Serializable data class BucketPerson(val name: String, val text: String)
+
+@Serializable
+data class SettleRow(val text: String, val amount: String, val mine: Boolean = false, val pay: JsonObject, val question: String)
+
+@Serializable
+data class PendingRow(val id: String, val text: String, val amount: String, val waiting: String? = null, val canConfirm: Boolean = false)
+
+@Serializable
+data class HistoryLine(
+    val id: String,
+    val delta: MoneyDelta,
+    val what: String = "",
+    val price: String? = null,
+    val meta: String = "",
+    val cancelled: Boolean = false,
+    val cancelling: Boolean = false,
+    val canCancel: Boolean = false,
+)
+
+@Serializable data class MoneyDelta(val text: String, val cls: String = "")
+
+@Serializable
+data class BucketEditorView(
+    val isNew: Boolean,
+    val title: String,
+    val form: JsonObject,
+    val users: List<IdName> = emptyList(),
+    val people: List<EditorPerson> = emptyList(),
+    val others: List<String> = emptyList(),
+    val note: String = "",
+    val archived: Boolean = false,
+    val shared: Boolean = false,
+    val asked: Boolean = false,
+    val deleteLabel: String = "",
+    val deleteQuestion: String? = null,
+)
+
+@Serializable data class IdName(val id: String, val name: String)
+@Serializable data class EditorPerson(val key: String, val name: String, val locked: Boolean = false)
+
+@Serializable data class DeleteReply(val gone: Boolean = false)
+
+@Serializable
+data class PeopleView(val user: String, val list: List<PersonRow> = emptyList(), val mine: PersonLinkQr? = null, val noBackup: String? = null)
+
+@Serializable data class PersonRow(val id: String, val name: String, val short: String, val question: String)
+@Serializable data class PersonLinkQr(val link: String, val qr: List<String>)
+@Serializable data class PersonIntro(val text: String)

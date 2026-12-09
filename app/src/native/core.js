@@ -36,6 +36,11 @@ import { differingFields } from '../sync'
 import qrcode from 'qrcode-generator'
 import { TABLE_NAMES, rowLabel, shownValue, statusText } from '../screens/Backup'
 import ES from '../es'
+import * as mo from '../money'
+import * as ms from '../moneyShare'
+import { historyLine, pendingPayments, personFrom, receivedAmount, swappedPrice } from '../screens/Money'
+import { loadExerciseDash } from '../exerciseDash'
+import { DEFAULT_STOP, signed as signedDiff, when as sessionWhen } from '../screens/ExerciseDash'
 import { LANGS, getLang, plural, setLang, t } from '../i18n'
 
 // Texts are the web screens' own, through i18n.js t() with the same English keys, so es.js translates both.
@@ -63,6 +68,8 @@ export async function home(query = {}) {
     const { weeks, maint } = await forms.loadBody(today(config.dayStart))
     return { ...top, body: bodySummary(weeks, maint) }
   }
+  if (tracker === 'exercise') return { ...top, exercise: await exerciseHome(config) }
+  if (tracker === 'money') return { ...top, money: await moneyHome() }
   if (tracker !== 'food') return top
   const day = today(config.dayStart)
   const win = WINDOWS.includes(query.win) ? query.win : WINDOWS[0]
@@ -1365,11 +1372,16 @@ export async function backupConflicts() {
   })
 }
 
-/** The secret, its link and the link's QR code (rows of "1" dark, "0" light; the quiet zone left to the drawing). */
+/** The secret, its link and the link's QR code (qrRows). */
 export function backupSecret() {
   const s = getState()
   if (!s) return null
   const link = bk.backupLink(s.secret)
+  return { secret: s.secret, link, qr: qrRows(link) }
+}
+
+/** A text's QR code: rows of "1" dark, "0" light (the quiet zone left to the drawing). */
+function qrRows(link) {
   const qr = qrcode(0, 'M')
   qr.addData(link)
   qr.make()
@@ -1380,7 +1392,7 @@ export function backupSecret() {
     for (let c = 0; c < n; c++) row += qr.isDark(r, c) ? '1' : '0'
     rows.push(row)
   }
-  return { secret: s.secret, link, qr: rows }
+  return rows
 }
 
 export const backupStart = (invite) => backupAct(() => bk.start(invite))
@@ -1430,4 +1442,278 @@ export async function nextLanguage() {
   const next = LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length]
   setLang(next)
   await setLanguageRow(next)
+}
+
+// --- Exercise dashboard (screens/ExerciseDash.jsx) ---------------------------------------------------------------
+
+let dashLast = null // the last dashboard's exercises, for their trends (exerciseTrend)
+
+/** The exercise tracker's homescreen: a card per exercise done in the last 30 days, the most recent first. */
+async function exerciseHome(config) {
+  const list = await loadExerciseDash((await getCurrentUser()).id, config)
+  dashLast = { list, dayStart: config.dayStart }
+  if (!list.length) return { empty: t('No exercise in the last 30 days.'), cards: [] }
+  return {
+    empty: null,
+    cards: list.map((e) => {
+      const { last, prev } = e
+      const charted = e.attributes.filter((a) => e.sessions.some((x) => x.stats[a.key]))
+      const preferred = [...charted].reverse().find((a) => e.exercise?.formulas.some((f) => f.key === a.key)) ?? charted[0]
+      return {
+        id: e.exerciseId, label: e.label,
+        when: prev === last ? sessionWhen(last) : `${sessionWhen(prev)} → ${sessionWhen(last)}`,
+        rows: e.attributes.filter((a) => last.stats[a.key] || prev.stats[a.key]).map((a) => ({
+          label: a.label, unit: a.unit ?? '',
+          cells: ['avg', 'max'].map((k) => {
+            const p = prev.stats[a.key]?.[k], l = last.stats[a.key]?.[k]
+            return { prev: fmt(p, 2), last: fmt(l, 2), diff: Number.isFinite(p) && Number.isFinite(l) ? signedDiff(l - p) : null }
+          }),
+        })),
+        charted: charted.map((a) => ({ value: a.key, label: `${a.label}${a.unit ? ` (${a.unit})` : ''}` })),
+        preferred: preferred?.key ?? null,
+        stop: DEFAULT_STOP,
+      }
+    }),
+  }
+}
+
+/**
+ * An exercise's trend (ExerciseDash.jsx Trend, TrendChart): attribute `key`'s average and max per session over the
+ * span of slider stop `stop`. Points and ticks at 0–1 across and up the chart.
+ */
+export function exerciseTrend(exerciseId, key, stop) {
+  const e = dashLast?.list.find((x) => x.exerciseId === exerciseId)
+  if (!e) return null
+  const i = Math.max(0, Math.min(gr.SLIDER_STOPS.length - 1, Number(stop) || 0))
+  const days = gr.stopDays(gr.SLIDER_STOPS[i], today(dashLast.dayStart))
+  const end = Date.now(), start = end - days * 864e5
+  const points = e.sessions.filter((x) => x.stats[key] && Date.parse(x.start) >= start)
+    .map((x) => ({ x: Date.parse(x.start), avg: x.stats[key].avg, max: x.stats[key].max }))
+  const day = (ms) => toLocalInput(new Date(ms)).slice(5, 10)
+  const out = { stops: gr.SLIDER_STOPS.length, stop: i, span: t(gr.SLIDER_STOPS[i].label), start: day(start), end: day(end), points: [], ticks: [] }
+  if (!points.length) return { ...out, empty: t('No session in this span.') }
+  const ys = points.flatMap((p) => [p.avg, p.max])
+  let lo = Math.min(...ys), hi = Math.max(...ys)
+  const pad = (hi - lo) * 0.1 || Math.abs(hi) * 0.1 || 1
+  lo -= pad; hi += pad
+  const Y = (y) => (y - lo) / (hi - lo)
+  return {
+    ...out, empty: null,
+    points: points.map((p) => ({ x: (p.x - start) / (end - start), avg: Y(p.avg), max: Y(p.max) })),
+    ticks: gr.ticks(lo, hi).list.map((v) => ({ y: Y(v), text: fmt(v, 2) })),
+  }
+}
+
+// --- Money (screens/Money.jsx) ----------------------------------------------------------------------------------
+
+const moneyCard = ({ bucket, entries }) => ({
+  id: bucket.id, name: bucket.name || '…', shared: ms.isShared(bucket),
+  balances: mo.shownBalances(bucket, entries).map(([c, v]) => ({ amount: mo.money(v), currency: c, neg: v < 0 })),
+})
+
+/** The money tracker's homescreen (Money.jsx BucketList): the user's buckets, the last used first; the archived ones. */
+async function moneyHome() {
+  const user = await getCurrentUser()
+  return {
+    buckets: (await mo.loadBuckets(user.id)).map(moneyCard),
+    archived: (await mo.loadBuckets(user.id, { archived: true })).map(moneyCard),
+  }
+}
+
+/** Syncs the shared buckets and channels now (moneyShare.js; the web screens do it every 20 s while open): errors. */
+export const moneySync = () => ms.syncShared()
+
+/**
+ * The +/− and move sheets (Money.jsx EntrySheet, TransferSheet): the user's buckets (the last used first), the
+ * currencies known, and each sheet's new form (`bucketId`: the bucket +/− starts on).
+ */
+export async function moneySheets(bucketId = null) {
+  const user = await getCurrentUser()
+  const list = (await mo.loadBuckets(user.id)).map((x) => x.bucket)
+  const known = new Set(list.flatMap((b) => b.currencies ?? []))
+  for (const e of await db.money.toArray()) if (e.currency) known.add(e.currency)
+  const b = list.find((x) => x.id === bucketId) ?? list[0]
+  const [from, to] = [list[0], list[1] ?? list[0]]
+  const now = toLocalInput(new Date())
+  return {
+    buckets: list.map((x) => ({ id: x.id, name: x.name, currencies: x.currencies ?? [], several: mo.memberIds(x).length > 1 })),
+    currencies: [...known],
+    entry: { bucketId: b?.id ?? '', sign: -1, amount: '', currency: b?.currencies?.[0] ?? '', datetime: now, note: '', product: null, pooled: false },
+    move: {
+      from: from?.id ?? '', to: to?.id ?? '', outAmount: '', outCurrency: from?.currencies?.[0] ?? '', inCurrency: from?.currencies?.[0] ?? '',
+      mode: 'price', inAmount: '', price: '', priceOf: 'in', datetime: now, note: '', pooled: false,
+    },
+  }
+}
+
+/** Saves a +/− form: {alert} (null: saved). A food bought comes as product {itemId, amount, unit}: labelled here. */
+export async function saveMoneyEntry(form) {
+  let product = form.product
+  if (product?.itemId) product = { ...product, label: itemLabel(await db.items.get(product.itemId)) }
+  return { alert: (await mo.addEntry({ ...form, product }))?.alert ?? null }
+}
+
+/** What a move form shows (TransferSheet): whether it changes currency, the amount it puts in, the price's currencies. */
+export function movePreview(form) {
+  const received = receivedAmount(form)
+  const [unitOf, otherOf] = form.priceOf === 'in' ? [form.inCurrency, form.outCurrency] : [form.outCurrency, form.inCurrency]
+  return {
+    exchange: !!(form.outCurrency && form.inCurrency && form.outCurrency !== form.inCurrency),
+    received: Number.isFinite(received) && received > 0 ? mo.money(received) : '–', unitOf, otherOf,
+  }
+}
+
+/** The move form with its price the other way round. */
+export const moveSwap = (form) => ({ ...form, ...swappedPrice(form) })
+
+/** Saves a move form: {alert} (null: saved). */
+export async function saveMove(form) {
+  const received = receivedAmount(form)
+  return { alert: (await mo.addTransfer({ ...form, inAmount: Number.isFinite(received) ? String(received) : '' }))?.alert ?? null }
+}
+
+/**
+ * A bucket's screen (Money.jsx Bucket): balances, what's whose, who owes whom (`settle`, `pending`), its history.
+ * {missing}: no such bucket here.
+ */
+export async function bucketScreen(id) {
+  const d = await mo.loadBucket(id)
+  if (!d) return { id, missing: t('No such bucket here.') }
+  const user = await getCurrentUser()
+  const { bucket, entries, history, members } = d
+  const name = (pid) => members.find((m) => m.id === pid)?.name ?? t('someone')
+  const several = members.length > 1
+  const standing = several ? mo.standings(entries, members.map((m) => m.id)) : {}
+  const asks = mo.deleteAsks(entries)
+  const pending = several ? pendingPayments(entries) : []
+  const settle = several ? mo.settlement(standing) : []
+  const amount = (v, c) => `${mo.money(v)} ${c}`
+  return {
+    id, title: bucket.name, subtitle: [members.map((m) => m.name).join(', '), bucket.archived && t('archived')].filter(Boolean).join(' · '),
+    shared: ms.isShared(bucket), several,
+    balances: mo.shownBalances(bucket, entries).map(([c, v]) => ({ amount: mo.money(v), currency: c, neg: v < 0 })),
+    people: members.length > 1 ? members.map((m) => {
+      const own = Object.entries(standing).map(([c, mm]) => [c, mm.get(m.id) ?? 0]).filter(([, v]) => Math.abs(v) >= 0.005)
+      return { name: m.name, text: own.length ? own.map(([c, v]) => amount(v, c)).join(', ') : '0' }
+    }) : [],
+    waiting: ms.isShared(bucket) && await ms.waiting(bucket) ? t('Waiting for everyone in it to open Money once: the bucket syncs after.') : null,
+    asks: asks.size ? t('Asked to delete it: {names}. It goes once everyone has.', { names: [...asks].map(name).join(', ') }) : null,
+    settle: settle.map((p) => ({
+      text: t('{from} pays {to}', { from: name(p.from), to: name(p.to) }), amount: amount(p.value, p.currency), mine: p.from === user.id,
+      pay: { to: p.to, value: p.value, currency: p.currency },
+      question: t('Did you pay {to} {amount}? It counts once they confirm it.', { to: name(p.to), amount: amount(p.value, p.currency) }),
+    })),
+    pending: pending.map((e) => ({
+      id: e.id, text: t('{from} paid {to}', { from: name(e.by), to: name(e.to) }), amount: amount(e.value, e.currency),
+      waiting: e.to === user.id ? null : t('waiting for {name} to confirm', { name: name(e.to) }), canConfirm: e.to === user.id,
+    })),
+    even: settle.length === 0 && pending.length === 0 ? t('Everyone’s even.') : null,
+    history: history.map((e) => ({ id: e.id, ...historyLine(e, history, name) })),
+    currencies: bucket.currencies ?? [],
+  }
+}
+
+/** "I paid it": a payment to `pay.to` in the bucket, counting once they confirm it. */
+export async function bucketPay(bucketId, pay) {
+  const user = await getCurrentUser()
+  return { alert: (await mo.addPayment({ bucketId, by: user.id, to: pay.to, amount: pay.value, currency: pay.currency }))?.alert ?? null }
+}
+
+/** The payee confirms a payment (an entry's id). */
+export async function bucketConfirm(entryId) {
+  const e = await db.money.get(entryId)
+  if (e) await mo.confirmPayment(e)
+}
+
+/** Cancels an entry (asked natively first: Money.jsx asks 'Cancel this entry?'). */
+export async function bucketCancel(entryId) {
+  const e = await db.money.get(entryId)
+  if (e) await mo.cancelEntry(e, null)
+}
+
+/** Gives some of the user's in the bucket to it: `form` {amount, currency, note}. {alert}. */
+export async function bucketGift(bucketId, form) {
+  const user = await getCurrentUser()
+  return { alert: (await mo.addGift({ bucketId, by: user.id, ...form }))?.alert ?? null }
+}
+
+/**
+ * A bucket's editor (Money.jsx BucketEditor; `id` null: a new one): its form, the app's users (owners, when there's
+ * more than one), the user's people (`locked`: in it already), others in it, and what deleting says.
+ */
+export async function bucketEditor(id = null) {
+  const user = await getCurrentUser()
+  const bucket = id ? await db.buckets.get(id) : null
+  const users = await db.users.toArray()
+  const people = await db.people.where('userId').equals(user.id).toArray()
+  const inAlready = new Set((bucket?.shared?.members ?? []).filter((m) => !m.userId).map((m) => m.key))
+  const shared = ms.isShared(bucket)
+  const asked = bucket ? mo.deleteAsks(await mo.entriesOf(bucket.id)).has(user.id) : false
+  return {
+    isNew: !bucket, title: bucket ? t('Edit bucket') : t('New bucket'),
+    form: mo.bucketForm(bucket, user.id),
+    users: users.length > 1 ? users.map((u) => ({ id: u.id, name: u.name })) : [],
+    people: people.map((p) => ({ key: p.key, name: p.name, locked: inAlready.has(p.key) })),
+    others: (bucket?.shared?.members ?? []).filter((m) => !m.userId && !people.some((p) => p.key === m.key)).map((m) => m.name || t('someone')),
+    note: people.length ? t('Each sees and adds to this bucket only. Once in, they stay.') : t('Nobody to share with yet:'),
+    archived: !!bucket?.archived, shared, asked,
+    deleteLabel: shared ? (asked ? t('Asked to delete') : t('Ask to delete')) : t('Delete'),
+    deleteQuestion: bucket && (shared
+      ? t('Ask to delete “{name}”? It goes, for everyone, once everyone in it has asked too.', { name: bucket.name })
+      : t('Delete “{name}” and its history?', { name: bucket.name })),
+  }
+}
+
+/** Saves a bucket's form (`id` null: a new one): {alert, id}. */
+export async function saveBucketForm(id, form) {
+  const r = await mo.saveBucket(id ? await db.buckets.get(id) : null, form)
+  return { alert: r.alert ?? null, id: r.id ?? null }
+}
+
+export const bucketArchive = (id, archived) => mo.setArchived(id, !!archived)
+
+/** Deletes a bucket (asked natively first); a shared one: asks for it to be deleted. {gone}: whether it's gone now. */
+export async function bucketDelete(id) {
+  const bucket = await db.buckets.get(id)
+  if (!bucket) return { gone: true }
+  if (ms.isShared(bucket)) {
+    await mo.askToDelete(id, (await getCurrentUser()).id)
+    return { gone: false }
+  }
+  return { gone: await mo.removeBucket(bucket, null) }
+}
+
+/** People you share with (Money.jsx People): the user's list, and their own link and its QR (null: no backup). */
+export async function moneyPeople() {
+  const user = await getCurrentUser()
+  const list = await db.people.where('userId').equals(user.id).sortBy('name')
+  const mine = await ms.myPersonLink(user)
+  return {
+    user: user.name,
+    list: list.map((p) => ({
+      id: p.id, name: p.name, short: `${p.key.slice(0, 8)}…`,
+      question: t('Take {name} off your people? Buckets already shared with them stay shared.', { name: p.name }),
+    })),
+    mine: mine && { link: mine.link, qr: qrRows(mine.link) },
+    noBackup: mine ? null : t('Set up the backup first: sharing goes through it.'),
+  }
+}
+
+/** Adds someone by what's pasted (their link or key) and the name typed: {alert}. */
+export async function addPersonFrom(text, typed) {
+  const user = await getCurrentUser()
+  const { key, name } = personFrom(text ?? '', typed ?? '')
+  return { alert: (await mo.addPerson(user.id, key, name))?.alert ?? null }
+}
+
+/** Takes someone off the user's people (asked natively first). */
+export async function dropPerson(id) {
+  const p = await db.people.get(id)
+  if (p) await mo.removePerson(p, null)
+}
+
+/** Someone's link (Money.jsx PersonLink, `#/person?key=…&name=…`): what adding them means, for the current user. */
+export async function personIntro() {
+  const user = await getCurrentUser()
+  return { text: t('Add them to {user}’s people? Buckets they share with {user} then show up here, and {user} can share buckets with them.', { user: user.name }) }
 }

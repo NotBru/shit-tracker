@@ -19,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import app.shittracker.ui.BackupScreen
 import app.shittracker.ui.BodyScreen
+import app.shittracker.ui.BucketScreen
+import app.shittracker.ui.PeopleScreen
+import app.shittracker.ui.PersonScreen
 import app.shittracker.ui.BreakdownScreen
 import app.shittracker.ui.C
 import app.shittracker.ui.ConfigScreen
@@ -80,6 +83,11 @@ fun App(activity: MainActivity) {
             parts == listOf("exercise-targets") -> ExTargetsRoute(activity, r)
             parts == listOf("sessions") -> SessionsRoute(activity, r)
             parts == listOf("body") -> BodyRoute(activity, r)
+            parts.size == 2 && parts[0] == "bucket" -> key(parts[1]) {
+                BucketScreen(watchView(activity, "bucketScreen", listOf(JsonPrimitive(parts[1])), BucketView.serializer()), engine)
+            }
+            parts == listOf("people") -> PeopleScreen(watchView(activity, "moneyPeople", emptyList(), PeopleView.serializer()), engine)
+            parts == listOf("person") -> key(route) { PersonScreen(engine, r.query["key"] ?: "", r.query["name"] ?: "") }
             parts == listOf("users") -> UsersScreen(watchView(activity, "users", emptyList(), UsersView.serializer()), engine)
             parts == listOf("config") -> ConfigScreen(engine)
             parts.size == 2 && parts[0] == "explore" -> ExploreScreen(engine, parts[1])
@@ -151,6 +159,7 @@ private fun HomeRoute(activity: MainActivity, r: Route) {
             override suspend fun importFile(text: String, merge: Boolean) { engine.call("importFile", JsonPrimitive(text), JsonPrimitive(merge)) }
             override fun nextLanguage() { activity.lifecycleScope.launch { runCatching { engine.call("nextLanguage") } } }
             override fun setTracker(key: String) { activity.lifecycleScope.launch { runCatching { engine.call("setTracker", JsonPrimitive(key)) } } }
+            override val core: Core get() = engine
             override suspend fun backupOn() = (engine.call("backupOn") as? JsonPrimitive)?.content == "true"
             override suspend fun pieScene(n: Int, k: Float) =
                 runCatching { engine.get(PieScene.serializer().nullable, "pieScene", JsonPrimitive(n), JsonPrimitive(k)) }.getOrNull()

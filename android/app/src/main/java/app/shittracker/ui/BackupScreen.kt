@@ -227,9 +227,9 @@ private fun Conflicts(core: Core, v: BackupView, refresh: Int, busy: Boolean, on
     }
 }
 
-/** Backup.jsx Qr: black on white with a quiet zone of 4 modules, 240 dp. */
+/** Backup.jsx Qr: black on white with a quiet zone of 4 modules, 240 dp. Also People you share with (MoneyScreens.kt). */
 @Composable
-private fun Qr(rows: List<String>, modifier: Modifier = Modifier) {
+fun Qr(rows: List<String>, modifier: Modifier = Modifier) {
     Box(modifier.size(240.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)) {
         Canvas(Modifier.size(240.dp)) {
             val n = rows.size + 8
