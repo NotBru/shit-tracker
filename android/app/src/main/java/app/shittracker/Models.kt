@@ -663,10 +663,10 @@ data class SessionRow(val session: JsonObject, val name: String, val running: Bo
 
 /** A session's texts: end "" while running. */
 @Serializable
-data class SessionForm(val name: String = "", val start: String = "", val end: String = "")
+data class SessionForm(val name: String = "", val start: String = "", val end: String = "", val effort: String = "")
 
 @Serializable
-data class SessionEditorView(val title: String, val isNew: Boolean, val form: SessionForm)
+data class SessionEditorView(val title: String, val isNew: Boolean, val ending: Boolean = false, val form: SessionForm)
 
 @Serializable
 data class ExerciseLabel(val id: String, val label: String, val fields: String = "")
@@ -759,6 +759,8 @@ data class ExCard(
     val charted: List<SelectOption> = emptyList(),
     val preferred: String? = null,
     val stop: Int = 0,
+    /** The sessions' card: one value a session (no average and max). */
+    val single: Boolean = false,
 )
 
 @Serializable data class ExRow(val label: String, val unit: String = "", val cells: List<ExCell>)
@@ -775,6 +777,7 @@ data class ExTrend(
     val points: List<ExPoint> = emptyList(),
     val ticks: List<ExTick> = emptyList(),
     val empty: String? = null,
+    val single: Boolean = false,
 )
 
 @Serializable data class ExPoint(val x: Double, val avg: Double, val max: Double)

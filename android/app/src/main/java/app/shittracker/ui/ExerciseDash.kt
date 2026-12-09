@@ -75,7 +75,7 @@ private fun ExerciseCard(e: ExCard, core: Core?) {
         if (e.rows.isNotEmpty()) {
             Row(Modifier.fillMaxWidth()) {
                 Text("", Modifier.weight(1.3f))
-                for (h in listOf(tr("average"), tr("max"))) Text(h, Modifier.weight(1f), color = C.muted, fontSize = 12.sp, textAlign = TextAlign.End)
+                for (h in if (e.single) listOf(tr("value")) else listOf(tr("average"), tr("max"))) Text(h, Modifier.weight(1f), color = C.muted, fontSize = 12.sp, textAlign = TextAlign.End)
             }
             for (r in e.rows) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Text(buildAnnotatedString {
@@ -122,7 +122,7 @@ private fun Trend(e: ExCard, core: Core) {
         }
         val t = trend ?: return@Column
         if (t.empty != null) Muted(t.empty, size = 13.sp) else TrendChart(t)
-        Text(buildAnnotatedString {
+        if (!e.single) Text(buildAnnotatedString {
             withStyle(SpanStyle(color = C.text)) { append("━ ") }
             append(tr("average"))
             withStyle(SpanStyle(color = C.mustard)) { append("  ━ ") }
@@ -131,7 +131,7 @@ private fun Trend(e: ExCard, core: Core) {
     }
 }
 
-/** ExerciseDash.jsx TrendChart: grid and ticks on the left, the first and last day below, avg and max with dots. */
+/** ExerciseDash.jsx TrendChart: grid and ticks on the left, the first and last day below, avg and max with dots (`single`: one line). */
 @Composable
 private fun TrendChart(t: ExTrend) {
     val measurer = rememberTextMeasurer()
@@ -150,7 +150,8 @@ private fun TrendChart(t: ExTrend) {
         drawText(s, topLeft = Offset(l, size.height - s.size.height))
         val en = measurer.measure(t.end, tick)
         drawText(en, topLeft = Offset(size.width - r - en.size.width, size.height - en.size.height))
-        for ((color, of) in listOf(C.text to { p: app.shittracker.ExPoint -> p.avg }, C.mustard to { p: app.shittracker.ExPoint -> p.max })) {
+        val lines = listOf(C.text to { p: app.shittracker.ExPoint -> p.avg }, C.mustard to { p: app.shittracker.ExPoint -> p.max })
+        for ((color, of) in if (t.single) lines.take(1) else lines) {
             if (t.points.size > 1) {
                 val path = Path()
                 t.points.forEachIndexed { i, p -> if (i == 0) path.moveTo(x(p.x), y(of(p))) else path.lineTo(x(p.x), y(of(p))) }

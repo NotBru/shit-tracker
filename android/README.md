@@ -52,7 +52,7 @@ listed are the web app's screens.
 
 ## Next port
 
-Ported up to 0.2.21. Since (web): nothing yet.
+Ported up to 0.2.22. Since (web): nothing yet.
 
 ## Build, install, update
 

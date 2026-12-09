@@ -55,7 +55,7 @@ fun SessionsScreen(view: SessionsView?, core: Core, editing: JsonObject?, onEdit
     ask?.Show { ask = null }
 }
 
-/** Sessions.jsx SessionEditor: name, start, end (blank: running, "TBD"). */
+/** Sessions.jsx SessionEditor: name, start, end (blank: running, "TBD"), effort (session RPE 0–10, optional). */
 @Composable
 private fun SessionEditor(core: Core, session: JsonObject, deleteText: String?, onClose: () -> Unit) {
     var view by remember(session) { mutableStateOf<SessionEditorView?>(null) }
@@ -63,6 +63,7 @@ private fun SessionEditor(core: Core, session: JsonObject, deleteText: String?, 
     var ask by remember { mutableStateOf<Asking?>(null) }
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
+    val effortFocus = remember { FocusRequester() }
     LaunchedEffect(session) {
         try {
             val v = core.get(SessionEditorView.serializer(), "sessionEditor", session)
@@ -81,12 +82,18 @@ private fun SessionEditor(core: Core, session: JsonObject, deleteText: String?, 
         Field(tr("Name")) { TextBox(form.name, { form = form.copy(name = it) }, placeholder = tr("Push day, legs…"), focusRequester = focus, onDone = { save() }) }
         Field(tr("Start time")) { DateTimeBox(form.start) { form = form.copy(start = it) } }
         Field(tr("End time")) { DateTimeBox(form.end, blank = tr("TBD")) { form = form.copy(end = it) } }
+        Field(tr("Effort (RPE 0–10)")) {
+            TextBox(form.effort, { form = form.copy(effort = it) }, placeholder = tr("how hard it was"), decimal = true,
+                focusRequester = effortFocus, onDone = { save() })
+        }
         SheetActions(tr("Save"), { save() }, onClose, onDelete = if (v.isNew) null else ({
             ask = Asking(deleteText ?: tr("Delete"), tr("Delete")) {
                 scope.launch { runCatching { core.call("deleteSession", session["id"] ?: JsonNull) }; onClose() }
             }
         }))
     }
-    LaunchedEffect(v.isNew) { if (v.isNew) runCatching { focus.requestFocus() } }
+    LaunchedEffect(v.isNew, v.ending) {
+        if (v.isNew) runCatching { focus.requestFocus() } else if (v.ending) runCatching { effortFocus.requestFocus() }
+    }
     ask?.Show { ask = null }
 }
