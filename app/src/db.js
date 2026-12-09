@@ -3,6 +3,7 @@ import { deltaFromInput, isCountUnit } from './nutrients'
 import { formatDateTime } from './time'
 import { bodyValues, fieldsToExtra } from './body'
 import { t } from './i18n'
+import { upgradeItem, upgradeTarget, upgradeTables } from './upgrade'
 
 export const db = new Dexie('shit-tracker')
 
@@ -258,6 +259,12 @@ version(22).stores({ people: 'id, userId' }).upgrade(async (tx) => {
   const ids = new Map((await tx.table('users').toArray()).map((u) => [u.name, u.id]))
   await tx.table('money').toCollection().modify((e) => { if (ids.has(e.by)) e.by = ids.get(e.by) })
   await tx.table('buckets').toCollection().modify((b) => { if (b.shared?.secret) b.shared = null })
+})
+
+// v23: omega-3 in mg, under `omega3Mg` (upgrade.js; docs/execution/2026-12-09-omega3-mg-epa-dha.md).
+version(23).stores({}).upgrade(async (tx) => {
+  await tx.table('items').toCollection().modify((item) => { Object.assign(item, upgradeItem(item)) })
+  await tx.table('targets').toCollection().modify((t) => { Object.assign(t, upgradeTarget(t)) })
 })
 
 defineSchema(db)
@@ -662,6 +669,7 @@ export function readImport(text) {
   const bodyFields = (tables.config ?? []).find((r) => r.key === 'bodyFields')
   tables.weights = (tables.weights ?? []).map(bodyValues).map((r) => fieldsToExtra(r, bodyFields?.value))
   tables.config = (tables.config ?? []).filter((r) => r !== bodyFields)
+  tables = upgradeTables(tables)
   const merged = mergeEqualFoods(tables.items, tables.logs)
   tables.items = merged.items
   tables.logs = merged.logs

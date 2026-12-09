@@ -136,7 +136,7 @@ Clicking on nutrients shows a scrollable list of known `key, value` pairs, where
 - Proteins (preset to default 0)
 - Carbohydrates (preset to default 0)
 - Fat (preset to default 0)
-- Fat kinds: saturated, mono-, polyunsaturated, omega-3, trans; cholesterol
+- Fat kinds: saturated, mono-, polyunsaturated, omega-3 (mg) › EPA + DHA (mg), trans; cholesterol
 - Sugars, added sugars, fibers
 - Minerals (sodium, salt, potassium, …, iodine)
 - Vitamins A, B1–B12, C, D, E, K

@@ -54,6 +54,9 @@ listed are the web app's screens.
 
 Ported up to 0.2.19. Since (web):
 
+- Omega-3 in mg (`omega3Mg`) and EPA + DHA (`epaDha`), the rebuilt CIQUAL and USDA tables
+  (docs/execution/2026-12-09-omega3-mg-epa-dha.md): comes with the rebuild (nutrient lists come from nutrients.js).
+  Until then the phone shows no omega-3, and saving a food or a target there may drop those two values.
 - Small amounts keep their decimals (core.js `home`, `graphsReadout`, `rangeLabel`): comes with the rebuild, no
   Kotlin change.
 

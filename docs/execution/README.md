@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-09 | [Omega-3 in mg, EPA + DHA apart, CIQUAL's omega-3 rebuilt](2026-12-09-omega3-mg-epa-dha.md) | accepted |
 | 2026-12-09 | [Small amounts keep their decimals (graphs, dashboard bars, target labels)](2026-12-09-small-amounts-decimals.md) | accepted |
 | 2026-12-09 | [Money's password over Export and Import; Android 0.2.19 (password, in / out, green)](2026-12-09-money-password-0.2.19.md) | accepted |
 | 2026-12-09 | [Money: in and out apart, green balances, a password before Money shows](2026-12-09-money-todos.md) | accepted |
@@ -191,7 +192,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 | 2026-10-18 | [Consumption editor: add a new concoction and eat it in one go](2026-10-18-consumption-concoction.md) | accepted |
 | 2026-10-17 | [Repeated foods ignored; same ID with different values flagged](2026-10-17-duplicate-foods.md) | accepted |
 | 2026-10-17 | [Food editor: unit dropdown for components; "Auto" per amount](2026-10-17-component-units-auto-amount.md) | accepted |
-| 2026-10-17 | [Nutrients: Omega-3 and Creatine](2026-10-17-omega3-creatine.md) | accepted |
+| 2026-10-17 | [Nutrients: Omega-3 and Creatine](2026-10-17-omega3-creatine.md) | accepted; omega-3's unit and CIQUAL sum superseded by [omega3-mg-epa-dha](2026-12-09-omega3-mg-epa-dha.md) |
 | 2026-10-17 | [Homescreen: mustard screen buttons; Config moved to the top](2026-10-17-home-mustard-config-top.md) | accepted |
 | 2026-10-17 | [Food editor: make a new food from a component](2026-10-17-component-new-food.md) | accepted |
 | 2026-10-17 | [Homescreen: + buttons beside Consumptions, Foods and Targets](2026-10-17-home-add-buttons.md) | accepted |

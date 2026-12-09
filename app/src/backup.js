@@ -15,6 +15,7 @@
 //
 // A merge conflict also sends the server a copy of what was merged (this device's base, its data, the backup it got),
 // for debugging; the server keeps the newest 2 (Conflict copies, below).
+import { upgradeTables } from './upgrade'
 import { db, dropUnusedFiles, exportAll, FORMAT, FORMAT_BEFORE_MONEY, importAll, makeId, onDataChange, quietly, readImport, revive, TABLES } from './db'
 import { decrypt, decryptFile, deriveSecret, encrypt, encryptFile, keysOf, newSecret, personKeys, request as signedRequest, SECRET_RE } from './backup-crypto'
 import { changes, merge } from './sync'
@@ -99,7 +100,8 @@ const formatOf = (text) => JSON.parse(text).version ?? 1
 // An export's tables in export form (JSON: NaN as null), brought up to this app's format.
 const exported = (tables) => JSON.parse(JSON.stringify(tables, (_, v) => (typeof v === 'number' && Number.isNaN(v) ? null : v)))
 // v10 and v11 differ only in the money tables (db.js FORMAT_BEFORE_MONEY).
-const tablesOf = (text) => (formatOf(text) >= FORMAT_BEFORE_MONEY ? JSON.parse(text).tables : exported(readImport(text)))
+// Rows another device wrote before a change of a field's meaning come up to date too (upgrade.js).
+const tablesOf = (text) => (formatOf(text) >= FORMAT_BEFORE_MONEY ? upgradeTables(JSON.parse(text).tables) : exported(readImport(text)))
 const localTables = async () => JSON.parse(await exportAll()).tables
 
 const getBase = () => db.sync.get('base')

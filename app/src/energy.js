@@ -7,13 +7,16 @@ import { t } from './i18n'
 const KCAL_PER_G = { fat: 9, proteins: 4, carbohydrates: 4, alcohol: 7 }
 
 // Kinds of a macro, as far as the food lists them. A kind with kinds of its own is split again (omega-3 is part of
-// the polyunsaturated fat, added sugars part of the sugars); `rest` names what the listed kinds leave over.
+// the polyunsaturated fat, added sugars part of the sugars); `rest` names what the listed kinds leave over. `perG`:
+// a kind stored in another unit than g (omega-3 and EPA + DHA, in mg), as that unit per g.
 // Carbohydrates are taken as excluding fibre (EU labels, CIQUAL), like the 4 kcal/g estimate everywhere else.
 export const MACROS = [
   { key: 'fat', label: 'Fat', tone: 'fat', rest: 'Unspecified fat', kinds: [
     { key: 'saturatedFat', label: 'Saturated' },
     { key: 'monounsaturatedFat', label: 'Monounsaturated' },
-    { key: 'polyunsaturatedFat', label: 'Polyunsaturated', rest: 'Other polyunsaturated', kinds: [{ key: 'omega3', label: 'Omega-3' }] },
+    { key: 'polyunsaturatedFat', label: 'Polyunsaturated', rest: 'Other polyunsaturated', kinds: [
+      { key: 'omega3Mg', label: 'Omega-3', perG: 1000, rest: 'Other omega-3', kinds: [{ key: 'epaDha', label: 'EPA + DHA', perG: 1000 }] },
+    ] },
     { key: 'transFat', label: 'Trans' },
   ] },
   { key: 'proteins', label: 'Proteins', tone: 'prot' },
@@ -23,10 +26,10 @@ export const MACROS = [
   { key: 'alcohol', label: 'Alcohol', tone: 'muted', optional: true },
 ]
 
-/** Grams of `key`, or null when no food in the consumption lists it. */
-function grams(n, key) {
+/** Grams of `key` (in `perG` of its unit a gram), or null when no food in the consumption lists it. */
+function grams(n, key, perG = 1) {
   const v = n[key]
-  return v && Number.isFinite(v.value) && !(v.missing && v.value === 0) ? Math.max(0, v.value) : null
+  return v && Number.isFinite(v.value) && !(v.missing && v.value === 0) ? Math.max(0, v.value) / perG : null
 }
 
 /**
@@ -34,7 +37,7 @@ function grams(n, key) {
  * adding up to more than their total (rounded labels) are scaled down to fit. Nothing listed: the node is one leaf.
  */
 function split(n, node, g) {
-  const parts = (node.kinds ?? []).map((k) => [k, grams(n, k.key)]).filter(([, v]) => v > 0)
+  const parts = (node.kinds ?? []).map((k) => [k, grams(n, k.key, k.perG)]).filter(([, v]) => v > 0)
   if (!parts.length) return [{ label: t(node.label), g }]
   const sum = parts.reduce((s, [, v]) => s + v, 0)
   const scale = sum > g ? g / sum : 1

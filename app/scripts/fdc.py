@@ -71,10 +71,11 @@ NUTRIENTS = {
 FACTOR = {1099: 0.001}
 CARBS_DIFF, CARBS_SUM = 1005, 1050  # by difference includes fibre; by summation (sugars + starch) doesn't
 FIBRE = 1079
-# Omega-3 as CIQUAL's: ALA + EPA + DHA, given only when all three are. SR Legacy mostly has 18:3 undifferentiated
-# (1270), nearly all ALA outside a few fish and animal fats, when 18:3 n-3 c,c,c (1404) isn't given.
+# Omega-3 as CIQUAL's, in mg (docs/execution/2026-12-09-omega3-mg-epa-dha.md): 'omega3Mg' = ALA + EPA + DHA, given
+# only when all three are; 'epaDha' = EPA + DHA, when both are. SR Legacy mostly has 18:3 undifferentiated (1270),
+# nearly all ALA outside a few fish and animal fats, when 18:3 n-3 c,c,c (1404) isn't given.
 ALA, EPA, DHA = [1404, 1270], [1278], [1272]
-KEYS = list(NUTRIENTS) + ['carbohydrates', 'salt', 'omega3']
+KEYS = list(NUTRIENTS) + ['carbohydrates', 'salt', 'omega3Mg', 'epaDha']
 IDS = {i for ids in [*NUTRIENTS.values(), ALA, EPA, DHA, [CARBS_DIFF, CARBS_SUM]] for i in ids}
 
 # Household measures named like the app's built-in units, so "1 cup" of a liquid also gives its ml.
@@ -279,9 +280,10 @@ def main(foundation_dir, sr_dir):
             if 'sodium' in row:  # salt = sodium × 2.5, as on EU labels and in CIQUAL
                 row['salt'] = fmt(float(row['sodium']) * 2.5 / 1000, decimals(row['sodium']) + 3)
             n3 = [first(vs, ids) for ids in (ALA, EPA, DHA)]
-            if None not in n3:
-                parts = [text(vs, n) for n in n3]
-                row['omega3'] = fmt(sum(map(float, parts)), max(map(decimals, parts)))
+            for key, ns in (('omega3Mg', n3), ('epaDha', n3[1:])):
+                if None not in ns:  # g -> mg: the same digits, the point 3 places on
+                    parts = [text(vs, n) for n in ns]
+                    row[key] = fmt(sum(map(float, parts)) * 1000, max(max(map(decimals, parts)) - 3, 0))
             seen, measures = set(), []
             for amount, label, grams in portions.get(fid, []):
                 u = unit_name(label)

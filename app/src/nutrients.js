@@ -10,7 +10,8 @@ export const NUTRIENTS = translated([
   { key: 'saturatedFat', label: 'Saturated fat', unit: 'g' },
   { key: 'monounsaturatedFat', label: 'Monounsaturated fat', unit: 'g' },
   { key: 'polyunsaturatedFat', label: 'Polyunsaturated fat', unit: 'g' },
-  { key: 'omega3', label: 'Omega-3', unit: 'g' },
+  { key: 'omega3Mg', label: 'Omega-3', unit: 'mg' }, // was `omega3`, in g (upgrade.js)
+  { key: 'epaDha', label: 'EPA + DHA', unit: 'mg' }, // part of the omega-3: the long-chain ones (fish, seafood)
   { key: 'transFat', label: 'Trans fat', unit: 'g' },
   { key: 'cholesterol', label: 'Cholesterol', unit: 'mg' },
   { key: 'carbohydrates', label: 'Carbohydrates', unit: 'g', default: 0 },

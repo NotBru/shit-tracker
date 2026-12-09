@@ -203,7 +203,7 @@ const G = 1, MG = 1e3, UG = 1e6
 const OFF_MAP = {
   energy: ['energy-kcal', 1], proteins: ['proteins', G], fat: ['fat', G],
   saturatedFat: ['saturated-fat', G], monounsaturatedFat: ['monounsaturated-fat', G],
-  polyunsaturatedFat: ['polyunsaturated-fat', G], omega3: ['omega-3-fat', G], transFat: ['trans-fat', G], cholesterol: ['cholesterol', MG],
+  polyunsaturatedFat: ['polyunsaturated-fat', G], omega3Mg: ['omega-3-fat', MG], transFat: ['trans-fat', G], cholesterol: ['cholesterol', MG],
   carbohydrates: ['carbohydrates', G], sugars: ['sugars', G], addedSugars: ['added-sugars', G], fibers: ['fiber', G],
   sodium: ['sodium', MG], salt: ['salt', G], potassium: ['potassium', MG], chloride: ['chloride', MG],
   calcium: ['calcium', MG], phosphorus: ['phosphorus', MG], magnesium: ['magnesium', MG], iron: ['iron', MG],
@@ -227,6 +227,9 @@ function offNutrients(n = {}) {
     if (typeof v === 'number' && Number.isFinite(v)) out[key] = nutrient(tidy(v * factor))
   }
   if (!out.energy && Number.isFinite(n['energy-kj_100g'])) out.energy = nutrient(tidy(n['energy-kj_100g'] / 4.184))
+  // EPA + DHA: OFF has them apart (g); their sum when both are given (a partial sum would read low).
+  const [epa, dha] = ['eicosapentaenoic-acid_100g', 'docosahexaenoic-acid_100g'].map((k) => n[k])
+  if ([epa, dha].every((v) => typeof v === 'number' && Number.isFinite(v))) out.epaDha = nutrient(tidy((epa + dha) * MG))
   // OFF stores alcohol as % vol; ethanol is 0.789 g/ml.
   if (Number.isFinite(n.alcohol_100g)) out.alcohol = nutrient(tidy(n.alcohol_100g * 0.789))
   return out

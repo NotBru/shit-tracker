@@ -25,6 +25,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { decrypt, decryptFile, encrypt, hex, keysOf, request, SECRET_RE, sha256 } from '../../../../app/src/backup-crypto.js'
 import { changes, differingFields, merge } from '../../../../app/src/sync.js'
+import { upgradeTables } from '../../../../app/src/upgrade.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 const SECRETS = path.join(ROOT, '.secrets')
@@ -243,7 +244,7 @@ function find(args) {
   for (const x of qs.flat()) df.set(x, refs.filter((r) => r.names.some((ws) => ws.some((w) => matches(x, w)))).length)
   const weight = (x) => Math.log((refs.length + 1) / (df.get(x) + 1)) + 0.1
   if (fs.existsSync(LOCAL_FILE)) {
-    const data = readJson(LOCAL_FILE)
+    const data = localData()
     const used = new Map()
     for (const l of data.tables.logs) used.set(l.itemId, (used.get(l.itemId) ?? 0) + 1)
     const own = data.tables.items.map((it) => ({ it, s: score(qs, [words(label(it))], weight) })).filter((r) => r.s.all).sort(byScore)
@@ -276,7 +277,10 @@ function find(args) {
 
 // --- This copy, its base, and syncing (app/src/backup.js syncRound) ----------------------------------------------
 
-const localData = () => readJson(LOCAL_FILE) ?? die('Nothing synced yet: food.mjs sync')
+// Rows written before a change of a field's meaning come up to date as they're read (app/src/upgrade.js).
+const upgraded = (data) => data && { ...data, tables: upgradeTables(data.tables) }
+const tablesOf = (text) => upgradeTables(JSON.parse(text).tables)
+const localData = () => upgraded(readJson(LOCAL_FILE)) ?? die('Nothing synced yet: food.mjs sync')
 const pendingConflicts = () => readJson(CONFLICTS_FILE, [])
 const formatOf = (text) => JSON.parse(text).version ?? 1
 const keyOf = (t, r) => (t === 'config' ? r.key : r.id)
@@ -308,7 +312,7 @@ function applyWrites(data, writes) {
 async function syncRound(keys, said) {
   const cloud = await download(keys)
   let base = readJson(BASE_FILE)
-  const local = readJson(LOCAL_FILE)
+  const local = upgraded(readJson(LOCAL_FILE))
   if (cloud && formatOf(cloud.text) > FORMAT) throw new Error('The backup was made by a newer version of the app: update this repository (git pull).')
   if (cloud && formatOf(cloud.text) < FORMAT_BEFORE_MONEY) throw new Error('A device backed up with an older version of the app: reload the app there to update it.')
   if (!base || !local) {
@@ -320,7 +324,7 @@ async function syncRound(keys, said) {
     return true
   }
   if (cloud && cloud.version !== base.version) {
-    const { writes, conflicts } = merge(JSON.parse(base.text).tables, local.tables, JSON.parse(cloud.text).tables)
+    const { writes, conflicts } = merge(tablesOf(base.text), local.tables, tablesOf(cloud.text))
     const before = conflicts.length ? structuredClone(local.tables) : null // for the conflict copy
     applyWrites(local, writes)
     writeJson(LOCAL_FILE, local)
@@ -330,15 +334,15 @@ async function syncRound(keys, said) {
       writeJson(CONFLICTS_FILE, conflicts)
       await sendConflictCopy(keys, {
         app: 'shit-tracker-conflict', at: new Date().toISOString(), device: 'log-food tool', conflicts,
-        base: { version: base.version, tables: JSON.parse(base.text).tables },
-        local: { tables: before }, cloud: { version: cloud.version, tables: JSON.parse(cloud.text).tables },
+        base: { version: base.version, tables: tablesOf(base.text) },
+        local: { tables: before }, cloud: { version: cloud.version, tables: tablesOf(cloud.text) },
       })
       said.push(`${conflicts.length} merge conflict(s): food.mjs conflicts`)
       return true
     }
     base = { version: cloud.version, text: cloud.text }
   } else if (!cloud) base = { version: '' } // nothing there (lost on the server): this copy goes up
-  const n = base.text ? changes(JSON.parse(base.text).tables, local.tables) : Infinity
+  const n = base.text ? changes(tablesOf(base.text), local.tables) : Infinity
   if (!n) return true
   const text = JSON.stringify({ ...local, version: formatFor(local.tables), exportedAt: new Date().toISOString() }, null, 2)
   try {

@@ -21,7 +21,7 @@ function amountOf(ctx, item, key, amount, unit) {
 // kcal per gram of the nutrients that carry energy, kinds included (EnergyChart's Atwater factors; it counts no
 // energy from fibre).
 const KCAL_PER_G = {
-  fat: 9, saturatedFat: 9, monounsaturatedFat: 9, polyunsaturatedFat: 9, omega3: 9, transFat: 9,
+  fat: 9, saturatedFat: 9, monounsaturatedFat: 9, polyunsaturatedFat: 9, omega3Mg: 0.009, epaDha: 0.009, transFat: 9, // per mg for those in mg
   proteins: 4, carbohydrates: 4, sugars: 4, addedSugars: 4, alcohol: 7,
 }
 

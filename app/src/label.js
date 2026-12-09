@@ -31,7 +31,7 @@ function colorOf({ tone, shade }) {
 // Label order (EU and US tables): energy, fat and its kinds, cholesterol, carbs and sugars, fibre, protein, salt,
 // sodium, alcohol; a rule; then the rest in the app's order. [key, indent]
 const MAIN = [
-  ['energy', 0], ['fat', 0], ['saturatedFat', 1], ['monounsaturatedFat', 1], ['polyunsaturatedFat', 1], ['omega3', 2],
+  ['energy', 0], ['fat', 0], ['saturatedFat', 1], ['monounsaturatedFat', 1], ['polyunsaturatedFat', 1], ['omega3Mg', 2], ['epaDha', 3],
   ['transFat', 1], ['cholesterol', 0], ['carbohydrates', 0], ['sugars', 1], ['addedSugars', 2], ['fibers', 0],
   ['proteins', 0], ['salt', 0], ['sodium', 0], ['alcohol', 0],
 ]

@@ -1,7 +1,7 @@
 # Nutrients: Omega-3 and Creatine
 
 - **Date:** 2026-10-17
-- **Status:** accepted
+- **Status:** accepted; omega-3's unit and CIQUAL sum superseded by [omega3-mg-epa-dha](2026-12-09-omega3-mg-epa-dha.md)
 - **Instructions:** [`docs/instructions/design.md`](../instructions/design.md) (Foods screen → nutrients); request in chat
 
 ## Context

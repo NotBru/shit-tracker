@@ -12,7 +12,7 @@ import { t } from './i18n'
 // Nutrients that share a CV.
 const KIND = {
   water: 'water', proteins: 'protein', carbohydrates: 'carbs', sugars: 'sugars', addedSugars: 'sugars', fibers: 'fibre',
-  fat: 'fat', saturatedFat: 'fat', monounsaturatedFat: 'fat', polyunsaturatedFat: 'fat', omega3: 'fat', transFat: 'fat',
+  fat: 'fat', saturatedFat: 'fat', monounsaturatedFat: 'fat', polyunsaturatedFat: 'fat', omega3Mg: 'fat', epaDha: 'fat', transFat: 'fat',
   cholesterol: 'fat', energy: 'energy', alcohol: 'alcohol',
   potassium: 'majorMinerals', phosphorus: 'majorMinerals', magnesium: 'majorMinerals',
   sodium: 'minerals', salt: 'minerals', chloride: 'minerals', calcium: 'minerals', iron: 'minerals', zinc: 'minerals',
