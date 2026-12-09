@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-09 | [Android 0.2.21: CIQUAL's below-limit EPA and DHA](2026-12-09-android-0.2.21.md) | accepted |
 | 2026-12-09 | [CIQUAL: EPA and DHA below the limit filled in from measured values](2026-12-09-epa-dha-below-limit.md) | accepted |
 | 2026-12-09 | [Android 0.2.20: omega-3 in mg, EPA + DHA, small amounts' decimals](2026-12-09-android-0.2.20.md) | accepted |
 | 2026-12-09 | [Omega-3 in mg, EPA + DHA apart, CIQUAL's omega-3 rebuilt](2026-12-09-omega3-mg-epa-dha.md) | accepted |
