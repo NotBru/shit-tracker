@@ -8,6 +8,7 @@
 import { liveQuery } from 'dexie'
 import { getConfig } from '../db'
 import { onState } from '../backup'
+import { onLockChange } from '../moneyLock'
 import { today } from '../time'
 import { setLang } from '../i18n'
 import * as views from './core'
@@ -54,6 +55,8 @@ export function startBridge() {
   }
   setInterval(checkDay, 30_000)
   checkDay()
+  // Money locked or opened (moneyLock.js) isn't a database change either: its views come again.
+  onLockChange(rerunAll)
 
   window.core = {
     async call(id, name, args = []) {

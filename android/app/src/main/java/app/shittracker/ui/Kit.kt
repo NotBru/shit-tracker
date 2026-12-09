@@ -326,6 +326,7 @@ fun TextBox(
     singleLine: Boolean = true,
     capitalize: Boolean = true,
     plain: Boolean = false, // a full keyboard without caps or autocorrect (dates: space, ':' and '-' at hand)
+    password: Boolean = false, // dots, and the keyboard's password mode
     focusRequester: FocusRequester? = null,
     onFocus: (Boolean) -> Unit = {},
     imeAction: ImeAction? = null, // single-line: Next; multi-line: the keyboard's Enter, a newline
@@ -370,10 +371,11 @@ fun TextBox(
         singleLine = singleLine,
         textStyle = textStyle,
         cursorBrush = SolidColor(C.accent),
+        visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
-            capitalization = if (capitalize && !decimal && !numeric && !plain) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
-            autoCorrectEnabled = !plain,
-            keyboardType = when { decimal -> KeyboardType.Decimal; numeric -> KeyboardType.Number; plain -> KeyboardType.Ascii; else -> KeyboardType.Text },
+            capitalization = if (capitalize && !decimal && !numeric && !plain && !password) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
+            autoCorrectEnabled = !plain && !password,
+            keyboardType = when { password -> KeyboardType.Password; decimal -> KeyboardType.Decimal; numeric -> KeyboardType.Number; plain -> KeyboardType.Ascii; else -> KeyboardType.Text },
             imeAction = when { onDone != null -> ImeAction.Done; imeAction != null -> imeAction; singleLine -> ImeAction.Next; else -> ImeAction.Default },
         ),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() ?: focus.clearFocus() }),

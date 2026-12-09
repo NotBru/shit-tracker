@@ -798,6 +798,8 @@ export default {
   'Money': 'Plata',
   'Password': 'Contraseña',
   'Wrong password.': 'Contraseña incorrecta.',
+  'Export and Import have the money in them: its password first.': 'Exportar e Importar tienen la plata: primero su contraseña.',
+  '{name}’s password': 'Contraseña de {name}',
   'Unlock': 'Desbloquear',
   'Set a password': 'Poner una contraseña',
   'Change the password': 'Cambiar la contraseña',

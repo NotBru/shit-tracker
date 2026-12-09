@@ -80,6 +80,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.shittracker.DataLock
+import app.shittracker.get
 import app.shittracker.Bar
 import app.shittracker.DashRow
 import app.shittracker.HomeView
@@ -90,6 +92,7 @@ import app.shittracker.PieText
 import app.shittracker.Span
 import app.shittracker.SyncStatus
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -133,8 +136,10 @@ fun HomeScreen(
     importing: PickedFile? = null,
     onImportClosed: () -> Unit = {},
 ) {
+    // Export or Import waiting for the passwords of the users whose Money is locked (DataMenu).
+    var dataAsk by remember { mutableStateOf<Pair<List<DataLock>, () -> Unit>?>(null) }
     Column(Modifier.fillMaxSize().background(C.bg)) {
-        TopRow(view, sync, actions)
+        TopRow(view, sync, actions) { users, then -> dataAsk = users to then }
         when (view?.tracker ?: "food") {
             "food" -> FoodHome(view, actions)
             // Body: the 7-day averages and maintenance; + adds measurements, ✎ lists them.
@@ -152,22 +157,30 @@ fun HomeScreen(
                 ))
                 TrackerHome(list(true), list(false)) { ExerciseDash(view?.exercise, actions.core) }
             }
-            // Money: its buckets (MoneyScreens.kt); +/− puts money in or takes it out, ⇄ moves it between buckets.
-            "money" -> {
+            // Money: its buckets (MoneyScreens.kt); +/− puts money in or takes it out, ⇄ moves it between buckets. With a
+            // password, only that until it's given (moneyLock.js).
+            "money" -> if (view?.money?.locked == true && actions.core != null) LockBox(actions.core!!) else {
                 var sheet by remember { mutableStateOf<String?>(null) }
                 TrackerHome(Act({ sheet = "entry" }), Act({ sheet = "move" }), icons = listOf(tr("Money in or out") to plusMinusIcon, tr("Move money") to moveIcon)) {
-                    MoneyHome(view?.money, actions.core, actions::go)
+                    MoneyHome(view?.money, actions.core, actions::go) { sheet = it }
                 }
+                // Sheets over the whole screen: inside the scrolling list they'd have no height to fill.
                 val core = actions.core
                 if (core != null) when (sheet) {
                     "entry" -> EntrySheet(core, null) { sheet = null }
                     "move" -> MoveSheet(core) { sheet = null }
+                    "bucket" -> BucketEditorSheet(core, null, { sheet = null }) { sheet = null }
+                    "password" -> PasswordSheet(core) { sheet = null }
                 }
             }
             else -> Soon(tr("Not built yet."))
         }
     }
     if (importing != null) ImportSheet(importing, actions, onImportClosed)
+    dataAsk?.let { (users, then) ->
+        val core = actions.core ?: return@let
+        DataLockSheet(core, users, { dataAsk = null; then() }) { dataAsk = null }
+    }
 }
 
 /** `.tracker-soon`: a muted line, centred. */
@@ -274,7 +287,7 @@ private fun ActionBar(add: Act, modify: Act, modifier: Modifier = Modifier, icon
  * With the version shown a phone is too narrow for both: the right group gets a row of its own (styles.css .home-top).
  */
 @Composable
-private fun TopRow(view: HomeView?, sync: SyncStatus?, actions: HomeActions) {
+private fun TopRow(view: HomeView?, sync: SyncStatus?, actions: HomeActions, askData: (List<DataLock>, () -> Unit) -> Unit) {
     val pad = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp)
     val gap = Arrangement.spacedBy(4.dp)
     if (view?.version != null) {
@@ -283,18 +296,18 @@ private fun TopRow(view: HomeView?, sync: SyncStatus?, actions: HomeActions) {
             Text(view.version, Modifier.clip(Pill).background(C.panel).padding(horizontal = 9.dp, vertical = 6.dp), color = C.muted, fontSize = 12.sp, maxLines = 1)
             TrackerPicker(view, actions, Modifier.weight(1f))
         }
-        Row(pad, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) { RightGroup(view, actions) }
+        Row(pad, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) { RightGroup(view, actions, askData) }
     } else Row(pad, horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) {
         SyncButton(sync, Modifier.weight(1f, fill = false)) { actions.go("/backup") }
         // Fixed, as on the web's phone layout: the user's name gives way first.
         TrackerPicker(view, actions, Modifier.width((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 278).coerceAtLeast(88).dp))
-        RightGroup(view, actions)
+        RightGroup(view, actions, askData)
     }
 }
 
 @Composable
-private fun RowScope.RightGroup(view: HomeView?, actions: HomeActions) {
-    DataMenu(actions)
+private fun RowScope.RightGroup(view: HomeView?, actions: HomeActions, askData: (List<DataLock>, () -> Unit) -> Unit) {
+    DataMenu(actions, askData)
     TopIcon(tr("Analysis"), chartIcon) { actions.go("/graphs") }
     // The language (this device's own): shows the current one, a tap switches to the next (Home.jsx).
     SmallPill(I18n.label, Modifier.semantics { contentDescription = "Language · Idioma" }, compact = true) { actions.nextLanguage() }
@@ -329,19 +342,29 @@ private fun MenuPanel(modifier: Modifier, content: @Composable ColumnScope.() ->
 
 /**
  * Home.jsx DataMenu: the data button, the same on every tab; a sign, "Data", drops below it with Import and Export,
- * both of everything (every tracker's).
+ * both of everything (every tracker's): with a user's Money locked, its password first (`ask`: DataLockSheet, drawn
+ * by HomeScreen over everything).
  */
 @Composable
-private fun DataMenu(actions: HomeActions) {
+private fun DataMenu(actions: HomeActions, ask: (List<DataLock>, () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var height by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
+    fun unlocked(then: () -> Unit) {
+        open = false
+        val core = actions.core ?: return then()
+        scope.launch {
+            val locks = runCatching { core.get(ListSerializer(DataLock.serializer()), "dataLocks") }.getOrElse { emptyList() }
+            if (locks.isEmpty()) then() else ask(locks, then)
+        }
+    }
     Box(Modifier.onSizeChanged { height = it.height }) {
         TopIcon(tr("Data"), databaseIcon, open) { open = !open }
         if (open) DropBelow(height, { open = false }) {
             MenuPanel(Modifier.width(200.dp)) {
                 Text(tr("Data"), Modifier.fillMaxWidth().padding(top = 2.dp), color = C.muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                PillButton(tr("Import"), { open = false; actions.pickImport() }, Modifier.fillMaxWidth(), bg = C.mustard, fg = C.onAccent, padding = PaddingValues(14.dp), fontSize = 17.sp)
-                PillButton(tr("Export"), { open = false; actions.export() }, Modifier.fillMaxWidth(), bg = C.mustard, fg = C.onAccent, padding = PaddingValues(14.dp), fontSize = 17.sp)
+                PillButton(tr("Import"), { unlocked(actions::pickImport) }, Modifier.fillMaxWidth(), bg = C.mustard, fg = C.onAccent, padding = PaddingValues(14.dp), fontSize = 17.sp)
+                PillButton(tr("Export"), { unlocked(actions::export) }, Modifier.fillMaxWidth(), bg = C.mustard, fg = C.onAccent, padding = PaddingValues(14.dp), fontSize = 17.sp)
             }
         }
     }

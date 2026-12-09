@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { exportAll, getConfig, getCurrentUser, importAll, setLanguage, setTracker } from '../db'
+import { db, exportAll, getConfig, getCurrentUser, importAll, setLanguage, setTracker } from '../db'
 import { barScale, targetBar } from '../calc'
 import { calories, fmt, pmText, rangeLabel, rangeText } from '../nutrients'
 import { bounds, sdOf, zero } from '../stats'
@@ -12,8 +12,8 @@ import { getState } from '../backup'
 import { SyncStatus } from './Backup'
 import { BodySummary } from './Body'
 import ExerciseDash from './ExerciseDash'
-import { BucketList, EntrySheet, MoneyGate, TransferSheet } from './Money'
-import { lock } from '../moneyLock'
+import { BucketList, DataLockSheet, EntrySheet, MoneyGate, TransferSheet } from './Money'
+import { lock, lockedOf, onLockChange } from '../moneyLock'
 import { loadBody } from '../forms'
 import { LANGS, getLang, plural, t } from '../i18n'
 
@@ -672,15 +672,25 @@ function useEscape(open, close) {
 
 /**
  * The top bar's data button, the same on every tab: a sign, "Data", drops below it with Import and Export, both of
- * everything (db.js TABLES: every tracker's). A tap outside or Escape closes it.
+ * everything (db.js TABLES: every tracker's). A tap outside or Escape closes it. Both hold every user's money: with
+ * a user's Money locked, its password first (DataLockSheet).
  */
 function DataMenu() {
   const [open, setOpen] = useState(false)
   useEscape(open, () => setOpen(false))
   const fileRef = useRef(null)
   const [importing, setImporting] = useState(null) // the file picked, until merge or replace is chosen
-  async function doExport() {
+  const [asking, setAsking] = useState(null) // Export or Import, waiting for the passwords
+  const users = useLiveQuery(() => db.users.toArray()) ?? []
+  const [, bump] = useState(0)
+  useEffect(() => onLockChange(() => bump((n) => n + 1)), [])
+  const locked = lockedOf(users)
+  const unlocked = (f) => () => {
     setOpen(false)
+    if (locked.length) setAsking(() => f)
+    else f()
+  }
+  async function doExport() {
     const text = await exportAll()
     await saveFile(new File([text], exportFileName(), { type: 'application/json' }))
   }
@@ -698,13 +708,14 @@ function DataMenu() {
           <div className="tracker-backdrop" onClick={() => setOpen(false)} />
           <div className="data-menu" role="menu">
             <h3 className="menu-title">{t('Data')}</h3>
-            <button className="menu-entry" role="menuitem" onClick={() => { setOpen(false); fileRef.current.click() }}>{t('Import')}</button>
-            <button className="menu-entry" role="menuitem" onClick={doExport}>{t('Export')}</button>
+            <button className="menu-entry" role="menuitem" onClick={unlocked(() => fileRef.current.click())}>{t('Import')}</button>
+            <button className="menu-entry" role="menuitem" onClick={unlocked(doExport)}>{t('Export')}</button>
           </div>
         </>
       )}
       <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={pickImport} />
       {importing && <ImportSheet file={importing} onClose={() => setImporting(null)} />}
+      {asking && <DataLockSheet users={locked} named={users.length > 1} onClose={() => setAsking(null)} onDone={() => { setAsking(null); asking() }} />}
     </div>
   )
 }

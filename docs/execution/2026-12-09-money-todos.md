@@ -1,7 +1,7 @@
 # Money: in and out apart, green balances, a password before Money shows
 
 - **Date:** 2026-12-09
-- **Status:** accepted; the password's storage is an open question (below)
+- **Status:** accepted; the storage was decided in [money-password-0.2.19](2026-12-09-money-password-0.2.19.md)
 - **Instructions:** [`docs/instructions/design.md`](../instructions/design.md) (Homescreen: money; Bucket screen);
   `TODOs.md`
 
@@ -40,12 +40,13 @@ how to handle it (encrypt, or keep the plain data away from the user) once every
 ## Consequences
 
 - Only a blocker: the money is in IndexedDB and the backup as before, readable with devtools or an export. Export and
-  Import aren't behind the password.
+  Import weren't behind the password (they are since [money-password-0.2.19](2026-12-09-money-password-0.2.19.md)).
 - A forgotten password has no way out in the app yet. Nothing is lost: it's on the user's row and can be removed
   there.
 - Android 0.2.18's native Money screens don't ask yet (queued in `android/README.md` "Next port").
 
 ## Open questions
 
-- How to hold the money: encrypted under the password, or plain but out of the user's reach. Options are given in
-  chat, 2026-12-09.
+- ~~How to hold the money: encrypted under the password, or plain but out of the user's reach.~~ Options given in chat
+  on 2026-12-09; the user picked the screen blocker, with Export and Import behind it too
+  ([money-password-0.2.19](2026-12-09-money-password-0.2.19.md)).

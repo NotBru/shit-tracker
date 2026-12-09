@@ -783,12 +783,21 @@ data class ExTrend(
 // --- Money (core.js moneyHome, moneySheets, bucketScreen, bucketEditor, moneyPeople) ---
 
 @Serializable
-data class MoneyHomeView(val buckets: List<BucketCard> = emptyList(), val archived: List<BucketCard> = emptyList())
+data class MoneyHomeView(
+    val buckets: List<BucketCard> = emptyList(),
+    val archived: List<BucketCard> = emptyList(),
+    /** Money's password not given yet (moneyLock.js): nothing of the money came. */
+    val locked: Boolean = false,
+    val hasLock: Boolean = false,
+    /** "Set a password" / "Change the password". */
+    val password: String = "",
+)
 
 @Serializable
 data class BucketCard(val id: String, val name: String, val shared: Boolean = false, val balances: List<MoneyAmount> = emptyList())
 
-@Serializable data class MoneyAmount(val amount: String, val currency: String, val neg: Boolean = false)
+/** An amount: `pos` green, `neg` red (Money.jsx signClass). */
+@Serializable data class MoneyAmount(val amount: String, val currency: String, val pos: Boolean = false, val neg: Boolean = false)
 
 /** The +/− and move sheets: the user's buckets, currencies known, each sheet's new form (kept as core.js made it). */
 @Serializable
@@ -803,6 +812,8 @@ data class MovePreview(val exchange: Boolean, val received: String, val unitOf: 
 @Serializable
 data class BucketView(
     val id: String,
+    /** Money's password not given yet: nothing else came. */
+    val locked: Boolean = false,
     /** No such bucket here (deleted, or gone for everyone). */
     val missing: String? = null,
     val title: String = "",
@@ -820,7 +831,8 @@ data class BucketView(
     val currencies: List<String> = emptyList(),
 )
 
-@Serializable data class BucketPerson(val name: String, val text: String)
+/** A person's share in each currency (none: 0). */
+@Serializable data class BucketPerson(val name: String, val amounts: List<MoneyAmount> = emptyList())
 
 @Serializable
 data class SettleRow(val text: String, val amount: String, val mine: Boolean = false, val pay: JsonObject, val question: String)
@@ -864,8 +876,14 @@ data class BucketEditorView(
 @Serializable data class DeleteReply(val gone: Boolean = false)
 
 @Serializable
-data class PeopleView(val user: String, val list: List<PersonRow> = emptyList(), val mine: PersonLinkQr? = null, val noBackup: String? = null)
+data class PeopleView(val user: String = "", val locked: Boolean = false, val list: List<PersonRow> = emptyList(), val mine: PersonLinkQr? = null, val noBackup: String? = null)
 
 @Serializable data class PersonRow(val id: String, val name: String, val short: String, val question: String)
 @Serializable data class PersonLinkQr(val link: String, val qr: List<String>)
-@Serializable data class PersonIntro(val text: String)
+@Serializable data class PersonIntro(val text: String, val locked: Boolean = false)
+
+/** Money's password sheet: its title and what it says (core.js moneyPasswordSheet). */
+@Serializable data class PasswordSheetText(val title: String, val text: String)
+
+/** A user whose Money is locked, asked for before Export or Import (core.js dataLocks). */
+@Serializable data class DataLock(val id: String, val label: String)

@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.StrokeCap
@@ -52,11 +54,13 @@ import app.shittracker.Core
 import app.shittracker.DeleteReply
 import app.shittracker.FoodLabel
 import app.shittracker.HistoryLine
+import app.shittracker.DataLock
 import app.shittracker.MoneyAmount
 import app.shittracker.MoneyHomeView
 import app.shittracker.MoneySheets
 import app.shittracker.MovePreview
 import app.shittracker.PeopleView
+import app.shittracker.PasswordSheetText
 import app.shittracker.PersonIntro
 import app.shittracker.SaveReply
 import app.shittracker.SelectOption
@@ -74,6 +78,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -100,23 +105,106 @@ fun rememberMoneySync(core: Core?): String? {
 
 // --- The homescreen's buckets ---------------------------------------------------------------------------------------
 
-/** Money.jsx BucketList: the buckets, the last used first; + add bucket; people you share with; the archived, folded. */
+/**
+ * Money.jsx BucketList: the buckets, the last used first; + add bucket; people you share with; the password; the
+ * archived, folded. The sheets `open` asks for ("bucket", "password") are drawn by the homescreen, outside its scroll.
+ */
 @Composable
-fun MoneyHome(view: MoneyHomeView?, core: Core?, go: (String) -> Unit) {
-    var editing by remember { mutableStateOf(false) }
+fun MoneyHome(view: MoneyHomeView?, core: Core?, go: (String) -> Unit, open: (String) -> Unit) {
     var showArchived by rememberSaveable { mutableStateOf(false) }
     rememberMoneySync(core)
     if (view == null) return
     Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 136.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (b in view.buckets) BucketCardView(b) { go("/bucket/${b.id}") }
-        AddRow(tr("+ add bucket"), { editing = true })
+        AddRow(tr("+ add bucket"), { open("bucket") })
         LinkRow(tr("People you share with")) { go("/people") }
+        LinkRow(view.password) { open("password") }
         if (view.archived.isNotEmpty()) {
             LinkRow("${if (showArchived) "▾" else "▸"} ${tr("Archived ({n})", "n" to view.archived.size)}") { showArchived = !showArchived }
             if (showArchived) for (b in view.archived) BucketCardView(b) { go("/bucket/${b.id}") }
         }
     }
-    if (editing && core != null) BucketEditorSheet(core, null, { editing = false }) { editing = false }
+}
+
+// --- Money's password (moneyLock.js) -----------------------------------------------------------------------------
+
+/**
+ * Money.jsx LockBox: Money's password, before any of it shows. Given, core.js's views come again open (bridge.js);
+ * `onOpened` for what was asked only once.
+ */
+@Composable
+fun LockBox(core: Core, onOpened: () -> Unit = {}) {
+    var password by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    fun submit() = scope.launch {
+        val ok = runCatching { (core.call("moneyUnlock", JsonPrimitive(password)) as? JsonPrimitive)?.booleanOrNull }.getOrNull() == true
+        if (ok) onOpened() else wrong = true
+    }
+    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 48.dp), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 360.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr("Money is locked."), color = C.text, fontSize = 16.sp, textAlign = TextAlign.Center)
+            TextBox(password, { password = it; wrong = false }, placeholder = tr("Password"), password = true, focusRequester = focus, onDone = { submit() })
+            if (wrong) Text(tr("Wrong password."), color = C.warn, fontSize = 13.sp)
+            PillButton(tr("Unlock"), { submit() }, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** A screen of Money's own (a bucket, People) while it's locked: its password, under "Money". */
+@Composable
+private fun LockedScreen(core: Core, onOpened: () -> Unit = {}) =
+    ScreenFrame(tr("Money"), onBack = core::back) { LockBox(core, onOpened) }
+
+/** Money.jsx PasswordSheet: sets, changes or removes the password Money asks for (both boxes empty: removed). */
+@Composable
+fun PasswordSheet(core: Core, onClose: () -> Unit) {
+    var text by remember { mutableStateOf<PasswordSheetText?>(null) }
+    var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    var ask by remember { mutableStateOf<Asking?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { runCatching { core.get(PasswordSheetText.serializer(), "moneyPasswordSheet") }.onSuccess { text = it } }
+    val t = text ?: return
+    fun save() = scope.launch {
+        val r = runCatching { core.get(SaveReply.serializer(), "setMoneyPassword", JsonPrimitive(password), JsonPrimitive(again)) }.getOrElse { SaveReply(alert = it.message) }
+        if (r.alert != null) ask = Asking(r.alert) else onClose()
+    }
+    SheetOverlay(onClose) {
+        SheetTitle(t.title)
+        Muted(t.text, size = 13.sp)
+        Field(tr("Password")) { TextBox(password, { password = it }, password = true) }
+        Field(tr("Again")) { TextBox(again, { again = it }, password = true, onDone = { save() }) }
+        SheetActions(tr("Save"), { save() }, onClose)
+    }
+    ask?.Show { ask = null }
+}
+
+/**
+ * Home.jsx DataMenu's DataLockSheet: before Export or Import, the password of each user whose Money is locked (the
+ * files hold everyone's money). All right: `onDone`.
+ */
+@Composable
+fun DataLockSheet(core: Core, users: List<DataLock>, onDone: () -> Unit, onClose: () -> Unit) {
+    var given by remember { mutableStateOf(mapOf<String, String>()) }
+    var wrong by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    fun submit() = scope.launch {
+        val bad = runCatching { (core.call("dataUnlock", js(*given.toList().toTypedArray())) as? JsonPrimitive)?.contentOrNull }
+            .getOrElse { users.first().id }
+        if (bad == null) onDone() else wrong = bad
+    }
+    SheetOverlay(onClose) {
+        SheetTitle(tr("Money is locked."))
+        Muted(tr("Export and Import have the money in them: its password first."), size = 13.sp)
+        for (u in users) Field(u.label) {
+            TextBox(given[u.id] ?: "", { given = given + (u.id to it); wrong = null }, password = true)
+            if (wrong == u.id) Text(tr("Wrong password."), color = C.warn, fontSize = 13.sp)
+        }
+        SheetActions(tr("Unlock"), { submit() }, onClose)
+    }
 }
 
 /** `.list li.link`: an accent line, centred. */
@@ -141,11 +229,14 @@ private fun BucketCardView(b: BucketCard, onClick: () -> Unit) {
     }
 }
 
-/** "1,500 ARS": the amount bold (red when below 0), the currency muted. */
+/** "1,500 ARS": the amount bold (green above 0, red below), the currency muted. */
 private fun amountText(a: MoneyAmount, size: Int) = buildAnnotatedString {
-    withStyle(SpanStyle(color = if (a.neg) C.prot else C.text, fontWeight = FontWeight.Bold, fontSize = size.sp)) { append(a.amount) }
+    withStyle(SpanStyle(color = signColor(a, C.text), fontWeight = FontWeight.Bold, fontSize = size.sp)) { append(a.amount) }
     append(" ${a.currency}")
 }
+
+/** Money.jsx signClass's colour: green above 0, red below, else `plain`. */
+private fun signColor(a: MoneyAmount, plain: androidx.compose.ui.graphics.Color) = when { a.pos -> C.kcal; a.neg -> C.prot; else -> plain }
 
 // --- +/− and move ------------------------------------------------------------------------------------------------
 
@@ -163,9 +254,9 @@ private fun bucketOptions(s: MoneySheets) = s.buckets.map { SelectOption(it.id, 
 @Composable
 private fun NoBuckets(onClose: () -> Unit) = Ask(tr("Add a bucket first: + add bucket, on the homescreen."), onClose)
 
-/** Money.jsx EntrySheet: money in or out of a bucket; out, maybe a food bought (and how much of it). */
+/** Money.jsx EntrySheet: money in or out of a bucket (`startSign`: the side it opens on); out, maybe a food bought. */
 @Composable
-fun EntrySheet(core: Core, bucketId: String?, onClose: () -> Unit) {
+fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, onClose: () -> Unit) {
     var sheets by remember { mutableStateOf<MoneySheets?>(null) }
     var form by remember { mutableStateOf<JsonObject?>(null) }
     var ask by remember { mutableStateOf<Asking?>(null) }
@@ -173,7 +264,7 @@ fun EntrySheet(core: Core, bucketId: String?, onClose: () -> Unit) {
     var picked by remember { mutableStateOf<FoodLabel?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
-        runCatching { core.get(MoneySheets.serializer(), "moneySheets", jsOf(bucketId)) }.onSuccess { sheets = it; form = it.entry }
+        runCatching { core.get(MoneySheets.serializer(), "moneySheets", jsOf(bucketId)) }.onSuccess { sheets = it; form = it.entry.with("sign", startSign) }
     }
     val s = sheets ?: return
     val f = form ?: return
@@ -298,11 +389,12 @@ private val editIcon = svgPath("M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4")
 @Composable
 fun BucketScreen(view: BucketView?, core: Core) {
     var editing by remember { mutableStateOf(false) }
-    var sheet by remember { mutableStateOf<String?>(null) } // "entry" | "gift"
+    var sheet by remember { mutableStateOf<String?>(null) } // "in" | "out" | "gift"
     var settling by rememberSaveable { mutableStateOf(false) }
     var ask by remember { mutableStateOf<Asking?>(null) }
     val scope = rememberCoroutineScope()
     val syncError = rememberMoneySync(if (view?.shared == true) core else null)
+    if (view?.locked == true) return LockedScreen(core)
     if (view?.missing != null) {
         ScreenFrame(tr("Bucket"), onBack = core::back) { Muted(view.missing) }
         return
@@ -327,7 +419,11 @@ fun BucketScreen(view: BucketView?, core: Core) {
                 }
                 if (settling || view.pending.isNotEmpty()) Settle(view, settling, core) { ask = it }
             }
-            AddRow(tr("+ in or out"), { sheet = "entry" })
+            // In at the left, out at the right: each opens the sheet on its side.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AddRow("+ ${tr("in")}", { sheet = "in" }, Modifier.weight(1f))
+                AddRow("− ${tr("out")}", { sheet = "out" }, Modifier.weight(1f))
+            }
             for (e in view.history) HistoryRow(e) {
                 ask = Asking(tr("Cancel this entry?"), tr("Cancel this entry")) { scope.launch { runCatching { core.call("bucketCancel", JsonPrimitive(e.id)) } } }
             }
@@ -336,7 +432,7 @@ fun BucketScreen(view: BucketView?, core: Core) {
         if (view != null) {
             if (editing) BucketEditorSheet(core, view.id, { editing = false }) { editing = false; core.replace("/") }
             when (sheet) {
-                "entry" -> EntrySheet(core, view.id) { sheet = null }
+                "in", "out" -> EntrySheet(core, view.id, if (sheet == "in") 1 else -1) { sheet = null }
                 "gift" -> GiftSheet(core, view) { sheet = null }
             }
         }
@@ -358,7 +454,12 @@ private fun PeopleLine(view: BucketView) {
     FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (p in view.people) Text(buildAnnotatedString {
             withStyle(SpanStyle(color = C.text, fontWeight = FontWeight.SemiBold)) { append(p.name) }
-            append(" ${p.text}")
+            append(" ")
+            if (p.amounts.isEmpty()) append("0")
+            p.amounts.forEachIndexed { i, a ->
+                if (i > 0) append(", ")
+                withStyle(SpanStyle(color = signColor(a, C.muted))) { append("${a.amount} ${a.currency}") }
+            }
         }, color = C.muted, fontSize = 13.sp)
     }
 }
@@ -517,6 +618,7 @@ fun PeopleScreen(view: PeopleView?, core: Core) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     rememberMoneySync(if (view?.list?.isNotEmpty() == true) core else null)
+    if (view?.locked == true) return LockedScreen(core)
     ScreenFrame(tr("People you share with"), view?.user, onBack = core::back) {
         if (view == null) return@ScreenFrame
         for (p in view.list) ListCard(null, onDelete = {
@@ -558,7 +660,9 @@ fun PersonScreen(core: Core, key: String, given: String) {
     var name by remember { mutableStateOf(given) }
     var ask by remember { mutableStateOf<Asking?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { runCatching { core.get(PersonIntro.serializer(), "personIntro") }.onSuccess { intro = it } }
+    var asked by remember { mutableStateOf(0) } // asked again once Money is opened
+    LaunchedEffect(asked) { runCatching { core.get(PersonIntro.serializer(), "personIntro") }.onSuccess { intro = it } }
+    if (intro?.locked == true) return LockedScreen(core) { asked++ }
     ScreenFrame(tr("Add someone"), onBack = core::back) {
         intro?.let { Text(it.text, color = C.text, fontSize = 16.sp) }
         Field(tr("Their name (as you call them)")) { TextBox(name, { name = it }) }

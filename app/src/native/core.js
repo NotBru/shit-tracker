@@ -38,7 +38,8 @@ import { TABLE_NAMES, rowLabel, shownValue, statusText } from '../screens/Backup
 import ES from '../es'
 import * as mo from '../money'
 import * as ms from '../moneyShare'
-import { historyLine, pendingPayments, personFrom, receivedAmount, swappedPrice } from '../screens/Money'
+import { historyLine, pendingPayments, personFrom, receivedAmount, signClass, swappedPrice } from '../screens/Money'
+import * as ml from '../moneyLock'
 import { loadExerciseDash } from '../exerciseDash'
 import { DEFAULT_STOP, signed as signedDiff, when as sessionWhen } from '../screens/ExerciseDash'
 import { LANGS, getLang, plural, setLang, t } from '../i18n'
@@ -143,8 +144,11 @@ export function pieScene(n, k) {
   return { id: lastPie.id, ...scenePie({ ...lastPie, n, k, pal }) }
 }
 
-/** The homescreen's tracker (Home.jsx TrackerPicker): this device's own. */
-export const setTracker = (key) => setTrackerRow(key)
+/** The homescreen's tracker (Home.jsx TrackerPicker): this device's own. Another than money locks Money (moneyLock.js). */
+export function setTracker(key) {
+  if (key !== 'money') ml.lock()
+  return setTrackerRow(key)
+}
 
 /** The line under the pie for the ring at `kcal`: {bold, text}. */
 export const pieReadout = (kcal) => (lastPie ? readPie(lastPie.model, lastPie.total, lastPie.steps, kcal) : null)
@@ -158,6 +162,18 @@ export function syncStatus() {
     text: `${statusText(s)} ${{ off: t('Tap to set it up.'), conflict: t('Tap to pick which to keep.') }[st] ?? t('Tap to open Backup.')}`,
     label: st === 'conflict' && conflictLabelShown() ? t('Merge conflict') : null,
   }
+}
+
+/** Before Export or Import (Home.jsx DataMenu): the users whose Money is locked, whose passwords come first; each box's label. */
+export async function dataLocks() {
+  const users = await db.users.toArray()
+  return ml.lockedOf(users).map((u) => ({ id: u.id, label: users.length > 1 ? t('{name}’s password', { name: u.name }) : t('Password') }))
+}
+
+/** Whether `given` ({userId: password}) has the right password of every user whose Money is locked: the wrong one's id, or null. */
+export async function dataUnlock(given) {
+  const bad = ml.lockedOf(await db.users.toArray()).find((u) => !ml.rightPassword(u, given?.[u.id] ?? ''))
+  return bad?.id ?? null
 }
 
 /** Export databases: the file's name and text. */
@@ -1506,17 +1522,53 @@ export function exerciseTrend(exerciseId, key, stop) {
 
 // --- Money (screens/Money.jsx) ----------------------------------------------------------------------------------
 
+/** An amount and its currency; `pos` / `neg` as Money.jsx signClass (green, red). */
+const moneyAmount = (v, c) => ({ amount: mo.money(v), currency: c, pos: signClass(v) === 'pos', neg: signClass(v) === 'neg' })
+
 const moneyCard = ({ bucket, entries }) => ({
   id: bucket.id, name: bucket.name || '…', shared: ms.isShared(bucket),
-  balances: mo.shownBalances(bucket, entries).map(([c, v]) => ({ amount: mo.money(v), currency: c, neg: v < 0 })),
+  balances: mo.shownBalances(bucket, entries).map(([c, v]) => moneyAmount(v, c)),
 })
+
+/**
+ * Money's views while it's locked (Money.jsx MoneyGate): nothing of the money. `hasLock` also says whether the view
+ * may be kept for the next start (Snapshots, App.kt): not with a password.
+ */
+const lockedView = (user, extra = {}) => (ml.isOpen(user) ? null : { ...extra, locked: true, hasLock: true })
 
 /** The money tracker's homescreen (Money.jsx BucketList): the user's buckets, the last used first; the archived ones. */
 async function moneyHome() {
   const user = await getCurrentUser()
-  return {
+  return lockedView(user) ?? {
+    hasLock: ml.hasLock(user),
+    password: ml.hasLock(user) ? t('Change the password') : t('Set a password'),
     buckets: (await mo.loadBuckets(user.id)).map(moneyCard),
     archived: (await mo.loadBuckets(user.id, { archived: true })).map(moneyCard),
+  }
+}
+
+// --- Money's password (moneyLock.js; Money.jsx MoneyGate, LockBox, PasswordSheet) ---------------------------------
+
+/** Opens Money if `password` is the current user's: whether it was. Watched views then come again (bridge.js). */
+export const moneyUnlock = async (password) => ml.unlock(await getCurrentUser(), password ?? '')
+
+/** Money is left (the app out of sight): its password again next time. */
+export const lockMoney = () => ml.lock()
+
+/** Sets the current user's password (empty: removed): {alert} when the two differ. */
+export async function setMoneyPassword(password, again) {
+  if ((password ?? '') !== (again ?? '')) return { alert: t('The two passwords differ.') }
+  const user = await getCurrentUser()
+  if (password || ml.hasLock(user)) await ml.setLock(user, password ?? '')
+  return { alert: null }
+}
+
+/** The password sheet's texts: its title and what it says. */
+export async function moneyPasswordSheet() {
+  const had = ml.hasLock(await getCurrentUser())
+  return {
+    title: had ? t('Change the password') : t('Set a password'),
+    text: `${t('Money asks for it before it shows, each time: after another tracker, or the app was in the background.')}${had ? ` ${t('Leave both empty to remove it.')}` : ''}`,
   }
 }
 
@@ -1577,9 +1629,11 @@ export async function saveMove(form) {
  * {missing}: no such bucket here.
  */
 export async function bucketScreen(id) {
+  const user = await getCurrentUser()
+  const shut = lockedView(user, { id })
+  if (shut) return shut
   const d = await mo.loadBucket(id)
   if (!d) return { id, missing: t('No such bucket here.') }
-  const user = await getCurrentUser()
   const { bucket, entries, history, members } = d
   const name = (pid) => members.find((m) => m.id === pid)?.name ?? t('someone')
   const several = members.length > 1
@@ -1590,11 +1644,11 @@ export async function bucketScreen(id) {
   const amount = (v, c) => `${mo.money(v)} ${c}`
   return {
     id, title: bucket.name, subtitle: [members.map((m) => m.name).join(', '), bucket.archived && t('archived')].filter(Boolean).join(' · '),
-    shared: ms.isShared(bucket), several,
-    balances: mo.shownBalances(bucket, entries).map(([c, v]) => ({ amount: mo.money(v), currency: c, neg: v < 0 })),
+    shared: ms.isShared(bucket), several, hasLock: ml.hasLock(user),
+    balances: mo.shownBalances(bucket, entries).map(([c, v]) => moneyAmount(v, c)),
     people: members.length > 1 ? members.map((m) => {
       const own = Object.entries(standing).map(([c, mm]) => [c, mm.get(m.id) ?? 0]).filter(([, v]) => Math.abs(v) >= 0.005)
-      return { name: m.name, text: own.length ? own.map(([c, v]) => amount(v, c)).join(', ') : '0' }
+      return { name: m.name, amounts: own.map(([c, v]) => moneyAmount(v, c)) }
     }) : [],
     waiting: ms.isShared(bucket) && await ms.waiting(bucket) ? t('Waiting for everyone in it to open Money once: the bucket syncs after.') : null,
     asks: asks.size ? t('Asked to delete it: {names}. It goes once everyone has.', { names: [...asks].map(name).join(', ') }) : null,
@@ -1686,10 +1740,12 @@ export async function bucketDelete(id) {
 /** People you share with (Money.jsx People): the user's list, and their own link and its QR (null: no backup). */
 export async function moneyPeople() {
   const user = await getCurrentUser()
+  const shut = lockedView(user, { user: user.name })
+  if (shut) return shut
   const list = await db.people.where('userId').equals(user.id).sortBy('name')
   const mine = await ms.myPersonLink(user)
   return {
-    user: user.name,
+    user: user.name, hasLock: ml.hasLock(user),
     list: list.map((p) => ({
       id: p.id, name: p.name, short: `${p.key.slice(0, 8)}…`,
       question: t('Take {name} off your people? Buckets already shared with them stay shared.', { name: p.name }),
@@ -1715,5 +1771,5 @@ export async function dropPerson(id) {
 /** Someone's link (Money.jsx PersonLink, `#/person?key=…&name=…`): what adding them means, for the current user. */
 export async function personIntro() {
   const user = await getCurrentUser()
-  return { text: t('Add them to {user}’s people? Buckets they share with {user} then show up here, and {user} can share buckets with them.', { user: user.name }) }
+  return lockedView(user, { text: '' }) ?? { text: t('Add them to {user}’s people? Buckets they share with {user} then show up here, and {user} can share buckets with them.', { user: user.name }) }
 }

@@ -74,4 +74,4 @@ the bucket, which counts once the payee confirms it.
 
 ## Open questions
 
-- Should only the bucket's maker add people? Now anyone in it can (from their own list).
+- ~~Should only the bucket's maker add people?~~ No: anyone in it can, from their own list (the user, 2026-12-09).

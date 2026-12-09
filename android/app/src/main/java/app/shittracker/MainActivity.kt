@@ -116,9 +116,10 @@ class MainActivity : ComponentActivity() {
         engine.resume()
     }
 
-    /** Out of sight: the web app syncs; the app stays up until it's done (SyncJob). */
+    /** Out of sight: Money asks for its password again (moneyLock.js); the web app syncs, the app up until it's done (SyncJob). */
     override fun onStop() {
         super.onStop()
+        lifecycleScope.launch { runCatching { engine.call("lockMoney") } }
         val state = engine.sync.value?.state
         if (state != null && state != "off") SyncJob.schedule(this)
     }

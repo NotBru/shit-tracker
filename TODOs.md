@@ -1,5 +1,4 @@
 ## Queued
-- User-set password before displaying the money tab, each time. Ask me how to handle this (encrypt vs. hold plaintext but have it far from the user)
 
 ## Not queued
 - Ensure PQ
@@ -16,3 +15,4 @@
 7. Sets must be editable! and their timeline expanded when clicking on them in the database edit field.
 8. + in or out should just be split into in or out, one button at the left and another at the right
 9. Have positive balances be green.
+10. User-set password before displaying the money tab, each time. Ask me how to handle this (encrypt vs. hold plaintext but have it far from the user)

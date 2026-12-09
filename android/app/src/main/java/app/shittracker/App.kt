@@ -132,11 +132,13 @@ private fun Route.args() = JsonObject(query.mapValues { JsonPrimitive(it.value) 
 fun <T> watchView(activity: MainActivity, name: String, args: List<JsonElement>, ser: KSerializer<T>, snapshot: Boolean = true): T? {
     val key = "$name?${args.joinToString("&")}"
     val initial = remember(key) {
-        if (!snapshot) null else Snapshots.load(activity, key)?.let { runCatching { bridgeJson.decodeFromString(ser, it) }.getOrNull() }
+        if (!snapshot) null else Snapshots.load(activity, key)?.let { text ->
+            runCatching { bridgeJson.decodeFromJsonElement(ser, bridgeJson.parseToJsonElement(text).forSnapshot()) }.getOrNull()
+        }
     }
     val flow = remember(key) {
         activity.engine.watch(name, *args.toTypedArray())
-            .onEach { if (snapshot) Snapshots.save(activity, key, it) }
+            .onEach { if (snapshot) Snapshots.save(activity, key, it.forSnapshot()) }
             .map { bridgeJson.decodeFromJsonElement(ser, it) }
             .catch { activity.toast(tr("Couldn't show this: {error}", "error" to it.message)) }
     }
@@ -297,6 +299,21 @@ private fun ExTargetsRoute(activity: MainActivity, r: Route) {
         activity.engine.replace("/exercise-targets")
     }
     ExerciseTargetsScreen(view, activity.engine, editing) { editing = it }
+}
+
+/**
+ * A view as kept for the next start: Money's, with a password (`hasLock`), only locked, so the start shows none of it
+ * before core.js says whether it's open (it never is, then).
+ */
+private fun JsonElement.forSnapshot(): JsonElement {
+    val o = this as? JsonObject ?: return this
+    val shut = JsonObject(mapOf("locked" to JsonPrimitive(true), "hasLock" to JsonPrimitive(true)))
+    fun JsonObject.locks() = (this["hasLock"] as? JsonPrimitive)?.content == "true"
+    if (o.locks()) return JsonObject(shut + listOfNotNull(o["id"]?.let { "id" to it }))
+    // Money's homescreen from before 0.2.19 says nothing of a password: as if it had one.
+    val money = o["money"] as? JsonObject
+    if (money != null && (money.locks() || "hasLock" !in money)) return JsonObject(o + ("money" to shut))
+    return this
 }
 
 /** The last view of each native screen, kept between runs so the app shows something at once. */

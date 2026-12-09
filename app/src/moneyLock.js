@@ -1,5 +1,5 @@
 // Money's password (design.md, Money: Password): the user's own, asked before the Money tab or a bucket shows, every
-// time. For now only a blocker in the UI: the money stays in the database and the backup as it was. The user's row
+// time, and before Export or Import (they hold every user's money). For now only a blocker in the UI: the money stays in the database and the backup as it was. The user's row
 // keeps a salted, stretched hash (`moneyLock: {salt, hash}`), synced like the rest of the row, so every device asks for
 // the same password. The hash is plain JS: the dev server (http, not localhost) has no WebCrypto.
 // Unlocked until Money is left: another tracker picked, the app hidden (another app, another tab, the screen off) or
@@ -96,9 +96,15 @@ export function lock() {
   changed()
 }
 
+/** Whether `password` is the user's (Money stays as it is). */
+export const rightPassword = (user, password) => hasLock(user) && lockHash(password, user.moneyLock.salt) === user.moneyLock.hash
+
+/** Of `users`, those whose Money is locked now: Export and Import ask for their passwords first (all users' money is in them). */
+export const lockedOf = (users) => users.filter((u) => !isOpen(u))
+
 /** Opens Money if `password` is the user's: whether it was. */
 export function unlock(user, password) {
-  if (!hasLock(user) || lockHash(password, user.moneyLock.salt) !== user.moneyLock.hash) return false
+  if (!rightPassword(user, password)) return false
   unlocked = user.id
   changed()
   return true

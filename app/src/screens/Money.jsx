@@ -8,7 +8,7 @@ import {
   settlement, shownBalances, signedMoney, standings, unitPrice,
 } from '../money'
 import { isShared, myPersonLink, syncShared, waiting } from '../moneyShare'
-import { hasLock, isOpen, onLockChange, setLock, unlock } from '../moneyLock'
+import { hasLock, isOpen, onLockChange, rightPassword, setLock, unlock } from '../moneyLock'
 import { toLocalInput } from '../time'
 import { DateTimeInput, Field, ItemPicker, Screen, enterSaves, go, replace } from '../components'
 import { Qr } from './Backup'
@@ -59,6 +59,39 @@ function LockBox({ user }) {
       {wrong && <p className="small warn-text" role="alert">{t('Wrong password.')}</p>}
       <button type="submit">{t('Unlock')}</button>
     </form>
+  )
+}
+
+/**
+ * Before Export or Import (Home.jsx DataMenu): the password of each user in `users` (those whose Money is locked), as
+ * the files hold everyone's money; `named`: each box says whose (the app has several users). All right: `onDone`, in the tap itself (Import opens the file picker from it).
+ */
+export function DataLockSheet({ users, named, onDone, onClose }) {
+  const [given, setGiven] = useState({})
+  const [wrong, setWrong] = useState(null)
+  function submit() {
+    const bad = users.find((u) => !rightPassword(u, given[u.id] ?? ''))
+    if (bad) return setWrong(bad.id)
+    onDone()
+  }
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} onKeyDown={enterSaves(submit)}>
+        <h2>{t('Money is locked.')}</h2>
+        <p className="small muted">{t('Export and Import have the money in them: its password first.')}</p>
+        {users.map((u, i) => (
+          <Field key={u.id} label={named ? t('{name}’s password', { name: u.name }) : t('Password')}>
+            <input type="password" value={given[u.id] ?? ''} autoFocus={i === 0} autoComplete="current-password"
+              onChange={(e) => { setGiven({ ...given, [u.id]: e.target.value }); setWrong(null) }} />
+            {wrong === u.id && <p className="small warn-text" role="alert">{t('Wrong password.')}</p>}
+          </Field>
+        ))}
+        <div className="row actions">
+          <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
+          <button onClick={submit}>{t('Unlock')}</button>
+        </div>
+      </div>
+    </div>
   )
 }
 
