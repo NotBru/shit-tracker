@@ -3,14 +3,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getCurrentUser, itemLabel } from '../db'
 import { loadContext } from '../calc'
 import {
-  addEntry, addGift, addPayment, addPerson, addTransfer, askToDelete, bucketForm, cancelEntry, confirmPayment, deleteAsks,
-  live, loadBucket, loadBuckets, memberIds, money, parseAmount, typedNumber, removeBucket, removePerson, saveBucket, setArchived,
-  settlement, shownBalances, signedMoney, standings, unitPrice,
+  addCategory, addEntry, addGift, addPayment, addPerson, addTransfer, askToDelete, boughtText, bucketForm, cancelEntry,
+  categoryItems, categoryName, confirmPayment, deleteAsks, FOOD, live, loadBucket, loadBuckets, loadCategories, memberIds,
+  money, parseAmount, typedNumber, removeBucket, removePerson, saveBucket, setArchived, settlement, shownBalances,
+  signedMoney, standings, unitPrice,
 } from '../money'
 import { isShared, myPersonLink, syncShared, waiting } from '../moneyShare'
 import { hasLock, isOpen, onLockChange, rightPassword, setLock, unlock } from '../moneyLock'
 import { toLocalInput } from '../time'
-import { DateTimeInput, Field, ItemPicker, Screen, enterSaves, go, replace } from '../components'
+import { DateTimeInput, Field, ItemPicker, Screen, Select, enterSaves, go, replace } from '../components'
 import { Qr } from './Backup'
 import { t } from '../i18n'
 
@@ -215,7 +216,74 @@ function PooledSwitch({ value, onChange }) {
   )
 }
 
-/** + / −: money in or out of a bucket; out, maybe a food bought (and how much of it). */
+const NEW_CATEGORY = '\u0000new' // the category dropdown's "+ new category…"
+
+/**
+ * What money went out on: a category (Food, those made, "+ new category…" to make one) and, under it, the item with how
+ * much of it: Food's a food from the database (its unit g by default), another's free text with what it had before as
+ * suggestions, and a unit that may stay empty ("1 month", "2").
+ */
+function BoughtFields({ ctx, category, product, onChange }) {
+  const categories = useLiveQuery(loadCategories)
+  const past = useLiveQuery(() => (category && category !== FOOD ? categoryItems(category) : null), [category])
+  const [naming, setNaming] = useState(null) // the new category's name, while it's typed
+  if (!categories) return null
+  const setProduct = (p) => onChange({ product: { itemId: null, label: '', amount: '', unit: category === FOOD ? 'g' : '', ...product, ...p } })
+  const pick = (c) => (c === NEW_CATEGORY ? setNaming('') : onChange({ category: c, product: null }))
+  async function make() {
+    const r = await addCategory(naming)
+    if (r.alert) return alert(r.alert)
+    setNaming(null)
+    onChange({ category: r.category, product: null })
+  }
+  const options = [
+    { value: '', label: t('None') },
+    ...categories.map((c) => ({ value: c, label: categoryName(c) })),
+    { value: NEW_CATEGORY, label: t('+ new category…') },
+  ]
+  const shown = category === FOOD ? !!product?.label : !!category
+  return (
+    <>
+      <Field label={t('Category')}>
+        {naming === null
+          ? <Select value={category ?? ''} options={options} onChange={pick} aria-label={t('Category')} />
+          : (
+            <div className="row money-amount" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); make() } }}>
+              <input value={naming} autoFocus placeholder={t('Gym, rent…')} aria-label={t('New category')} onChange={(e) => setNaming(e.target.value)} />
+              <button onClick={make}>{t('Add')}</button>
+              <button className="secondary" onClick={() => setNaming(null)}>{t('Cancel')}</button>
+            </div>
+          )}
+      </Field>
+      {category && (
+        <Field label={category === FOOD ? t('Food bought (optional)') : t('Item (optional)')}>
+          {category === FOOD
+            ? ctx && <ItemPicker ctx={ctx} value={product?.itemId ?? null} onChange={(id) => setProduct({ itemId: id, label: itemLabel(ctx.items.get(id)) })} />
+            : (
+              <>
+                <input value={product?.label ?? ''} list="money-items" placeholder={t('What, in {category}…', { category })} aria-label={t('Item bought')}
+                  onChange={(e) => setProduct({ label: e.target.value })} />
+                <datalist id="money-items">{past?.items.map((x) => <option key={x} value={x} />)}</datalist>
+              </>
+            )}
+          {shown && (
+            <div className="row money-amount">
+              <input inputMode="decimal" value={product?.amount ?? ''} placeholder={t('quantity')} aria-label={t('Quantity bought')}
+                onChange={(e) => setProduct({ amount: e.target.value })} />
+              <input className="unit-box" value={product?.unit ?? (category === FOOD ? 'g' : '')} list={category === FOOD ? undefined : 'money-units'}
+                placeholder={t('unit')} aria-label={t('unit')}
+                onChange={(e) => setProduct({ unit: e.target.value })} />
+              {category !== FOOD && <datalist id="money-units">{past?.units.map((x) => <option key={x} value={x} />)}</datalist>}
+              {category === FOOD && <button className="secondary" onClick={() => onChange({ product: null })}>{t('Unlink')}</button>}
+            </div>
+          )}
+        </Field>
+      )}
+    </>
+  )
+}
+
+/** + / −: money in or out of a bucket; out, maybe what on (a category, an item, how much of it). */
 export function EntrySheet({ onClose, bucketId, sign = -1 }) {
   const buckets = useBuckets()
   const ctx = useLiveQuery(loadContext)
@@ -223,7 +291,7 @@ export function EntrySheet({ onClose, bucketId, sign = -1 }) {
   useEffect(() => {
     if (form || !buckets) return
     const b = buckets.find((x) => x.bucket.id === bucketId) ?? buckets[0]
-    setForm({ bucketId: b?.bucket.id ?? '', sign, amount: '', currency: b?.bucket.currencies?.[0] ?? '', datetime: now(), note: '', product: null })
+    setForm({ bucketId: b?.bucket.id ?? '', sign, amount: '', currency: b?.bucket.currencies?.[0] ?? '', datetime: now(), note: '', category: '', product: null })
   }, [buckets])
   if (!buckets || !form) return null
   if (!buckets.length) return <NoBuckets onClose={onClose} />
@@ -232,7 +300,6 @@ export function EntrySheet({ onClose, bucketId, sign = -1 }) {
     const b = buckets.find((x) => x.bucket.id === id)?.bucket
     set({ bucketId: id, ...(b?.currencies?.length && !b.currencies.includes(form.currency) && { currency: b.currencies[0] }) })
   }
-  const setProduct = (p) => set({ product: { itemId: null, label: '', amount: '', unit: 'g', ...form.product, ...p } })
   async function save() {
     const problem = await addEntry(form)
     if (problem) return alert(problem.alert)
@@ -256,21 +323,7 @@ export function EntrySheet({ onClose, bucketId, sign = -1 }) {
         <Field label={t('Date and time')}><DateTimeInput value={form.datetime} onChange={(datetime) => set({ datetime })} /></Field>
         <Field label={t('Note')}><input value={form.note} placeholder={t('What for…')} onChange={(e) => set({ note: e.target.value })} /></Field>
         {form.sign > 0 && severalIn(buckets, form.bucketId) && <PooledSwitch value={!!form.pooled} onChange={(pooled) => set({ pooled })} />}
-        {form.sign < 0 && ctx && (
-          <Field label={t('Food bought (optional)')}>
-            <ItemPicker ctx={ctx} value={form.product?.itemId ?? null}
-              onChange={(id) => setProduct({ itemId: id, label: itemLabel(ctx.items.get(id)) })} />
-            {form.product?.label && (
-              <div className="row money-amount">
-                <input inputMode="decimal" value={form.product.amount} placeholder={t('quantity')} aria-label={t('Quantity bought')}
-                  onChange={(e) => setProduct({ amount: e.target.value })} />
-                <input className="unit-box" value={form.product.unit} placeholder={t('unit')} aria-label={t('unit')}
-                  onChange={(e) => setProduct({ unit: e.target.value })} />
-                <button className="secondary" onClick={() => set({ product: null })}>{t('Unlink')}</button>
-              </div>
-            )}
-          </Field>
-        )}
+        {form.sign < 0 && <BoughtFields ctx={ctx} category={form.category} product={form.product} onChange={set} />}
         <div className="row actions">
           <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
           <button onClick={save}>{t('Save')}</button>
@@ -506,7 +559,7 @@ export function historyLine(e, history, name) {
   const describe = (x) => (x.kind ? markText(x, name) : `${signedMoney(x.amount, x.currency)} ${when(x.datetime)}`)
   const what = e.cancels ? t('Cancels {what}', { what: target ? describe(target) : t('an entry') }) : e.kind ? markText(e, name) : [
     e.transfer && (e.amount < 0 ? t('to {name}', { name: e.transfer.counterpart ?? t('another bucket') }) : t('from {name}', { name: e.transfer.counterpart ?? t('another bucket') })),
-    e.product && `${e.product.label}${e.product.amount ? ` · ${money(e.product.amount)} ${e.product.unit}` : ''}`,
+    boughtText(e),
     e.pooled && t('given to the bucket'),
     e.note,
   ].filter(Boolean).join(' · ')

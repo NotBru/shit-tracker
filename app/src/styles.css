@@ -697,6 +697,7 @@ button.bucket-card {
 .money-amount > input:first-child, .money-amount > output { flex: 1; min-width: 0; }
 .money-amount input.currency { flex: 0 0 96px; text-transform: uppercase; }
 .money-amount input.unit-box { flex: 0 0 72px; }
+.money-amount > button { flex: 0 0 auto; padding-left: 18px; padding-right: 18px; }
 .money-received { padding: 12px 16px; font-variant-numeric: tabular-nums; }
 .money-price { align-items: center; gap: 8px; }
 .money-price input { flex: 1; min-width: 0; }

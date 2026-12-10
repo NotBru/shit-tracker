@@ -247,6 +247,8 @@ version(20).stores({ sessions: 'id, [userId+start]' })
 // (user ids), shared ({secret}: synced with others too), updatedAt } and money, their history { id, bucketId,
 // datetime, currency, amount (+ in, − out), note, by (who: a name), transfer ({id, counterpart}), product ({itemId,
 // label, amount, unit}), cancels (an entry's id) }. Rows are only ever added (a synced one is cancelled, not deleted).
+// Since 2026-12-10 a − has a category ('food', or a name the user made: config row moneyCategories; no new version):
+// product is its item (Food's a food: itemId), maybe with only a quantity. One with a product and no category is Food's.
 version(21).stores({ buckets: 'id', money: 'id, [bucketId+datetime]' })
 
 // v22: shared buckets by people's keys (docs/execution/2026-12-08-shared-buckets.md): people, each user's whitelist

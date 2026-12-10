@@ -170,7 +170,8 @@ async function amongOf(bucketId) {
 
 /**
  * + or −: `form` {bucketId, sign (1 | -1), amount (text), currency, datetime (local input), note, pooled (+: given to
- * the bucket), product ({itemId, label, amount (text), unit}) | null}. {alert} if it can't.
+ * the bucket), category (−: FOOD, another's name, or '' for none), product ({itemId (Food's), label (the item),
+ * amount (text), unit}) | null}. {alert} if it can't.
  */
 export async function addEntry(form) {
   const amount = parseAmount(form.amount)
@@ -178,17 +179,23 @@ export async function addEntry(form) {
   if (!(amount > 0)) return { alert: t('The amount must be a number above 0.') }
   const currency = currencyList(form.currency)[0]
   if (!currency) return { alert: t('Name the currency (ARS, USD…).') }
+  // Without a category (Android's form, for now), a food bought is Food's.
+  const category = form.sign < 0 ? (form.category ?? (form.product?.label ? FOOD : null)) || null : null
   let product = null
-  if (form.sign < 0 && form.product?.label) {
-    const q = parseAmount(form.product.amount)
-    if (form.product.amount.trim() && !(q > 0)) return { alert: t('The quantity bought must be a number above 0.') }
-    product = { itemId: form.product.itemId ?? null, label: form.product.label, amount: q > 0 ? q : null, unit: form.product.unit.trim() }
+  if (category) {
+    const p = form.product ?? {}
+    const label = (p.label ?? '').trim(), typed = (p.amount ?? '').trim(), q = parseAmount(typed)
+    if (typed && !(q > 0)) return { alert: t('The quantity bought must be a number above 0.') }
+    // Food's item is a food; another's is free text, and a quantity alone ("1 month") is enough.
+    if (category === FOOD ? label : label || q > 0) {
+      product = { itemId: category === FOOD ? p.itemId ?? null : null, label, amount: q > 0 ? q : null, unit: (p.unit ?? '').trim() }
+    }
   }
   const among = await amongOf(form.bucketId)
   const pooled = form.sign > 0 && !!form.pooled && !!among
   await db.money.add({
     bucketId: form.bucketId, datetime: new Date(form.datetime).toISOString(), currency, amount: form.sign * amount,
-    note: form.note.trim(), by: await me(), product,
+    note: form.note.trim(), by: await me(), ...(category && { category }), product,
     ...((form.sign < 0 || pooled) && among && { among }), ...(pooled && { pooled }),
   })
   syncSoon()
@@ -269,7 +276,64 @@ export async function cancelEntry(entry, question = t('Cancel this entry?')) {
   return true
 }
 
-/** "per kg: 20.000 ARS": what a food bought cost per unit (a − entry linked to a food, with the quantity). */
+// --- Categories (of what money goes out on) -----------------------------------------
+
+/** The built-in category: its item is a food (the food database's). Others are named by the user. */
+export const FOOD = 'food'
+const CATEGORIES = 'moneyCategories' // config row: the names of those made, synced
+
+/** A category as shown. */
+export const categoryName = (c) => (c === FOOD ? t('Food') : c)
+
+/** An entry's category: a food bought before there were categories is Food's. */
+export const categoryOf = (e) => e.category ?? (e.product ? FOOD : null)
+
+/** The categories to pick from: Food, those made, those used (in shared buckets too); the last used first. */
+export async function loadCategories() {
+  const made = (await db.config.get(CATEGORIES))?.value ?? []
+  const last = new Map()
+  for (const e of await db.money.toArray()) {
+    const c = !e.cancels && categoryOf(e)
+    if (c && !(last.get(c) >= e.datetime)) last.set(c, e.datetime)
+  }
+  const all = [...new Set([FOOD, ...made, ...last.keys()])]
+  return all.map((c, i) => ({ c, i, at: last.get(c) ?? '' })).sort((a, b) => b.at.localeCompare(a.at) || a.i - b.i).map((x) => x.c)
+}
+
+/**
+ * Makes a category named `name`: {category} (an existing one when it's the same name but for case, Food's in either
+ * language included), or {alert}.
+ */
+export async function addCategory(name) {
+  const n = name.trim().replace(/\s+/g, ' ')
+  if (!n) return { alert: t('Name the category.') }
+  const same = (x) => x.toLocaleLowerCase() === n.toLocaleLowerCase()
+  if (same('Food') || same(t('Food'))) return { category: FOOD }
+  const known = (await loadCategories()).find((c) => c !== FOOD && same(c))
+  if (known) return { category: known }
+  const made = (await db.config.get(CATEGORIES))?.value ?? []
+  await db.config.put({ key: CATEGORIES, value: [...made, n] })
+  return { category: n }
+}
+
+/** What's been bought under a category other than Food: its items and units, the last used first (suggestions). */
+export async function categoryItems(category) {
+  const entries = (await db.money.toArray()).filter((e) => !e.cancels && categoryOf(e) === category && e.product)
+  entries.sort((a, b) => b.datetime.localeCompare(a.datetime))
+  const uniq = (xs) => [...new Set(xs.filter(Boolean))]
+  return { items: uniq(entries.map((e) => e.product.label)), units: uniq(entries.map((e) => e.product.unit)) }
+}
+
+/** "Gym: membership · 1 month": an entry's category, item and quantity, or null. */
+export function boughtText(e) {
+  const c = categoryOf(e)
+  if (!c) return null
+  const p = e.product
+  const qty = p?.amount ? `${money(p.amount)}${p.unit ? ` ${p.unit}` : ''}` : ''
+  return [`${categoryName(c)}${p?.label ? `: ${p.label}` : ''}`, qty].filter(Boolean).join(' · ')
+}
+
+/** "per kg: 20.000 ARS": what something bought cost per unit (a − entry with a quantity). */
 export function unitPrice(entry) {
   const p = entry.product
   if (!p?.amount) return null
