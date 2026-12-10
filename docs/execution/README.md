@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-10 | [Moves within one bucket: exchanges](2026-12-10-same-bucket-exchange.md) | accepted |
 | 2026-12-10 | [Money out: a category and an item, Food built in](2026-12-10-money-categories.md) | accepted |
 | 2026-12-09 | [Android 0.2.22: session effort and load](2026-12-09-android-0.2.22.md) | accepted |
 | 2026-12-09 | [Session effort and load](2026-12-09-session-effort.md) | accepted |

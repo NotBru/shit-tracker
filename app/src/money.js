@@ -204,16 +204,17 @@ export async function addEntry(form) {
 
 /**
  * A move: `form` {from, to (bucket ids), outAmount, outCurrency, inAmount, inCurrency (texts), datetime, note, pooled
- * (given to the bucket it goes into)}. Out of one, into the other; each side an entry, tied by a transfer id. {alert}
- * if it can't.
+ * (given to the bucket it goes into)}. Out of one, into the other (or the same one: an exchange); each side an entry,
+ * tied by a transfer id. {alert} if it can't.
  */
 export async function addTransfer(form) {
   if (!form.from || !form.to) return { alert: t('Pick both buckets.') }
-  if (form.from === form.to) return { alert: t('Pick two different buckets.') }
   const out = parseAmount(form.outAmount), inn = parseAmount(form.inAmount)
   const outCurrency = currencyList(form.outCurrency)[0], inCurrency = currencyList(form.inCurrency)[0]
   if (!(out > 0) || !(inn > 0)) return { alert: t('The amounts must be numbers above 0.') }
   if (!outCurrency || !inCurrency) return { alert: t('Name the currency (ARS, USD…).') }
+  // Within one bucket it's an exchange: it needs two currencies.
+  if (form.from === form.to && outCurrency === inCurrency) return { alert: t('Within one bucket, pick two different currencies.') }
   const [a, b] = await db.buckets.bulkGet([form.from, form.to])
   const base = { datetime: new Date(form.datetime).toISOString(), note: form.note.trim(), by: await me() }
   const id = crypto.randomUUID()

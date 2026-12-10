@@ -57,6 +57,8 @@ Ported up to 0.2.22. Since (web):
 - Money out's category and item (Food built in, others made by the user, free-text items with an optional unit):
   `MoneyScreens.kt` `EntrySheet` (web: `Money.jsx` `BoughtFields`; `money.js` `loadCategories`, `addCategory`,
   `categoryItems`). The history already shows them (core.js uses `historyLine`).
+- Moves within one bucket (exchanges): `MoneyScreens.kt` `MoveSheet` opens with one bucket (`s.buckets.size < 2` →
+  none). The engine (`addTransfer`, `historyLine`) already allows and shows them.
 
 ## Build, install, update
 

@@ -50,7 +50,7 @@ Trackers: exercise, body, food, money.
   ask for it before showing, every time (after another tracker, the app in the background or reloaded), and so do
   Export and Import; only the screens are blocked, the data is as without it. Bottom right: +/− (money in or
   out of a bucket; out, maybe a category and an item with how much of it: Food built in, its item a food; others
-  made by the user, their item free text, the unit optional, "1 month" of gym) above ⇄ (moving money between buckets, maybe changing
+  made by the user, their item free text, the unit optional, "1 month" of gym) above ⇄ (moving money between buckets, or within one to exchange currencies, maybe changing
   currency: both amounts, or one and a price, "1 USD = 1200 ARS", either way round).
 - Food:
 - Dashboard first, showing in colorful plain text how much has been eaten in the selected time window. Time windows are changed by swiping left/right on a header for the dashboard, which shows the selected time window. Options: daily, last 7 days, last 30 days. Daily has day arrows and a "Today" button, up to tomorrow. Longer windows show per-day averages. If set up, show whether the target is being reached: a gauge or progress bar per nutrient, tinted below min, within range and above max. The error range is a hatched band, and a target only counts as reached if the whole range is within it. Hovering a bar shows the amount under the cursor. Bars: slim rows; every number is a note at its place on the bar: the value and its range's ends above, the target's min and max below, each lane on one line, the notes a minimum distance apart (never overlapping); without a target, a grey bar on the same scale.

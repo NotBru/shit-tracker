@@ -375,7 +375,7 @@ export function TransferSheet({ onClose }) {
     })
   }, [buckets])
   if (!buckets || !form) return null
-  if (buckets.length < 2) return <NoBuckets onClose={onClose} />
+  if (!buckets.length) return <NoBuckets onClose={onClose} />
   const set = (p) => setForm((f) => ({ ...f, ...p }))
   const exchange = form.outCurrency && form.inCurrency && form.outCurrency !== form.inCurrency
   const received = receivedAmount(form)
@@ -556,9 +556,11 @@ export function historyLine(e, history, name) {
   const cancelled = !!e.cancelledBy
   const target = e.cancels && history.find((x) => x.id === e.cancels)
   const price = unitPrice(e)
+  // Both sides of a move in this history: an exchange within the bucket.
+  const exchange = e.transfer && !e.cancels && history.some((x) => x.id !== e.id && !x.cancels && x.transfer?.id === e.transfer.id)
   const describe = (x) => (x.kind ? markText(x, name) : `${signedMoney(x.amount, x.currency)} ${when(x.datetime)}`)
   const what = e.cancels ? t('Cancels {what}', { what: target ? describe(target) : t('an entry') }) : e.kind ? markText(e, name) : [
-    e.transfer && (e.amount < 0 ? t('to {name}', { name: e.transfer.counterpart ?? t('another bucket') }) : t('from {name}', { name: e.transfer.counterpart ?? t('another bucket') })),
+    exchange ? t('exchange') : e.transfer && (e.amount < 0 ? t('to {name}', { name: e.transfer.counterpart ?? t('another bucket') }) : t('from {name}', { name: e.transfer.counterpart ?? t('another bucket') })),
     boughtText(e),
     e.pooled && t('given to the bucket'),
     e.note,
