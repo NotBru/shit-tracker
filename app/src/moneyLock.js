@@ -91,10 +91,11 @@ export const isOpen = (user) => !hasLock(user) || unlocked === user.id
 
 /** Money is left: it asks for the password again, and every amount is hidden again. */
 export function lock() {
-  if (unlocked == null && !shownAll && !shown.size) return
+  if (unlocked == null && !shownAll && !shown.size && !bucketsOpen) return
   unlocked = null
   shownAll = false
   shown.clear()
+  bucketsOpen = false
   changed()
 }
 
@@ -102,6 +103,14 @@ export function lock() {
 // bucket's (its card's, its screen's); hidden again when Money is left, as the password asks again.
 let shownAll = false
 const shown = new Set() // bucket ids
+let bucketsOpen = false // the homescreen's buckets unfolded: so until Money is left, not just its screen
+
+/** Whether the homescreen's buckets are unfolded; folds or unfolds them. */
+export const areBucketsOpen = () => bucketsOpen
+export function toggleBuckets() {
+  bucketsOpen = !bucketsOpen
+  changed()
+}
 
 /** Whether a bucket's amounts show (no id: those not of a bucket, as budgets'). */
 export const isShown = (bucketId) => shownAll || (bucketId != null && shown.has(bucketId))

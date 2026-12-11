@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.focus.FocusRequester
@@ -50,6 +55,11 @@ import androidx.compose.ui.unit.sp
 import app.shittracker.BucketCard
 import app.shittracker.BucketEditorView
 import app.shittracker.BucketView
+import app.shittracker.BudgetCardView
+import app.shittracker.BudgetChartView
+import app.shittracker.BudgetEditorView
+import app.shittracker.CategoryItems
+import app.shittracker.CategoryReply
 import app.shittracker.Core
 import app.shittracker.DeleteReply
 import app.shittracker.FoodLabel
@@ -106,24 +116,170 @@ fun rememberMoneySync(core: Core?): String? {
 // --- The homescreen's buckets ---------------------------------------------------------------------------------------
 
 /**
- * Money.jsx BucketList: the buckets, the last used first; + add bucket; people you share with; the password; the
- * archived, folded. The sheets `open` asks for ("bucket", "password") are drawn by the homescreen, outside its scroll.
+ * Money.jsx BucketList: the eye for every amount; the budgets (past ones folded), + add budget; the buckets, folded
+ * (kept so until Money is left), the most used this week first, each behind its eye; + add bucket; the archived,
+ * folded; people you share with; the password. The sheets `open` asks for ("bucket", "password", "budget[:id]") are
+ * drawn by the homescreen, outside its scroll.
  */
 @Composable
 fun MoneyHome(view: MoneyHomeView?, core: Core?, go: (String) -> Unit, open: (String) -> Unit) {
     var showArchived by rememberSaveable { mutableStateOf(false) }
+    var showPast by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     rememberMoneySync(core)
     if (view == null) return
+    fun call(name: String, vararg args: kotlinx.serialization.json.JsonElement) { core?.let { c -> scope.launch { runCatching { c.call(name, *args) } } } }
     Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 136.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (b in view.buckets) BucketCardView(b) { go("/bucket/${b.id}") }
-        AddRow(tr("+ add bucket"), { open("bucket") })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { EyeButton(view.allShown, view.eyeAll) { call("moneyEyeAll") } }
+        for (b in view.budgets) BudgetCard(b) { open("budget:${b.id}") }
+        if (showPast) for (b in view.past) BudgetCard(b) { open("budget:${b.id}") }
+        AddRow(tr("+ add budget"), { open("budget") })
+        if (view.past.isNotEmpty()) LinkRow("${if (showPast) "▾" else "▸"} ${view.pastTitle}") { showPast = !showPast }
+        LinkRow("${if (view.bucketsOpen) "▾" else "▸"} ${view.bucketsTitle}") { call("moneyBucketsFold") }
+        if (view.bucketsOpen) {
+            for (b in view.buckets) BucketCardView(b, { go("/bucket/${b.id}") }) { call("moneyEyeBucket", JsonPrimitive(b.id)) }
+            AddRow(tr("+ add bucket"), { open("bucket") })
+            if (view.archived.isNotEmpty()) {
+                LinkRow("${if (showArchived) "▾" else "▸"} ${tr("Archived ({n})", "n" to view.archived.size)}") { showArchived = !showArchived }
+                if (showArchived) for (b in view.archived) BucketCardView(b, { go("/bucket/${b.id}") }) { call("moneyEyeBucket", JsonPrimitive(b.id)) }
+            }
+        }
         LinkRow(tr("People you share with")) { go("/people") }
         LinkRow(view.password) { open("password") }
-        if (view.archived.isNotEmpty()) {
-            LinkRow("${if (showArchived) "▾" else "▸"} ${tr("Archived ({n})", "n" to view.archived.size)}") { showArchived = !showArchived }
-            if (showArchived) for (b in view.archived) BucketCardView(b) { go("/bucket/${b.id}") }
-        }
     }
+}
+
+// --- Eyes (moneyLock.js): every amount hidden until one shows it ------------------------------------------------
+
+private val eyeOutline = svgPath("M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z")
+
+/** Money.jsx EyeIcon: open, or struck through (amounts hidden). */
+@Composable
+private fun EyeIcon(open: Boolean, color: Color) = androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
+    scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+        val stroke = Stroke(width = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawPath(eyeOutline, color, style = stroke)
+        drawCircle(color, 3f, Offset(12f, 12f), style = stroke)
+        if (!open) drawLine(color, Offset(4f, 4f), Offset(20f, 20f), 1.8f, cap = StrokeCap.Round)
+    }
+}
+
+/** Money.jsx EyeButton: a round button (`bg`) with the eye; `label` says what it shows or hides. */
+@Composable
+private fun EyeButton(shown: Boolean, label: String, bg: Color = C.panel, color: Color = C.text, onClick: () -> Unit) {
+    Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(bg)
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) { EyeIcon(shown, color) }
+}
+
+// --- Budgets (money.js budgetStatus; core.js budgetCard) -----------------------------------------------------------
+
+/** Money.jsx BudgetCard: what's left, default alive or dead with the pace's numbers, the chart; tapped, its editor. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BudgetCard(b: BudgetCardView, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(b.title, color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(b.span, color = C.muted, fontSize = 15.sp)
+            b.tag?.let { Tag(it) }
+        }
+        Text(buildAnnotatedString {
+            append(amountText(b.left, 22))
+            append(b.leftNote)
+        }, color = C.muted, fontSize = 15.sp)
+        b.status?.let { st ->
+            Text(buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = if (b.alive) C.kcal else C.prot)) { append(st) }
+                withStyle(SpanStyle(color = C.muted, fontSize = 13.sp)) { append(b.statusNote) }
+            }, fontSize = 15.sp)
+        }
+        BudgetChart(b.chart, b.alive)
+    }
+}
+
+/** Money.jsx BudgetChart: spent so far as steps (its area faint), the limit, the even pace, the pace's projection, now. */
+@Composable
+private fun BudgetChart(ch: BudgetChartView, alive: Boolean) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val tick = androidx.compose.ui.text.TextStyle(color = C.muted, fontSize = 10.sp)
+    val text = C.text; val muted = C.muted; val pace = if (alive) C.kcal else C.prot
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(130.dp)) {
+        val l = 40.dp.toPx(); val r = 8.dp.toPx(); val top = 8.dp.toPx(); val bot = 18.dp.toPx()
+        val w = size.width - l - r; val h = size.height - top - bot
+        fun x(v: Double) = (l + v * w).toFloat()
+        fun y(v: Double) = (top + (1 - v) * h).toFloat()
+        val px = 1.dp.toPx()
+        drawLine(C.line, Offset(l, y(0.0)), Offset(size.width - r, y(0.0)), px)
+        drawLine(muted, Offset(l, y(ch.limit)), Offset(size.width - r, y(ch.limit)), 1.2f * px)
+        for (k in ch.ticks) {
+            val m = measurer.measure(k.text, tick)
+            drawText(m, topLeft = Offset(l - 4.dp.toPx() - m.size.width, y(k.y) - m.size.height / 2f))
+        }
+        drawLine(muted, Offset(x(0.0), y(0.0)), Offset(x(1.0), y(ch.limit)), px,
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2 * px, 3 * px)))
+        val steps = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(0.0), y(0.0))
+            var prev = 0.0
+            for (p in ch.steps) { lineTo(x(p.x), y(prev)); lineTo(x(p.x), y(p.y)); prev = p.y }
+            if (ch.nowX > 0) lineTo(x(ch.nowX), y(prev))
+        }
+        if (ch.nowX > 0) {
+            val area = androidx.compose.ui.graphics.Path().apply { addPath(steps); lineTo(x(ch.nowX), y(0.0)); close() }
+            drawPath(area, text.copy(alpha = 0.08f))
+        }
+        drawPath(steps, text, style = Stroke(width = 1.8f * px, join = StrokeJoin.Round))
+        if (ch.running && ch.projected != null) {
+            drawLine(pace, Offset(x(ch.nowX), y(ch.last)), Offset(x(1.0), y(ch.projected)), 1.6f * px,
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5 * px, 4 * px)))
+            drawLine(muted.copy(alpha = 0.5f), Offset(x(ch.nowX), top), Offset(x(ch.nowX), y(0.0)), px)
+        }
+        val s = measurer.measure(ch.start, tick)
+        drawText(s, topLeft = Offset(l, size.height - s.size.height))
+        val e = measurer.measure(ch.end, tick)
+        drawText(e, topLeft = Offset(size.width - r - e.size.width, size.height - e.size.height))
+    }
+}
+
+/** Money.jsx BudgetEditor (`id` null: a new budget): its limit and currency, its first and last days; delete. */
+@Composable
+fun BudgetEditorSheet(core: Core, id: String?, onClose: () -> Unit) {
+    var view by remember(id) { mutableStateOf<BudgetEditorView?>(null) }
+    var form by remember(id) { mutableStateOf<JsonObject?>(null) }
+    var ask by remember { mutableStateOf<Asking?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(id) {
+        runCatching { core.get(BudgetEditorView.serializer(), "budgetEditor", jsOf(id)) }.onSuccess { view = it; form = it.form }
+    }
+    val v = view ?: return
+    val f = form ?: return
+    fun set(k: String, value: String) { form = form!!.with(k, value) }
+    fun save() = scope.launch {
+        val r = runCatching { core.get(SaveReply.serializer(), "saveBudgetForm", jsOf(id), form!!) }.getOrElse { SaveReply(alert = it.message) }
+        if (r.alert != null) ask = Asking(r.alert) else onClose()
+    }
+    SheetOverlay(onClose) {
+        SheetTitle(v.title)
+        Muted(v.text, size = 13.sp)
+        Field(tr("Limit")) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextBox(f.str("limit"), { set("limit", it) }, Modifier.weight(1f), placeholder = "500.000", decimal = true)
+                CurrencyBox(f.str("currency"), { set("currency", it) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((key, label) in listOf("from" to tr("First day"), "to" to tr("Last day"))) Field(label, Modifier.weight(1f)) {
+                Row(Modifier.fillMaxWidth().clip(Pill).background(C.panel).clickable { pickDate(context, f.str(key)) { set(key, it) } }
+                    .padding(horizontal = 16.dp, vertical = 12.dp)) { Text(f.str(key), color = C.text, fontSize = 16.sp) }
+            }
+        }
+        SheetActions(tr("Save"), { save() }, onClose, onDelete = if (v.canDelete) ({
+            ask = Asking(v.question, tr("Delete")) { scope.launch { runCatching { core.call("deleteBudget", JsonPrimitive(id)) }; onClose() } }
+        }) else null)
+    }
+    ask?.Show { ask = null }
 }
 
 // --- Money's password (moneyLock.js) -----------------------------------------------------------------------------
@@ -213,19 +369,22 @@ private fun LinkRow(text: String, onClick: () -> Unit) =
     Text(text, Modifier.fillMaxWidth().clip(Pill).clickable(onClick = onClick).padding(vertical = 8.dp), color = C.accent,
         fontWeight = FontWeight.SemiBold, fontSize = 16.sp, textAlign = TextAlign.Center)
 
-/** `.bucket-card`: its name (shared: a tag), its balances. */
+/** `.bucket-card`: its name (shared: a tag), its balances; at its top right, its eye. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BucketCardView(b: BucketCard, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(b.name, color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            if (b.shared) Tag(tr("shared"))
+private fun BucketCardView(b: BucketCard, onClick: () -> Unit, onEye: () -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).clickable(onClick = onClick)
+            .padding(start = 18.dp, end = 60.dp, top = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(b.name, color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                if (b.shared) Tag(tr("shared"))
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (a in b.balances) Text(amountText(a, 18), color = C.muted, fontSize = 15.sp)
+            }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (a in b.balances) Text(amountText(a, 18), color = C.muted, fontSize = 15.sp)
-        }
+        Box(Modifier.align(Alignment.TopEnd).padding(9.dp)) { EyeButton(b.shown, b.eye, bg = C.bg, color = C.muted, onClick = onEye) }
     }
 }
 
@@ -298,26 +457,93 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, onClose: () -
         Field(tr("Date and time")) { DateTimeBox(f.str("datetime")) { set("datetime" to it) } }
         Field(tr("Note")) { TextBox(f.str("note"), { set("note" to it) }, placeholder = tr("What for…")) }
         if (sign > 0 && bucket?.several == true) PooledSwitch(f.bool("pooled")) { set("pooled" to it) }
-        if (sign < 0) Field(tr("Food bought (optional)")) {
-            FoodPicker(picked, { q ->
-                core.get(ListSerializer(FoodLabel.serializer()), "foodSearch", JsonPrimitive(q), js()).also { lastHits = it }
-            }, { id ->
-                picked = lastHits.firstOrNull { it.id == id }
-                set("product" to JsonObject((product ?: js("amount" to "", "unit" to "g")) + ("itemId" to JsonPrimitive(id)) +
-                    ("label" to JsonPrimitive(picked?.label ?: ""))))
-            })
-            if (product != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextBox(product.str("amount"), { set("product" to product.with("amount", it)) }, Modifier.weight(1f), placeholder = tr("quantity"), decimal = true)
-                TextBox(product.str("unit"), { set("product" to product.with("unit", it)) }, Modifier.width(72.dp), placeholder = tr("unit"), capitalize = false)
-                PillButton(tr("Unlink"), { set("product" to null); picked = null }, bg = C.panel, fg = C.text, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp))
-            }
-        }
+        if (sign < 0) BoughtFields(core, s, f, picked, lastHits, { picked = it }, { lastHits = it }) { p -> set(*p) }
         SheetActions(tr("Save"), { save() }, onClose)
     }
     // A food unlinked or changed elsewhere: its name no longer the picked one's.
     LaunchedEffect(product?.str("itemId")) {
         val id = product?.str("itemId") ?: return@LaunchedEffect
         if (picked?.id != id) picked = null
+    }
+    ask?.Show { ask = null }
+}
+
+private const val NEW_CATEGORY = "\u0000new" // the category dropdown's "+ new category…"
+
+/**
+ * Money.jsx BoughtFields: what money went out on: a category (None, Food, those made, "+ new category…" to make one)
+ * and its item with how much of it: Food's a food (its unit g by default), another's free text with what it had
+ * before as suggestions, and a unit that may stay empty ("1 month"). Changing the category clears the item.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BoughtFields(
+    core: Core, s: MoneySheets, f: JsonObject, picked: FoodLabel?, lastHits: List<FoodLabel>,
+    setPicked: (FoodLabel?) -> Unit, setHits: (List<FoodLabel>) -> Unit, set: (Array<Pair<String, Any?>>) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var made by remember { mutableStateOf<List<app.shittracker.SelectOption>>(emptyList()) } // categories made here
+    var naming by remember { mutableStateOf<String?>(null) }
+    var ask by remember { mutableStateOf<Asking?>(null) }
+    val category = f.str("category")
+    val product = f.obj("product")
+    var past by remember(category) { mutableStateOf(CategoryItems()) }
+    LaunchedEffect(category) {
+        if (category.isNotEmpty() && category != "food") runCatching { core.get(CategoryItems.serializer(), "moneyCategoryItems", JsonPrimitive(category)) }.onSuccess { past = it }
+    }
+    val categories = s.categories + made.filter { m -> s.categories.none { it.value == m.value } }
+    val options = listOf(app.shittracker.SelectOption("", tr("None"))) + categories + app.shittracker.SelectOption(NEW_CATEGORY, tr("+ new category…"))
+    fun pick(c: String) { if (c == NEW_CATEGORY) naming = "" else { set(arrayOf("category" to c, "product" to null)); setPicked(null) } }
+    fun make() = scope.launch {
+        val r = runCatching { core.get(CategoryReply.serializer(), "moneyCategoryAdd", JsonPrimitive(naming ?: "")) }.getOrElse { CategoryReply(alert = it.message) }
+        val c = r.category
+        if (r.alert != null || c == null) { ask = Asking(r.alert ?: ""); return@launch }
+        if (categories.none { it.value == c }) made = made + app.shittracker.SelectOption(c, if (c == "food") tr("Food") else c)
+        naming = null
+        set(arrayOf("category" to c, "product" to null))
+    }
+    fun setProduct(vararg p: Pair<String, String>) {
+        val base = product ?: js("itemId" to null, "label" to "", "amount" to "", "unit" to if (category == "food") "g" else "")
+        set(arrayOf("product" to p.fold(base) { o, (k, v) -> o.with(k, v) }))
+    }
+    Field(tr("Category")) {
+        val n = naming
+        if (n == null) SelectBox(options.firstOrNull { it.value == category }?.label ?: tr("None"), options, category, ::pick, searchable = options.size > 8)
+        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextBox(n, { naming = it }, Modifier.weight(1f), placeholder = tr("Gym, rent…"), onDone = { make() })
+            PillButton(tr("Add"), { make() }, padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp))
+            PillButton(tr("Cancel"), { naming = null }, bg = C.panel, fg = C.text, padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp))
+        }
+    }
+    if (category.isEmpty()) {
+        ask?.Show { ask = null }
+        return
+    }
+    Field(if (category == "food") tr("Food bought (optional)") else tr("Item (optional)")) {
+        if (category == "food") FoodPicker(picked, { q ->
+            core.get(ListSerializer(FoodLabel.serializer()), "foodSearch", JsonPrimitive(q), js()).also(setHits)
+        }, { id ->
+            val hit = lastHits.firstOrNull { it.id == id }
+            setPicked(hit)
+            setProduct("itemId" to id, "label" to (hit?.label ?: ""))
+        }) else {
+            TextBox(product?.str("label") ?: "", { setProduct("label" to it) }, placeholder = tr("What, in {category}…", "category" to category))
+            val typed = (product?.str("label") ?: "").trim().lowercase()
+            val hints = past.items.filter { it.lowercase() != typed && (typed.isEmpty() || typed in it.lowercase()) }.take(6)
+            if (hints.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (h in hints) Box(Modifier.clip(Pill).clickable { setProduct("label" to h) }) { Tag(h) }
+            }
+        }
+        val shown = if (category == "food") product?.str("itemId")?.isNotEmpty() == true else true
+        if (shown) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextBox(product?.str("amount") ?: "", { setProduct("amount" to it) }, Modifier.weight(1f), placeholder = tr("quantity"), decimal = true)
+            TextBox(product?.str("unit") ?: if (category == "food") "g" else "", { setProduct("unit" to it) }, Modifier.width(72.dp), placeholder = tr("unit"), capitalize = false)
+            if (category == "food") PillButton(tr("Unlink"), { set(arrayOf("product" to null)); setPicked(null) }, bg = C.panel, fg = C.text, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp))
+        }
+        if (category != "food" && past.units.isNotEmpty() && (product?.str("unit") ?: "").isEmpty())
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (u in past.units.take(6)) Box(Modifier.clip(Pill).clickable { setProduct("unit" to u) }) { Tag(u) }
+            }
     }
     ask?.Show { ask = null }
 }
@@ -341,7 +567,7 @@ fun MoveSheet(core: Core, onClose: () -> Unit) {
     LaunchedEffect(form) { form?.let { f -> runCatching { core.get(MovePreview.serializer(), "movePreview", f) }.onSuccess { preview = it } } }
     val s = sheets ?: return
     val f = form ?: return
-    if (s.buckets.size < 2) return NoBuckets(onClose)
+    if (s.buckets.isEmpty()) return NoBuckets(onClose)
     fun set(vararg p: Pair<String, Any?>) { form = p.fold(form!!) { o, (k, v) -> o.with(k, v) } }
     val pv = preview
     fun save() = scope.launch {
@@ -404,8 +630,11 @@ fun BucketScreen(view: BucketView?, core: Core) {
         return
     }
     Box(Modifier.fillMaxSize()) {
-        ScreenFrame(view?.title ?: "", view?.subtitle?.ifEmpty { null }, onBack = core::back, right = {
-            if (view != null) RoundIconButton(tr("Edit bucket"), { editing = true }) { EditIcon() }
+        ScreenFrame(view?.title ?: "", view?.subtitle?.ifEmpty { null }, onBack = core::back, side = 88.dp, right = {
+            if (view != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EyeButton(view.shown, view.eye) { scope.launch { runCatching { core.call("moneyEyeBucket", JsonPrimitive(view.id)) } } }
+                RoundIconButton(tr("Edit bucket"), { editing = true }) { EditIcon() }
+            }
         }) {
             if (view == null) return@ScreenFrame
             Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {

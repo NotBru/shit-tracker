@@ -794,17 +794,73 @@ data class MoneyHomeView(
     val hasLock: Boolean = false,
     /** "Set a password" / "Change the password". */
     val password: String = "",
+    /** The eye for every amount (moneyLock.js): whether they show, its label. */
+    val allShown: Boolean = false,
+    val eyeAll: String = "",
+    /** Budgets running or to come, and past ones (folded). */
+    val budgets: List<BudgetCardView> = emptyList(),
+    val past: List<BudgetCardView> = emptyList(),
+    val pastTitle: String = "",
+    /** "Buckets (n)": the fold the buckets are in. */
+    val bucketsTitle: String = "",
+    val bucketsOpen: Boolean = false,
 )
 
+/** A bucket on the homescreen: its balances behind its eye (`shown`; `eye`, its label). */
 @Serializable
-data class BucketCard(val id: String, val name: String, val shared: Boolean = false, val balances: List<MoneyAmount> = emptyList())
+data class BucketCard(val id: String, val name: String, val shared: Boolean = false, val balances: List<MoneyAmount> = emptyList(),
+    val shown: Boolean = false, val eye: String = "")
+
+/** A budget's card (core.js budgetCard): its texts and chart. */
+@Serializable
+data class BudgetCardView(
+    val id: String,
+    val title: String,
+    val span: String,
+    val tag: String? = null,
+    val left: MoneyAmount,
+    val leftNote: String = "",
+    /** "Default alive" / "Default dead" (null before it starts), and the pace's numbers. */
+    val status: String? = null,
+    val alive: Boolean = true,
+    val statusNote: String = "",
+    val chart: BudgetChartView,
+)
+
+/** A budget's chart, 0–1 across (its days) and up: spent so far as steps, now, the limit, where the pace leads. */
+@Serializable
+data class BudgetChartView(
+    val steps: List<ChartPoint> = emptyList(),
+    val nowX: Double = 0.0,
+    val last: Double = 0.0,
+    val limit: Double = 1.0,
+    val projected: Double? = null,
+    val running: Boolean = false,
+    val ticks: List<ChartTick> = emptyList(),
+    val start: String = "",
+    val end: String = "",
+)
+
+@Serializable data class ChartPoint(val x: Double, val y: Double)
+@Serializable data class ChartTick(val y: Double, val text: String)
+
+/** A budget's editor (core.js budgetEditor). */
+@Serializable
+data class BudgetEditorView(val title: String, val text: String, val form: JsonObject, val canDelete: Boolean = false, val question: String = "")
+
+/** A category made from the +/− sheet (core.js moneyCategoryAdd): it, or why not. */
+@Serializable data class CategoryReply(val category: String? = null, val alert: String? = null)
+
+/** A category's past items and units (core.js moneyCategoryItems). */
+@Serializable data class CategoryItems(val items: List<String> = emptyList(), val units: List<String> = emptyList())
 
 /** An amount: `pos` green, `neg` red (Money.jsx signClass). */
 @Serializable data class MoneyAmount(val amount: String, val currency: String, val pos: Boolean = false, val neg: Boolean = false)
 
 /** The +/− and move sheets: the user's buckets, currencies known, each sheet's new form (kept as core.js made it). */
 @Serializable
-data class MoneySheets(val buckets: List<SheetBucket>, val currencies: List<String> = emptyList(), val entry: JsonObject, val move: JsonObject)
+data class MoneySheets(val buckets: List<SheetBucket>, val currencies: List<String> = emptyList(), val categories: List<SelectOption> = emptyList(),
+    val entry: JsonObject, val move: JsonObject)
 
 @Serializable
 data class SheetBucket(val id: String, val name: String, val currencies: List<String> = emptyList(), val several: Boolean = false)
@@ -832,6 +888,9 @@ data class BucketView(
     val even: String? = null,
     val history: List<HistoryLine> = emptyList(),
     val currencies: List<String> = emptyList(),
+    /** Its amounts behind its eye: whether they show, the eye's label. */
+    val shown: Boolean = false,
+    val eye: String = "",
 )
 
 /** A person's share in each currency (none: 0). */

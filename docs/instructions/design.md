@@ -49,7 +49,8 @@ Trackers: exercise, body, food, money.
   and its screen); hidden again when Money is left. Budgets first: a limit on money out (spending, not moves) in one
   currency between two days, each with what's left of it, whether the pace so far keeps within it ("default alive";
   else when it runs out), per day so far and left, and its chart: spent over time, the limit, the even pace, the
-  pace's projection; + add budget; past ones, folded. Then the buckets, folded: the most entries in the last 7 days
+  pace's projection; + add budget; past ones, folded. Then the buckets, folded (open or shut as left, until Money is
+  left): the most entries in the last 7 days
   first, those with none the last used first (the sheets' pickers too), each its balance per currency (above zero
   green, below red); + add bucket; archived ones, folded. People you share with; set or change the password. With a password, Money and its screens
   ask for it before showing, every time (after another tracker, the app in the background or reloaded), and so do

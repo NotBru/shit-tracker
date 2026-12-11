@@ -5,7 +5,7 @@ import { liveQuery } from 'dexie'
 import { DEFAULT_EXPIRY_DAYS, NOTE_DAYS, conflictingFoods, db, expiresAt, exportAll, makeId, getConfig, getCurrentUser, importAll, itemLabel, kindOf, madeText } from '../db'
 import { NUTRIENTS, amountText, autoAmountDelta, calories, digitsOfTotal, fmt, normalizeNumber, pmText, rangeLabel, rangeText } from '../nutrients'
 import { bounds, getCoverage, sdOf, setCoverage, zero } from '../stats'
-import { ROLLING, WINDOWS, WINDOW_NAMES, addDays, dayBounds, daysBetween, formatDateTime, prettyDay, toLocalInput, today, versionStamp } from '../time'
+import { ROLLING, WINDOWS, WINDOW_NAMES, addDays, dayBounds, daysBetween, formatDateTime, prettyDay, toDateStr, toLocalInput, today, versionStamp } from '../time'
 import { energySplit } from '../energy'
 import { nutrientRows } from '../screens/FoodInfo'
 import { baseAmount, concoctionsLeft, consumptionNutrients, kcalPer100, loadContext, nutrientsFor, resolve, span, targetBar, unitFactorSpan, unitsFor, usedUp } from '../calc'
@@ -1527,10 +1527,57 @@ export function exerciseTrend(exerciseId, key, stop) {
 /** An amount and its currency; `pos` / `neg` as Money.jsx signClass (green, red). */
 const moneyAmount = (v, c) => ({ amount: mo.money(v), currency: c, pos: signClass(v) === 'pos', neg: signClass(v) === 'neg' })
 
-const moneyCard = ({ bucket, entries }) => ({
-  id: bucket.id, name: bucket.name || '…', shared: ms.isShared(bucket),
-  balances: mo.shownBalances(bucket, entries).map(([c, v]) => moneyAmount(v, c)),
-})
+/** An amount behind an eye (moneyLock.js isShown): itself, or dots and no colour. */
+const HIDDEN = '•••••'
+const eyedAmount = (v, c, shown) => (shown ? moneyAmount(v, c) : { amount: HIDDEN, currency: c, pos: false, neg: false })
+/** An eye's label: what it shows or hides. */
+const eyeLabel = (shown, what) => (shown ? t('Hide {what}', { what }) : t('Show {what}', { what }))
+const bucketAmounts = (name) => t('“{name}”’s amounts', { name })
+
+const moneyCard = ({ bucket, entries }) => {
+  const shown = ml.isShown(bucket.id)
+  return {
+    id: bucket.id, name: bucket.name || '…', shared: ms.isShared(bucket), shown, eye: eyeLabel(shown, bucketAmounts(bucket.name)),
+    balances: mo.shownBalances(bucket, entries).map(([c, v]) => eyedAmount(v, c, shown)),
+  }
+}
+
+const shortDay = (ms_) => new Date(ms_).toLocaleDateString(getLang() === 'es' ? 'es-AR' : 'en-US', { day: 'numeric', month: 'short' })
+const compactMoney = (v) => new Intl.NumberFormat(getLang() === 'es' ? 'es-AR' : 'en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(v)
+
+/**
+ * A budget's card (Money.jsx BudgetCard): its texts, amounts behind the eye for every amount, and its chart
+ * (BudgetChart) at 0–1 across (its days) and up (0 to its top): spent so far as steps, the limit, the even pace,
+ * where the pace leads (from now to its end), now.
+ */
+function budgetCard(b, s) {
+  const shown = ml.isShown()
+  const m = (v) => (shown ? mo.money(Math.round(v)) : HIDDEN)
+  const c = b.currency
+  const pace = s.running || s.over
+  const now = Math.min(Date.now(), s.end)
+  const top = Math.max(b.limit, s.spent, s.running ? s.projected : 0) * 1.08 || 1
+  const X = (x) => (x - s.start) / (s.end - s.start), Y = (y) => y / top
+  const last = s.points.at(-1)?.y ?? 0
+  return {
+    id: b.id, title: t('Budget'), span: `${shortDay(s.start)} – ${shortDay(s.end - 1)}`,
+    tag: s.running ? t('{n} days left', { n: s.left }) : !s.over ? t('not started') : null,
+    left: shown ? moneyAmount(Math.round(s.pending), c) : eyedAmount(0, c, false),
+    leftNote: ` ${t('left of {limit}', { limit: m(b.limit) })} · ${t('{spent} spent', { spent: m(s.spent) })}`,
+    status: pace ? (s.alive ? t('Default alive') : t('Default dead')) : null, alive: s.alive,
+    statusNote: pace ? [
+      '', t('{rate} {currency}/day so far', { rate: m(s.perDay), currency: c }),
+      s.running && (s.alive ? t('{amount} by the end', { amount: m(s.projected) }) : t('runs out {day}', { day: shortDay(s.runsOut) })),
+      s.running && t('{amount}/day left to spend', { amount: m(s.perDayLeft) }),
+    ].filter((x) => x !== false).join(' · ') : '',
+    chart: {
+      steps: s.points.map((p) => ({ x: X(p.x), y: Y(p.y) })), nowX: now > s.start ? X(now) : 0, last: Y(last),
+      limit: Y(b.limit), projected: s.running ? Y(s.projected) : null, running: s.running,
+      ticks: shown ? [{ y: 0, text: '0' }, { y: Y(b.limit), text: compactMoney(b.limit) }] : [],
+      start: shortDay(s.start), end: shortDay(s.end - 1),
+    },
+  }
+}
 
 /**
  * Money's views while it's locked (Money.jsx MoneyGate): nothing of the money. `hasLock` also says whether the view
@@ -1538,16 +1585,70 @@ const moneyCard = ({ bucket, entries }) => ({
  */
 const lockedView = (user, extra = {}) => (ml.isOpen(user) ? null : { ...extra, locked: true, hasLock: true })
 
-/** The money tracker's homescreen (Money.jsx BucketList): the user's buckets, the last used first; the archived ones. */
+/**
+ * The money tracker's homescreen (Money.jsx BucketList): the eye for every amount; the budgets (running and to come;
+ * past ones apart); the user's buckets, the most used this week first, then the last used; the archived ones.
+ */
 async function moneyHome() {
   const user = await getCurrentUser()
-  return lockedView(user) ?? {
+  const shut = lockedView(user)
+  if (shut) return shut
+  const list = mo.byWeeklyUse(await mo.loadBuckets(user.id))
+  const archived = await mo.loadBuckets(user.id, { archived: true })
+  const entries = [...list, ...archived].flatMap((x) => x.entries)
+  const now = Date.now()
+  const budgets = (await mo.loadBudgets(user.id)).map((b) => [b, mo.budgetStatus(b, entries, user.id, now)])
+  const current = budgets.filter(([, s]) => !s.over).reverse(), past = budgets.filter(([, s]) => s.over)
+  return {
     hasLock: ml.hasLock(user),
     password: ml.hasLock(user) ? t('Change the password') : t('Set a password'),
-    buckets: (await mo.loadBuckets(user.id)).map(moneyCard),
-    archived: (await mo.loadBuckets(user.id, { archived: true })).map(moneyCard),
+    allShown: ml.allShown(), eyeAll: eyeLabel(ml.allShown(), t('every amount')),
+    budgets: current.map(([b, s]) => budgetCard(b, s)),
+    past: past.map(([b, s]) => budgetCard(b, s)),
+    pastTitle: t('Past budgets ({n})', { n: past.length }),
+    bucketsTitle: t('Buckets ({n})', { n: list.length }), bucketsOpen: ml.areBucketsOpen(),
+    buckets: list.map(moneyCard),
+    archived: archived.map(moneyCard),
   }
 }
+
+/** The eye for every amount (moneyLock.js): all shown, or all hidden again. Views come again (bridge.js). */
+export const moneyEyeAll = () => ml.toggleAll()
+
+/** Folds or unfolds the homescreen's buckets (kept until Money is left). */
+export const moneyBucketsFold = () => ml.toggleBuckets()
+
+/** A bucket's eye: its amounts shown or hidden. */
+export async function moneyEyeBucket(id) {
+  const user = await getCurrentUser()
+  const ids = [...await mo.loadBuckets(user.id), ...await mo.loadBuckets(user.id, { archived: true })].map((x) => x.bucket.id)
+  ml.toggleBucket(id, ids)
+}
+
+/** A budget's editor (Money.jsx BudgetEditor): its form; a new one's from today to the month's end, in ARS. */
+export async function budgetEditor(id = null) {
+  const user = await getCurrentUser()
+  const b = id ? (await mo.loadBudgets(user.id)).find((x) => x.id === id) : null
+  const d = new Date()
+  return {
+    title: b ? t('Budget') : t('New budget'),
+    text: t('A limit on what goes out of your buckets in one currency, between two days: spending, not moves.'),
+    form: {
+      currency: b?.currency ?? 'ARS', limit: b ? String(b.limit) : '',
+      from: b?.from ?? toDateStr(d), to: b?.to ?? toDateStr(new Date(d.getFullYear(), d.getMonth() + 1, 0)),
+    },
+    canDelete: !!b, question: t('Delete this budget?'),
+  }
+}
+
+/** Saves a budget's form (`id` null: a new one): {alert} (null: saved). */
+export async function saveBudgetForm(id, form) {
+  const user = await getCurrentUser()
+  return { alert: (await mo.saveBudget({ id: id ?? undefined, userId: user.id }, form))?.alert ?? null }
+}
+
+/** Deletes a budget (asked already). */
+export const deleteBudget = (id) => mo.removeBudget({ id }, null)
 
 // --- Money's password (moneyLock.js; Money.jsx MoneyGate, LockBox, PasswordSheet) ---------------------------------
 
@@ -1583,7 +1684,7 @@ export const moneySync = () => ms.syncShared()
  */
 export async function moneySheets(bucketId = null) {
   const user = await getCurrentUser()
-  const list = (await mo.loadBuckets(user.id)).map((x) => x.bucket)
+  const list = mo.byWeeklyUse(await mo.loadBuckets(user.id)).map((x) => x.bucket)
   const known = new Set(list.flatMap((b) => b.currencies ?? []))
   for (const e of await db.money.toArray()) if (e.currency) known.add(e.currency)
   const b = list.find((x) => x.id === bucketId) ?? list[0]
@@ -1592,7 +1693,8 @@ export async function moneySheets(bucketId = null) {
   return {
     buckets: list.map((x) => ({ id: x.id, name: x.name, currencies: x.currencies ?? [], several: mo.memberIds(x).length > 1 })),
     currencies: [...known],
-    entry: { bucketId: b?.id ?? '', sign: -1, amount: '', currency: b?.currencies?.[0] ?? '', datetime: now, note: '', product: null, pooled: false },
+    categories: (await mo.loadCategories()).map((c) => ({ value: c, label: mo.categoryName(c) })),
+    entry: { bucketId: b?.id ?? '', sign: -1, amount: '', currency: b?.currencies?.[0] ?? '', datetime: now, note: '', category: '', product: null, pooled: false },
     move: {
       from: from?.id ?? '', to: to?.id ?? '', outAmount: '', outCurrency: from?.currencies?.[0] ?? '', inCurrency: from?.currencies?.[0] ?? '',
       mode: 'price', inAmount: '', price: '', priceOf: 'in', datetime: now, note: '', pooled: false,
@@ -1600,7 +1702,19 @@ export async function moneySheets(bucketId = null) {
   }
 }
 
-/** Saves a +/− form: {alert} (null: saved). A food bought comes as product {itemId, amount, unit}: labelled here. */
+/** Makes a category (Money.jsx BoughtFields "+ new category…"): {category} (maybe one already there), or {alert}. */
+export async function moneyCategoryAdd(name) {
+  const r = await mo.addCategory(name ?? '')
+  return { category: r.category ?? null, alert: r.alert ?? null }
+}
+
+/** A category's past items and units (not Food's), the last used first: suggestions. */
+export const moneyCategoryItems = (category) => mo.categoryItems(category)
+
+/**
+ * Saves a +/− form: {alert} (null: saved). Out, its category ('' none) and item: Food's a food {itemId, label,
+ * amount, unit} (an own food's label made here), another's free text.
+ */
 export async function saveMoneyEntry(form) {
   let product = form.product
   // An own food's label as the web's picker gives it; a reference database's (not in items) as the search showed it.
@@ -1645,14 +1759,15 @@ export async function bucketScreen(id) {
   const asks = mo.deleteAsks(entries)
   const pending = several ? pendingPayments(entries) : []
   const settle = several ? mo.settlement(standing) : []
-  const amount = (v, c) => `${mo.money(v)} ${c}`
+  const shown = ml.isShown(id)
+  const amount = (v, c) => `${shown ? mo.money(v) : HIDDEN} ${c}`
   return {
     id, title: bucket.name, subtitle: [members.map((m) => m.name).join(', '), bucket.archived && t('archived')].filter(Boolean).join(' · '),
-    shared: ms.isShared(bucket), several, hasLock: ml.hasLock(user),
-    balances: mo.shownBalances(bucket, entries).map(([c, v]) => moneyAmount(v, c)),
+    shared: ms.isShared(bucket), several, hasLock: ml.hasLock(user), shown, eye: eyeLabel(shown, bucketAmounts(bucket.name)),
+    balances: mo.shownBalances(bucket, entries).map(([c, v]) => eyedAmount(v, c, shown)),
     people: members.length > 1 ? members.map((m) => {
       const own = Object.entries(standing).map(([c, mm]) => [c, mm.get(m.id) ?? 0]).filter(([, v]) => Math.abs(v) >= 0.005)
-      return { name: m.name, amounts: own.map(([c, v]) => moneyAmount(v, c)) }
+      return { name: m.name, amounts: own.map(([c, v]) => eyedAmount(v, c, shown)) }
     }) : [],
     waiting: ms.isShared(bucket) && await ms.waiting(bucket) ? t('Waiting for everyone in it to open Money once: the bucket syncs after.') : null,
     asks: asks.size ? t('Asked to delete it: {names}. It goes once everyone has.', { names: [...asks].map(name).join(', ') }) : null,
@@ -1666,7 +1781,7 @@ export async function bucketScreen(id) {
       waiting: e.to === user.id ? null : t('waiting for {name} to confirm', { name: name(e.to) }), canConfirm: e.to === user.id,
     })),
     even: settle.length === 0 && pending.length === 0 ? t('Everyone’s even.') : null,
-    history: history.map((e) => ({ id: e.id, ...historyLine(e, history, name) })),
+    history: history.map((e) => ({ id: e.id, ...historyLine(e, history, name, shown) })),
     currencies: bucket.currencies ?? [],
   }
 }

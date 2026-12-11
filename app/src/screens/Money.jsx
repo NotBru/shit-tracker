@@ -9,7 +9,7 @@ import {
   saveBucket, saveBudget, setArchived, settlement, shownBalances, signedMoney, standings, unitPrice,
 } from '../money'
 import { isShared, myPersonLink, syncShared, waiting } from '../moneyShare'
-import { allShown, hasLock, isOpen, isShown, onLockChange, rightPassword, setLock, toggleAll, toggleBucket, unlock } from '../moneyLock'
+import { allShown, areBucketsOpen, hasLock, isOpen, isShown, onLockChange, rightPassword, setLock, toggleAll, toggleBucket, toggleBuckets, unlock } from '../moneyLock'
 import { toDateStr, toLocalInput } from '../time'
 import { DateTimeInput, Field, ItemPicker, Screen, Select, enterSaves, go, replace } from '../components'
 import { Qr } from './Backup'
@@ -168,7 +168,6 @@ export function BucketList() {
   })
   const [editing, setEditing] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
-  const [showBuckets, setShowBuckets] = useState(false)
   const [showPast, setShowPast] = useState(false)
   const [budget, setBudget] = useState(null) // the budget being edited ({}: a new one)
   const [password, setPassword] = useState(false)
@@ -176,6 +175,7 @@ export function BucketList() {
   useEyes()
   if (!data) return null
   const ids = [...data.list, ...data.archived].map((x) => x.bucket.id)
+  const showBuckets = areBucketsOpen()
   const card = ({ bucket, entries }) => {
     const shown = isShown(bucket.id)
     return (
@@ -208,7 +208,7 @@ export function BucketList() {
             {showPast ? '▾' : '▸'} {t('Past budgets ({n})', { n: past.length })}
           </li>
         )}
-        <li className="link fold-head" aria-expanded={showBuckets} onClick={() => setShowBuckets(!showBuckets)}>
+        <li className="link fold-head" aria-expanded={showBuckets} onClick={toggleBuckets}>
           {showBuckets ? '▾' : '▸'} {t('Buckets ({n})', { n: data.list.length })}
         </li>
       </ul>
