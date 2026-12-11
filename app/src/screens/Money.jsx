@@ -780,7 +780,7 @@ export function historyLine(e, history, name, shown = true) {
     : e.cancels && target?.kind ? { text: '·', cls: '' }
       : { text: signed(e.amount, e.currency), cls: e.amount < 0 ? 'neg' : 'pos' }
   return {
-    delta, what, price: price && shown && `${money(price.price)} ${price.currency}/${price.per}`,
+    delta, what, price: price && shown ? `${money(price.price)} ${price.currency}/${price.per}` : null,
     meta: `${when(e.datetime)}${e.by ? ` · ${name(e.by)}` : ''}${cancelled ? ` · ${t('cancelled')}` : ''}`,
     cancelled, cancelling: !!e.cancels, canCancel: !e.cancels && !cancelled,
   }

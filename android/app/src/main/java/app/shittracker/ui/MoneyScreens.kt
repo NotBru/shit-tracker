@@ -531,22 +531,27 @@ private fun BoughtFields(
             val typed = (product?.str("label") ?: "").trim().lowercase()
             val hints = past.items.filter { it.lowercase() != typed && (typed.isEmpty() || typed in it.lowercase()) }.take(6)
             if (hints.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (h in hints) Box(Modifier.clip(Pill).clickable { setProduct("label" to h) }) { Tag(h) }
+                for (h in hints) Chip(h) { setProduct("label" to h) }
             }
         }
         val shown = if (category == "food") product?.str("itemId")?.isNotEmpty() == true else true
         if (shown) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextBox(product?.str("amount") ?: "", { setProduct("amount" to it) }, Modifier.weight(1f), placeholder = tr("quantity"), decimal = true)
-            TextBox(product?.str("unit") ?: if (category == "food") "g" else "", { setProduct("unit" to it) }, Modifier.width(72.dp), placeholder = tr("unit"), capitalize = false)
+            TextBox(product?.str("unit") ?: if (category == "food") "g" else "", { setProduct("unit" to it) }, Modifier.width(120.dp), placeholder = tr("unit"), capitalize = false)
             if (category == "food") PillButton(tr("Unlink"), { set(arrayOf("product" to null)); setPicked(null) }, bg = C.panel, fg = C.text, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp))
         }
         if (category != "food" && past.units.isNotEmpty() && (product?.str("unit") ?: "").isEmpty())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (u in past.units.take(6)) Box(Modifier.clip(Pill).clickable { setProduct("unit" to u) }) { Tag(u) }
+                for (u in past.units.take(6)) Chip(u) { setProduct("unit" to u) }
             }
     }
     ask?.Show { ask = null }
 }
+
+/** A past item or unit to tap (the web's datalist suggestions). */
+@Composable
+private fun Chip(text: String, onClick: () -> Unit) = Text(text, Modifier.clip(Pill).background(C.panel).clickable(onClick = onClick)
+    .padding(horizontal = 14.dp, vertical = 8.dp), color = C.text, fontSize = 14.sp, maxLines = 1)
 
 /** Money put into a bucket of several people: still the putter's, or given to the bucket (everyone's alike). */
 @Composable
