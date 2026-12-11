@@ -183,7 +183,7 @@ entry, each with Δ. On top: 7-day averages and maintenance calories from the we
 ### Temp notes screen
 
 Notes, latest first: text and pictures (one or many, from the camera (the back one) or the gallery, with their filenames), stamped
-with when the note was made. Deleted a week after that, automatically. Synced; Claude's log-food skill reads them (the main use).
+with when the note was made. Deleted a week after that, automatically. Synced; Claude's log-shit skill reads them (the main use).
 A tapped picture fills the screen; left/right keys or a swipe go through the note's other pictures.
 A note can be marked done (taken care of), by hand or by the skill once it has logged it; the skill skips done notes.
 Each tracker has its own (food's, exercise's); the skill reads food's.
@@ -265,9 +265,9 @@ shared.
 - Exercise database: reference databases (a switch each: gym and calisthenics on, cardio off)
 - Backup: encrypted on the device, one blob per public key on the server; a invite code to start. The secret moves
   to other devices as a QR link (the Android app scans it) or text, and can be changed (signed by the old key).
-  Claude's log-food skill syncs as
-  one more device: it adds, changes and deletes consumptions, foods, recipes and body measurements, changes targets, and reads temp
-  notes. A food gets only the values its source states (label, database); the rest stay `NaN`, never filled in. Temp notes' pictures are encrypted files of their own beside the backup, deleted by the server after 10 days.
+  Claude's log-shit skill syncs as
+  one more device: it adds, changes and deletes consumptions, foods, recipes, body measurements, exercise sets and sessions,
+  adds and cancels money entries (not in shared buckets), changes targets, and reads temp notes. A food gets only the values its source states (label, database); the rest stay `NaN`, never filled in. Temp notes' pictures are encrypted files of their own beside the backup, deleted by the server after 10 days.
   Devices on one secret sync (same users, same config but the selected user and language): each keeps the last synced backup and
   merges in what changed there since, then uploads (compare-and-swap; first sync: like an import's Merge). On opening and
   reopening, soon after a change, every 15 minutes, and within 5 s of another device's upload while shown (a check

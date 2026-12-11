@@ -270,7 +270,7 @@ private fun NoteEditor(note: JsonObject, row: NoteRow?, core: Core, picker: Pict
             PillButton("📷 " + tr("Camera"), { pick(true) }, Modifier.weight(1f), bg = C.panel, fg = C.text)
             PillButton("🖼️ " + tr("Gallery"), { pick(false) }, Modifier.weight(1f), bg = C.panel, fg = C.text)
         }
-        SwitchRow(tr("Done"), tr("Taken care of: logged, or nothing to log. The log-food skill skips it, and marks the notes it logs."), done) { done = it }
+        SwitchRow(tr("Done"), tr("Taken care of: logged, or nothing to log. The log-shit skill skips it, and marks the notes it logs."), done) { done = it }
         SheetActions(tr("Save"), ::save, onClose, onDelete = if (isNew) null else ({
             ask = Asking(tr("Delete this note?"), tr("Delete")) { scope.launch { runCatching { core.call("deleteNote", note) }; onClose() } }
         }))

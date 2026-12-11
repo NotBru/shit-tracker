@@ -8,7 +8,7 @@ import { Screen, TrashButton, replace, useComputer } from '../components'
 import { t } from '../i18n'
 
 // Temp notes: text and pictures (camera or gallery), stamped with when they were made, gone a week later (db.js
-// expireNotes). Mostly for Claude's log-food skill, which reads them from the backup. `done: true` once taken care of
+// expireNotes). Mostly for Claude's log-shit skill, which reads them from the backup. `done: true` once taken care of
 // (logged, or nothing to log): set here or by the skill once it has logged a note, so it skips it next time.
 // Each tracker has its own: `tracker: 'exercise'` (food's have none, from before trackers); the skill reads food's.
 
@@ -286,7 +286,7 @@ function NoteEditor({ note, onView, onClose }) {
         <ul className="switch-list">
           <li>
             <label>
-              <span><strong>{t('Done')}</strong><small className="muted">{t('Taken care of: logged, or nothing to log. The log-food skill skips it, and marks the notes it logs.')}</small></span>
+              <span><strong>{t('Done')}</strong><small className="muted">{t('Taken care of: logged, or nothing to log. The log-shit skill skips it, and marks the notes it logs.')}</small></span>
               <input type="checkbox" role="switch" className="switch" checked={done} onChange={(e) => setDone(e.target.checked)} />
             </label>
           </li>

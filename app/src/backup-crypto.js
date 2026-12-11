@@ -1,5 +1,5 @@
 // The backup's keys, encryption and signed requests (backup/server.mjs), with no imports and only web APIs, so the
-// app (backup.js) and Node (.claude/skills/log-food/scripts/food.mjs) share it.
+// app (backup.js) and Node (.claude/skills/log-shit/scripts/shit.mjs) share it.
 //
 // From one random secret come, by HKDF, an AES-GCM key that encrypts the gzipped data, and an Ed25519 key whose public
 // half is the backup's name on the server and signs every request.

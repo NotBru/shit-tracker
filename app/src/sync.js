@@ -5,7 +5,7 @@
 // (deleted on one side counts) -> a conflict, for the user to pick; this device's stays meanwhile. A row deleted on one
 // side but still used on the other (a consumption of a deleted food, say) stays.
 //
-// No imports, so Node can use it too (the log-food skill's tool syncs like a device): the tables are those given.
+// No imports, so Node can use it too (the log-shit skill's tool syncs like a device): the tables are those given.
 
 // Which user is selected, the app's language and the tracker shown are this device's own.
 const LOCAL = new Set(['config:currentUser', 'config:language', 'config:tracker'])

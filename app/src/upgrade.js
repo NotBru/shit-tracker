@@ -1,6 +1,6 @@
 // Changes to the meaning of stored fields that rows carry with them, applied wherever rows come in: this device's
-// database (db.js, Dexie v23), imports (db.js readImport) and the backup's copies (backup.js tablesOf, the log-food
-// tool). Pure and idempotent, with no imports, so Node can load it (.claude/skills/log-food/scripts/food.mjs).
+// database (db.js, Dexie v23), imports (db.js readImport) and the backup's copies (backup.js tablesOf, the log-shit
+// tool). Pure and idempotent, with no imports, so Node can load it (.claude/skills/log-shit/scripts/shit.mjs).
 //
 // Omega-3 in mg (docs/execution/2026-12-09-omega3-mg-epa-dha.md): it was `omega3`, in g; it is `omega3Mg`, in mg. The
 // key itself says the unit, so a row is converted once whoever converts it, and a device on an older app that still

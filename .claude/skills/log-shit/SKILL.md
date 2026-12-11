@@ -1,18 +1,19 @@
 ---
-name: log-food
-description: Turn a dump of what the user ate (free text, any language, any number of meals or days) into consumptions in their food tracker, with honest, wide error margins, asking as many questions as needed, and sync them to the app through the encrypted backup; also adds recipes and body measurements (weight, body fat, muscle, waist) and changes or deletes consumptions, foods and measurements. Use when the user pastes or dictates food logs, "log this", "I ate…", "add these meals", "log my notes", invokes it with nothing else (it then logs their temp notes: text and photos written in the app), asks to put meals, a recipe or weigh-ins (a scale's export) into the app, or to fix, change or delete entries in it.
+name: log-shit
+description: Log anything the user tracks into their app through the encrypted backup — food (a dump of what they ate, in free text, any language, any number of meals or days, turned into consumptions with honest, wide error margins, asking as many questions as needed), recipes, body measurements (weight, body fat, muscle, waist), money (what they bought and paid, from which bucket; money in; moves and exchanges between buckets), exercise sets and sessions — and change, cancel or delete entries. Use when the user pastes or dictates food logs, purchases, prices or receipts, workouts, "log this", "I ate…", "I paid…", "add these meals", "log my notes", invokes it with nothing else (it then logs their temp notes: text and photos written in the app), asks to put meals, a recipe, money, sets or weigh-ins (a scale's export) into the app, or to fix, change or delete entries in it.
 ---
 
-# Log food into the tracker
+# Log anything into the tracker
 
 The user's data lives in the app on their phone, synced through their encrypted backup. The tool syncs with it like
 one more of their devices: it keeps a copy, merges in what changed in the backup, and uploads what it changed (the
-app's three-way merge, compare-and-swap uploads). So you can add, change and delete consumptions, foods, recipes and body measurements;
+app's three-way merge, compare-and-swap uploads). So you can add, change and delete consumptions, foods, recipes, body measurements, exercise sets and sessions,
+and add (or cancel) money entries;
 the phone gets them at its next sync (as it's opened, or within 5 s while it's on screen). Everything goes
 through one tool:
 
 ```sh
-node .claude/skills/log-food/scripts/food.mjs <command>     # from the repo root
+node .claude/skills/log-shit/scripts/shit.mjs <command>     # from the repo root
 ```
 
 | Command | What it does |
@@ -21,8 +22,10 @@ node .claude/skills/log-food/scripts/food.mjs <command>     # from the repo root
 | `sync` (or `pull`) | Merges in the backup's changes, uploads this copy's; the copy is `.secrets/backup.json`. Prints users, day start, counts. |
 | `find <words…>` | Searches own foods (with how often each was eaten), CIQUAL and USDA, best matches first. |
 | `show <id>` | One row in full: `own:<id>` (a recipe with its components' kcal), `log:<id>`, `ciqual:<code>`, `fdc:<id>`. |
-| `day <YYYY-MM-DD> [±HH:MM]` | A day's consumptions (from the day start, at that UTC offset) with their `log:` ids and kcal, and its body measurements (`body:` ids). |
+| `day <YYYY-MM-DD> [±HH:MM]` | A day's consumptions (from the day start, at that UTC offset) with their `log:` ids and kcal, its body measurements (`body:` ids), sessions (`session:`), sets (`set:`) and money (`money:`). |
 | `notes [--all] [±HH:MM]` | Syncs, then lists the food tracker's temp notes not done yet (newest first, times at that offset) and saves their pictures to `.secrets/notes/<id>.jpg` (each listed with its original filename, when known). Done ones follow, one line each; `--all` lists them in full too. |
+| `money [<days>] [±HH:MM]` | The buckets (`bucket:` ids, balances, currencies), the money categories, and the last days' entries (default 7) with their `money:` ids. |
+| `exercises <words…>` | Exercises, the user's own (`ex:<id>`) and the reference databases' (`gym:…`, `calisthenics:…`, `cardio:…`), with their fields; most used first. |
 | `push <batch.json> [--dry-run]` | Syncs, checks a batch, prints each change with nominal kcal, applies it and syncs. |
 | `conflicts` / `resolve <n> here\|backup` | Rows changed differently here and on a device; keep this copy's or the backup's. |
 | `copies [<id>]` | The conflict copies devices sent the server when they hit a merge conflict (the newest 2): each one's base, data and backup, saved to `.secrets/conflict-copies/`, with what conflicted. For debugging a conflict a device can't show. |
@@ -32,14 +35,14 @@ both work). It gives full read and write access to their backup: keep it in `.se
 the chat summary, memory or anywhere else.
 
 For anything the tool doesn't cover, the app's code is the reference: data format in `app/src/db.js`, nutrient and
-error maths in `app/src/calc.js`, categories and their sampling CVs in `app/src/errors.js`, the model in
+error maths in `app/src/calc.js`, money in `app/src/money.js`, exercise in `app/src/exercise.js`, categories and their sampling CVs in `app/src/errors.js`, the model in
 `docs/execution/2026-10-22-error-model.md`. Read them rather than guessing.
 
 ## Workflow
 
-**Invoked with no dump** (a bare `/log-food`, or "log my notes"): the dump is the user's **temp notes**. In step 1,
+**Invoked with no dump** (a bare `/log-shit`, or "log my notes"): the dump is the user's **temp notes**. In step 1,
 run `sync` then `notes`, and go on with the notes as the dump. If there are none, say so and ask what they ate.
-**Every call fetches anew**: each `/log-food`, even the second in a conversation, runs `notes` again and reads its
+**Every call fetches anew**: each `/log-shit`, even the second in a conversation, runs `notes` again and reads its
 whole output, never an earlier run's. A note just written can take a while to reach the backup (longer with
 pictures): when the user says there is one, run `notes` again.
 
@@ -61,13 +64,38 @@ pictures): when the user says there is one, run `notes` again.
 6. **Push** without asking for confirmation (the user wants it automatic). Then show the user a compact table: time,
    food, amount ± Δ, ~kcal, and anything you assumed. Say they'll appear at the app's next sync. Corrections are a
    new batch changing (`id`) or deleting those rows, never the same entries pushed again.
-   - A batch from temp notes marks them done (`notes`): the ones it logged, and the ones with nothing to log (a dev
-     note, a reminder), so the next run skips them.
+   - A batch from temp notes marks them done (`notes`): the ones it logged, and the ones with nothing to log (a
+     reminder), so the next run skips them. A **dev note** (about the app itself) goes to `TODOs.md` "Queued" as
+     written and is worked on in the same session: ask before marking it done if it isn't clear it's for that.
    - If the upload failed after the batch was applied, `sync` uploads it; don't push the batch again.
    - A **merge conflict** (the same row changed on the phone meanwhile) stops syncing: `conflicts` shows both sides.
      Keep the phone's (`backup`) unless the user says otherwise; ask when it's unclear which is right.
 7. **Remember** stable facts with the memory tool: their timezone, which user is them, standing habits ("coffee =
    200 ml with 30 ml whole milk, no sugar", "cooks with olive oil"). Never the secret.
+
+## Money
+
+Notes and dumps carry prices too ("24k ARS for the burger", a receipt's photo, "3800 ARS efectivo"). Each purchase is a
+`money` entry, out (−) of a bucket (`money` lists them), with a category and an item:
+
+- **Food bought**: category `food`, its item the food (`own:`, `ciqual:`, `fdc:` or a new food's `ref`) with the quantity
+  bought (`1 u`, `500 g`). Something bought and not eaten (a 500 g bag of dry beans) is only money, not a consumption.
+  A meal out is its food (a restaurant dish: the recipe made for it), 1 u; what came with it goes in the `note`
+  ("con papas").
+- **Anything else**: a category the user made (`money` lists them) or a new name, its item free text.
+- **Ask for every purchase without a price**, and for the bucket when nothing says it ("efectivo" = the cash bucket,
+  "Pagado con MercadoPago" = MercadoPago; a receipt says how it was paid). Its time is the note's or the receipt's.
+- One receipt is one entry per line item, each with its own price.
+- A money entry already synced can't be changed or deleted: `cancel` adds one reversing it (the app's Cancel),
+  then add the right one. Shared buckets (more than one person) are the app's only: the tool refuses them.
+
+## Exercise
+
+Sets are of an exercise (`exercises <words>` finds it with its fields): the user's own first, else the reference
+databases'. Values by field name or key, as typed in the app's set editor: a measure's ± from its digits (`"24"` kg
+→ ± 1), counts (reps) exact, effort (RIR or RPE, as the exercise says) from its digits and exact at failure (RIR 0, RPE
+10). A session is a name, a start and an end (no end: running), and an optional effort (session RPE 0–10); sets
+belong to the session whose times hold them. Sessions can't overlap.
 
 ## Asking
 
@@ -277,6 +305,17 @@ Rules:
   the same ± per field, and ask when their past entries differ. A measurement repeating one already there is skipped.
   `id: "body:…"` changes the values it gives (`null` removes one).
   Other measurements: `"extra": [{ "label": "Neck", "unit": "cm", "value": "38.5" }]` (replaces the entry's list).
+- `money`: entries added to a bucket: `{ "at", "bucket": "<name or bucket:id>", "amount": -24000, "currency": "ARS",
+  "note", "category": "food" | "<name>", "item": { "food": "own:…", "amount": 1, "unit": "u" } | { "label", "amount", "unit" } }`.
+  `amount` is signed (− out, + in); only − takes a category and item (Food's quantity defaults to grams). The bucket
+  must hold the currency. An entry repeating one already there is skipped.
+- `moves`: `{ "at", "from", "to", "out": { "amount", "currency" }, "in": { "amount", "currency" }, "note" }` (`in`
+  defaults to `out`): out of one bucket into another, or the same one in another currency (an exchange).
+- `cancel`: `money:` ids, each reversed by a new entry (a move: both sides). Money is never deleted.
+- `sets`: `{ "at", "exercise": "ex:<id>" | "gym:…" | "<name>", "values": { "weight": "24", "reps": 8, "effort": "2" } }`
+  (a value may be `{ "value", "delta" }`; a field left out takes its default, e.g. a reference exercise's added
+  weight 0). `{ "id": "set:…", … }` changes the fields given (`values` per field, `null` removes one).
+- `sessions`: `{ "name", "start", "end" (null: running), "effort": "7" }`; `{ "id": "session:…", … }` changes it.
 - `notes`: temp notes (`note:` ids from `notes`) marked done (taken care of) or, with `false`, not done; `text`
   changes what they say.
 - `targets`: changes to target rows (`jq '.tables.targets'`): `{ "id": "target:<id>", "values": { "caffeine": { "max": 260 } } }`;
@@ -284,7 +323,7 @@ Rules:
   "values": … }`, valid from then until the next one. Only when the user asks.
 - `users`: `{ "name" }` adds one, `{ "id": "user:<id>", "name" }` renames. `config`: the Config screen's settings
   (`jq '.tables.config'`), as text, e.g. `{ "dayStart": "05:00" }`. Only when the user asks.
-- `delete`: `log:`, `own:`, `body:`, `target:` and `note:` ids. A food still used by a consumption or a recipe
+- `delete`: `log:`, `own:`, `body:`, `target:`, `note:`, `set:` and `session:` ids (a session's sets stay, in none). A food still used by a consumption or a recipe
   (after the batch) isn't deleted. A note's pictures stay on the server until it deletes them (10 days).
 - Change or delete what the user logged themselves only when they asked or agreed to it; your own entries can be fixed
   without asking.

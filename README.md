@@ -122,10 +122,10 @@ Invite codes: `docker compose exec backup node server.mjs invite <name>` (from `
 - **Backup** (Config → Backup) keeps an encrypted copy on the server, with a invite code. The secret stays on your
   devices; show it as a QR to restore on another one, and from then on they sync (the cloud icon on the homescreen
   says how that's going). Lose every copy of it and the backup is lost.
-- **Logging with Claude**: paste what you ate to Claude Code in this repo; the `log-food` skill
-  (`.claude/skills/log-food/`, its tool `scripts/food.mjs`) asks what it needs, estimates with wide error margins, and syncs the entries (and
-  recipes, body measurements, and corrections) with the backup like another device; the app gets them at its next sync. It needs your
-  backup secret once.
+- **Logging with Claude**: paste what you ate, bought or trained to Claude Code in this repo; the `log-shit` skill
+  (`.claude/skills/log-shit/`, its tool `scripts/shit.mjs`) asks what it needs, estimates with wide error margins, and syncs the entries (and
+  recipes, body measurements, money, exercise sets and sessions, and corrections) with the backup like another device; the app gets them
+  at its next sync. It needs your backup secret once.
 
 ## Repository layout
 

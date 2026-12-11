@@ -1,19 +1,22 @@
 #!/usr/bin/env node
-// The log-food skill's tool: syncs with the user's backup like one more device of theirs (app/src/backup.js), looks
-// foods up, and applies batches of changes (new and changed consumptions, foods and recipes, deletions) to its copy,
-// which the next sync uploads. Crypto and the three-way merge are the app's (app/src/backup-crypto.js, sync.js).
+// The log-shit skill's tool: syncs with the user's backup like one more device of theirs (app/src/backup.js), looks
+// foods and exercises up, and applies batches of changes (consumptions, foods and recipes, body measurements, money,
+// exercise sets and sessions, temp notes, targets; deletions) to its copy, which the next sync uploads. Crypto and the three-way merge are the app's (app/src/backup-crypto.js, sync.js).
 //
-//   food.mjs secret <secret or link>     save the backup secret (.secrets/backup, git-ignored)
-//   food.mjs sync                        merge in the backup's changes, upload this copy's, and a summary (also: pull)
-//   food.mjs find <words…>               search own foods, CIQUAL and USDA
-//   food.mjs show <id>                   one row in full (own:<id>, log:<id>, ciqual:<code>, fdc:<id>)
-//   food.mjs day <YYYY-MM-DD> [±HH:MM]   a day's consumptions (from the day start), with their ids
-//   food.mjs notes [--all] [±HH:MM]      sync, then the temp notes not done yet (--all: the done ones too, in
+//   shit.mjs secret <secret or link>     save the backup secret (.secrets/backup, git-ignored)
+//   shit.mjs sync                        merge in the backup's changes, upload this copy's, and a summary (also: pull)
+//   shit.mjs find <words…>               search own foods, CIQUAL and USDA
+//   shit.mjs show <id>                   one row in full (own:<id>, log:<id>, ciqual:<code>, fdc:<id>)
+//   shit.mjs day <YYYY-MM-DD> [±HH:MM]   a day's consumptions (from the day start), body measurements, sessions, sets
+//                                        and money, with their ids
+//   shit.mjs notes [--all] [±HH:MM]      sync, then the temp notes not done yet (--all: the done ones too, in
 //                                        full), their pictures saved to .secrets/notes/; done ones as one line each
-//   food.mjs push <batch.json> [--dry-run]   sync, check a batch, print it with nominal kcal, apply it, sync
-//   food.mjs conflicts                   rows changed differently here and in the backup
-//   food.mjs resolve <n> here|backup     keep this copy's version of conflict n, or the backup's
-//   food.mjs copies [<id>]               the conflict copies devices sent (newest 2), saved to .secrets/conflict-copies/
+//   shit.mjs money [<days>] [±HH:MM]   the buckets and their balances, the last days' money entries (default 7)
+//   shit.mjs exercises <words…>        exercises (own and reference) with their fields
+//   shit.mjs push <batch.json> [--dry-run]   sync, check a batch, print it with nominal kcal, apply it, sync
+//   shit.mjs conflicts                   rows changed differently here and in the backup
+//   shit.mjs resolve <n> here|backup     keep this copy's version of conflict n, or the backup's
+//   shit.mjs copies [<id>]               the conflict copies devices sent (newest 2), saved to .secrets/conflict-copies/
 //
 // Files (.secrets/): backup.json, this copy of the data (export format); base.json, the backup as last synced (the
 // merge's base) and its version; conflicts.json, conflicts waiting for a pick; notes/<file id>.jpg, temp notes' pictures;
@@ -26,6 +29,7 @@ import { fileURLToPath } from 'node:url'
 import { decrypt, decryptFile, encrypt, hex, keysOf, request, SECRET_RE, sha256 } from '../../../../app/src/backup-crypto.js'
 import { changes, differingFields, merge } from '../../../../app/src/sync.js'
 import { upgradeTables } from '../../../../app/src/upgrade.js'
+import { referenceExercises } from '../../../../app/src/exerciseDbs.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 const SECRETS = path.join(ROOT, '.secrets')
@@ -52,7 +56,7 @@ const writeJson = (f, v) => {
 
 function secret() {
   const s = (process.env.SHIT_TRACKER_SECRET ?? (fs.existsSync(SECRET_FILE) ? fs.readFileSync(SECRET_FILE, 'utf8') : '')).trim()
-  if (!SECRET_RE.test(s)) die(`No backup secret. Ask the user for it (Config → Backup → Show secret), then: food.mjs secret <secret or link>`)
+  if (!SECRET_RE.test(s)) die(`No backup secret. Ask the user for it (Config → Backup → Show secret), then: shit.mjs secret <secret or link>`)
   return s
 }
 
@@ -280,7 +284,7 @@ function find(args) {
 // Rows written before a change of a field's meaning come up to date as they're read (app/src/upgrade.js).
 const upgraded = (data) => data && { ...data, tables: upgradeTables(data.tables) }
 const tablesOf = (text) => upgradeTables(JSON.parse(text).tables)
-const localData = () => upgraded(readJson(LOCAL_FILE)) ?? die('Nothing synced yet: food.mjs sync')
+const localData = () => upgraded(readJson(LOCAL_FILE)) ?? die('Nothing synced yet: shit.mjs sync')
 const pendingConflicts = () => readJson(CONFLICTS_FILE, [])
 const formatOf = (text) => JSON.parse(text).version ?? 1
 const keyOf = (t, r) => (t === 'config' ? r.key : r.id)
@@ -333,11 +337,11 @@ async function syncRound(keys, said) {
     if (conflicts.length) {
       writeJson(CONFLICTS_FILE, conflicts)
       await sendConflictCopy(keys, {
-        app: 'shit-tracker-conflict', at: new Date().toISOString(), device: 'log-food tool', conflicts,
+        app: 'shit-tracker-conflict', at: new Date().toISOString(), device: 'log-shit tool', conflicts,
         base: { version: base.version, tables: tablesOf(base.text) },
         local: { tables: before }, cloud: { version: cloud.version, tables: tablesOf(cloud.text) },
       })
-      said.push(`${conflicts.length} merge conflict(s): food.mjs conflicts`)
+      said.push(`${conflicts.length} merge conflict(s): shit.mjs conflicts`)
       return true
     }
     base = { version: cloud.version, text: cloud.text }
@@ -360,7 +364,7 @@ async function syncRound(keys, said) {
 /** Syncs; not while conflicts wait for a pick. Prints what happened and a summary of the data. */
 async function sync({ summary = true } = {}) {
   const waiting = pendingConflicts()
-  if (waiting.length) die(`${waiting.length} merge conflict(s) wait for a pick: food.mjs conflicts`)
+  if (waiting.length) die(`${waiting.length} merge conflict(s) wait for a pick: shit.mjs conflicts`)
   const keys = await keysOf(secret())
   const said = []
   for (let round = 1; !(await syncRound(keys, said)); round++) {
@@ -399,13 +403,13 @@ function conflictsCmd() {
       for (const f of differingFields(c.local, c.cloud)) console.log(`   ${f}: here ${short(c.local[f])}, backup ${short(c.cloud[f])}`)
     }
   })
-  console.log('Pick each: food.mjs resolve <n> here|backup')
+  console.log('Pick each: shit.mjs resolve <n> here|backup')
 }
 
 async function resolve(n, side) {
   const list = pendingConflicts()
   const c = list[n - 1]
-  if (!c || !['here', 'backup'].includes(side)) die('Usage: food.mjs resolve <n> here|backup (food.mjs conflicts lists them)')
+  if (!c || !['here', 'backup'].includes(side)) die('Usage: shit.mjs resolve <n> here|backup (shit.mjs conflicts lists them)')
   if (side === 'backup') {
     const data = localData()
     applyWrites(data, [{ t: c.t, key: c.key, row: c.cloud }])
@@ -414,7 +418,7 @@ async function resolve(n, side) {
   list.splice(n - 1, 1)
   if (list.length) {
     writeJson(CONFLICTS_FILE, list)
-    return console.log(`Kept ${side === 'here' ? "this copy's" : "the backup's"}. ${list.length} left: food.mjs conflicts (numbers moved up)`)
+    return console.log(`Kept ${side === 'here' ? "this copy's" : "the backup's"}. ${list.length} left: shit.mjs conflicts (numbers moved up)`)
   }
   fs.rmSync(CONFLICTS_FILE)
   console.log(`Kept ${side === 'here' ? "this copy's" : "the backup's"}. No conflicts left; syncing.`)
@@ -450,7 +454,7 @@ const offsetOf = (s) => {
 const atOffset = (iso, min) => new Date(Date.parse(iso) + min * 60e3).toISOString().slice(0, 16).replace('T', ' ')
 
 function day(date, offset) {
-  if (!/^\d{4}-\d\d-\d\d$/.test(date ?? '')) die('Usage: food.mjs day <YYYY-MM-DD> [±HH:MM]')
+  if (!/^\d{4}-\d\d-\d\d$/.test(date ?? '')) die('Usage: shit.mjs day <YYYY-MM-DD> [±HH:MM]')
   const min = offset != null ? offsetOf(offset) ?? die('The offset is ±HH:MM, e.g. -03:00') : -new Date().getTimezoneOffset()
   const data = localData()
   const t = data.tables
@@ -471,6 +475,17 @@ function day(date, offset) {
   for (const r of (t.weights ?? []).filter((r) => Date.parse(r.datetime) >= start && Date.parse(r.datetime) < start + 864e5)
     .sort((a, b) => a.datetime.localeCompare(b.datetime))) {
     console.log(`body:${r.id}  ${atOffset(r.datetime, min)}  ${users.size > 1 ? `${users.get(r.userId)}  ` : ''}${bodyText(r)}`)
+  }
+  const inDay = (at) => Date.parse(at) >= start && Date.parse(at) < start + 864e5
+  for (const r of (t.sessions ?? []).filter((r) => inDay(r.start)).sort((a, b) => a.start.localeCompare(b.start))) {
+    console.log(`session:${r.id}  ${atOffset(r.start, min)} – ${r.end ? atOffset(r.end, min).slice(11) : 'running'}  ${users.size > 1 ? `${users.get(r.userId)}  ` : ''}"${r.name}"${r.effort ? `  RPE ${r.effort.text}` : ''}`)
+  }
+  for (const r of (t.sets ?? []).filter((r) => inDay(r.datetime)).sort((a, b) => a.datetime.localeCompare(b.datetime))) {
+    const ex = exerciseOf(r.exerciseId, t)
+    console.log(`set:${r.id}  ${atOffset(r.datetime, min)}  ${users.size > 1 ? `${users.get(r.userId)}  ` : ''}${ex?.name ?? r.exerciseId}  ${setText(r, ex)}`)
+  }
+  for (const e of (t.money ?? []).filter((e) => e.amount && inDay(e.datetime)).sort((a, b) => a.datetime.localeCompare(b.datetime))) {
+    console.log(`money:${e.id}  ${atOffset(e.datetime, min)}  ${moneyLineOf(e, t)}`)
   }
   if (!logs.length) console.log(`No consumptions on ${date} (day from ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}, UTC${offset ?? ''}).`)
   for (const [u, kcal] of totals) console.log(`${users.get(u)}: ~${fmt(kcal)} kcal nominal`)
@@ -558,6 +573,53 @@ function amountFields(v, delta, unit) {
   const m = measured(v, delta, unit)
   return m.error ? m : { amount: m.value, amountText: m.text, amountDelta: m.delta, amountDeltaAuto: m.auto }
 }
+// --- Money and exercise helpers (app/src/money.js, exercise.js, exerciseDbs.js) -----------------------------------
+
+const FOOD_CATEGORY = 'food' // money.js FOOD
+/** money.js memberIds: a bucket's people (more than one: shared). */
+const memberIds = (b) => [...new Set([...(b.owners ?? []), ...(b.shared?.members ?? []).map((m) => m.userId ?? m.key)])]
+/** The label the app's money sheet gives a food bought (db.js itemLabel, in English). */
+function moneyLabel(itemId, data) {
+  const it = data.tables.items.find((i) => i.id === itemId)
+  if (it) {
+    const attrs = (it.attributes ?? []).filter(([k]) => k).map(([k, v]) => `${k}: ${v}`)
+    return [it.name, it.brand && `· ${it.brand}`, attrs.length && `(${attrs.join(', ')})`].filter(Boolean).join(' ')
+  }
+  const r = reference(itemId)
+  return r ? `${r.name} (database: ${itemId.startsWith('fdc:') ? 'USDA' : 'CIQUAL'})` : ''
+}
+const moneyLineOf = (e, t) => `${e.amount < 0 ? '−' : '+'}${Math.abs(e.amount)} ${e.currency}  ${t.buckets.find((b) => b.id === e.bucketId)?.name ?? '?'}` +
+  `${e.category || e.product ? `  ${e.category ?? FOOD_CATEGORY}${e.product ? `: ${e.product.label}${e.product.amount ? ` · ${e.product.amount}${e.product.unit ? ` ${e.product.unit}` : ''}` : ''}` : ''}` : ''}` +
+  `${e.transfer ? `  (move ${e.amount < 0 ? 'to' : 'from'} ${e.transfer.counterpart})` : ''}${e.cancels ? `  (cancels money:${e.cancels})` : ''}${e.note ? `  "${e.note}"` : ''}`
+/** An exercise: the user's own (by id, `ex:<id>` or name) or a reference database's (by id, "gym:…", or name). */
+function exerciseOf(s, t) {
+  if (s == null) return null
+  const id = String(s).replace(/^ex:/, '')
+  const all = [...(t.exercises ?? []), ...referenceExercises('en'), ...referenceExercises('es')]
+  return all.find((e) => e.id === id) ?? all.find((e) => fold(e.name) === fold(s)) ?? null
+}
+// exercise.js MEASURES: their default Δ comes from the digits; any other unit counts (reps), exact by default.
+const EX_MEASURES = new Set([...Object.keys(BUILTIN), 's', 'sec', 'min', 'h', 'ms', 'm', 'km', 'cm', 'mm', 'mi', 'ft',
+  'in', 'yd', '%', 'bpm', 'kcal', 'kj', 'w', 'km/h', 'm/s', 'mph', 'rpm', '°'])
+/** exercise.js setRows: an exercise's fields, then its effort. */
+const setRowsOf = (ex) => [
+  ...ex.fields.map((f) => ({ key: f.key, label: f.name, unit: f.unit, ...(f.default != null && { default: f.default }) })),
+  ...(ex.effort ? [{ key: 'effort', label: 'effort', unit: '', measure: true, effort: ex.effort }] : []),
+]
+/** exercise.js reading: {value, text, delta, auto} (Δ from the digits for measures and effort, 0 for counts; failure exact), or {error}. */
+function setValue(v, delta, row) {
+  const text = String(v ?? '').trim().replace(',', '.')
+  if (text === '' || !Number.isFinite(Number(text))) return { error: `"${v}" isn't a number` }
+  if (delta != null) return Number(delta) >= 0 ? { value: Number(text), text, delta: Number(delta), auto: false } : { error: `the ± (${delta}) must be 0 or more` }
+  const failure = row.effort && Number(text) === { rir: 0, rpe: 10 }[row.effort]
+  const d = failure ? 0 : row.measure || EX_MEASURES.has(String(row.unit ?? '').trim().toLowerCase()) ? deltaFromInput(text) : 0
+  return { value: Number(text), text, delta: d, auto: true }
+}
+const setText = (row, ex) => Object.entries(row.values ?? {}).map(([k, x]) => {
+  const r = ex && setRowsOf(ex).find((y) => y.key === k)
+  return `${r?.label ?? k} ${x.text}${r?.unit ? ` ${r.unit}` : ''}${x.delta ? ` ± ${x.delta}` : ''}`
+}).join(' · ')
+
 // No amount and unit: a recipe counted in portions, its components making one (calc.js baseAmount).
 const PORTIONS = { amount: null, amountText: '', amountDelta: 0, amountDeltaAuto: false, unit: '' }
 const iso = (at) => (/(Z|[+-]\d\d:\d\d)$/.test(at ?? '') && !Number.isNaN(Date.parse(at)) ? new Date(at).toISOString() : null)
@@ -745,7 +807,7 @@ async function applyBatch(batch, data) {
     if (c.id) {
       log = t.logs.find((l) => `log:${l.id}` === c.id)
       if (!log) {
-        errors.push(`${where}: no such consumption (food.mjs day <date> lists them)`)
+        errors.push(`${where}: no such consumption (shit.mjs day <date> lists them)`)
         continue
       }
     } else {
@@ -820,7 +882,7 @@ async function applyBatch(batch, data) {
     if (b.id) {
       row = t.weights.find((r) => `body:${r.id}` === b.id)
       if (!row) {
-        errors.push(`${where}: no such body measurement (food.mjs day <date> lists them)`)
+        errors.push(`${where}: no such body measurement (shit.mjs day <date> lists them)`)
         continue
       }
     } else {
@@ -866,7 +928,7 @@ async function applyBatch(batch, data) {
   // Its `text` can change too, as on the Notes screen.
   for (const m of batch.notes ?? []) {
     const n = (t.notes ?? []).find((x) => `note:${x.id}` === m.id)
-    if (!n) errors.push(`notes ${m.id}: no such temp note (food.mjs notes lists them)`)
+    if (!n) errors.push(`notes ${m.id}: no such temp note (shit.mjs notes lists them)`)
     else if (m.done !== undefined && typeof m.done !== 'boolean') errors.push(`notes ${m.id}: "done" is true or false`)
     else if (m.text !== undefined && typeof m.text !== 'string') errors.push(`notes ${m.id}: "text" is a string`)
     else {
@@ -946,6 +1008,191 @@ async function applyBatch(batch, data) {
     lines.push(`${m.id ? '' : 'new '}target:${row.id}  from ${row.validFrom}  ${m.id ? `${before} -> ` : ''}${JSON.stringify(row.values)}`)
   }
 
+  // --- Money (app/src/money.js): rows are only ever added; one already synced is cancelled (`cancel`), not changed. ---
+  t.buckets ??= []
+  t.money ??= []
+  const bucketOf = (s, where) => {
+    const b = t.buckets.find((x) => `bucket:${x.id}` === s || fold(x.name) === fold(s))
+    if (!b) errors.push(`${where}: no bucket "${s}" (${t.buckets.filter((x) => !x.gone).map((x) => `"${x.name}"`).join(', ')})`)
+    else if (memberIds(b).length > 1) errors.push(`${where}: "${b.name}" is shared; enter its money in the app`)
+    return b
+  }
+  const currencyIn = (b, c, where) => {
+    const cur = String(c ?? '').trim().toUpperCase()
+    if (b && !(b.currencies ?? []).includes(cur)) errors.push(`${where}: "${b.name}" holds ${(b.currencies ?? []).join(', ')}, not "${c}"`)
+    return cur
+  }
+  const moneyLine = (e) => moneyLineOf(e, t)
+  const addMoney = (row, where) => {
+    if (t.money.some((e) => sameRow({ ...e, transfer: e.transfer && { counterpart: e.transfer.counterpart } }) ===
+      sameRow({ ...row, transfer: row.transfer && { counterpart: row.transfer.counterpart } }))) {
+      lines.push(`skipped (already there) ${where}`)
+      return false
+    }
+    t.money.push(row)
+    lines.push(`new money:${row.id}  ${row.datetime}  ${moneyLine(row)}`)
+    return true
+  }
+  for (const m of batch.money ?? []) {
+    const where = `money ${m.at ?? '(no time)'} ${m.bucket ?? '(no bucket)'}`
+    const u = m.user != null ? userNamed(m.user) : batchUser
+    if (!u) errors.push(`${where}: ${m.user != null ? `no user "${m.user}"` : 'needs the batch\'s "user"'}`)
+    const datetime = iso(m.at)
+    if (!datetime) errors.push(`${where}: "at" needs a date, time and UTC offset`)
+    const b = bucketOf(m.bucket, where)
+    const amount = Number(m.amount)
+    if (!Number.isFinite(amount) || amount === 0) errors.push(`${where}: "amount" is a number, − out, + in`)
+    const currency = currencyIn(b, m.currency, where)
+    let category = null, product = null
+    if (m.category != null || m.item != null) {
+      if (amount > 0) errors.push(`${where}: only money out (−) has a category and an item`)
+      category = m.category == null || fold(m.category) === 'food' || fold(m.category) === 'alimento' ? FOOD_CATEGORY : String(m.category).trim()
+      const it = m.item ?? {}
+      const q = it.amount == null ? null : Number(it.amount)
+      if (q != null && !(q > 0)) errors.push(`${where}: the item's "amount" is a number above 0`)
+      if (category === FOOD_CATEGORY) {
+        const itemId = it.food != null ? itemIdOf(it.food) : null
+        if (it.food != null && !itemId) errors.push(`${where}: no food "${it.food}"`)
+        const label = itemId ? moneyLabel(itemId, data) : String(it.label ?? '').trim()
+        if (!label) errors.push(`${where}: Food's item needs a "food" (or a "label")`)
+        product = { itemId: itemId ?? null, label, amount: q, unit: String(it.unit ?? (q != null ? 'g' : '')).trim() }
+      } else {
+        const label = String(it.label ?? '').trim()
+        product = label || q != null ? { itemId: null, label, amount: q, unit: String(it.unit ?? '').trim() } : null
+      }
+    }
+    if (u && datetime && b && Number.isFinite(amount)) {
+      addMoney({ id: makeId(), bucketId: b.id, datetime, currency, amount, note: String(m.note ?? '').trim(),
+        by: u.id, ...(category && { category }), product }, where)
+    }
+  }
+  // Moves (`moves`): out of one bucket, into another or the same one (an exchange), as the app's move sheet.
+  for (const m of batch.moves ?? []) {
+    const where = `move ${m.at ?? '(no time)'} ${m.from} -> ${m.to}`
+    const u = m.user != null ? userNamed(m.user) : batchUser
+    if (!u) errors.push(`${where}: ${m.user != null ? `no user "${m.user}"` : 'needs the batch\'s "user"'}`)
+    const datetime = iso(m.at)
+    if (!datetime) errors.push(`${where}: "at" needs a date, time and UTC offset`)
+    const a = bucketOf(m.from, where), b = bucketOf(m.to, where)
+    const out = Number(m.out?.amount), inn = Number(m.in?.amount ?? m.out?.amount)
+    if (!(out > 0) || !(inn > 0)) errors.push(`${where}: "out" and "in" are { amount (above 0), currency }`)
+    const oc = currencyIn(a, m.out?.currency, where), ic = currencyIn(b, m.in?.currency ?? m.out?.currency, where)
+    if (a && a === b && oc === ic) errors.push(`${where}: within one bucket, two different currencies`)
+    if (u && datetime && a && b && out > 0 && inn > 0) {
+      const id = crypto.randomUUID(), base = { datetime, note: String(m.note ?? '').trim(), by: u.id }
+      if (addMoney({ id: makeId(), ...base, bucketId: a.id, currency: oc, amount: -out, transfer: { id, counterpart: b.name } }, where)) {
+        t.money.push({ id: makeId(), ...base, bucketId: b.id, currency: ic, amount: inn, transfer: { id, counterpart: a.name } })
+        lines.push(`new money:${t.money.at(-1).id}  ${datetime}  ${moneyLine(t.money.at(-1))}`)
+      }
+    }
+  }
+  // Cancelled (`cancel: ["money:…"]`): an entry reversing it (a move: both sides), as the app's cancelEntry.
+  for (const id of batch.cancel ?? []) {
+    const e = t.money.find((x) => `money:${x.id}` === id)
+    if (!e) errors.push(`cancel ${id}: no such money entry (shit.mjs money lists them)`)
+    else if (e.cancels || t.money.some((x) => x.cancels === e.id)) errors.push(`cancel ${id}: already a cancellation, or cancelled`)
+    else if (!e.amount) errors.push(`cancel ${id}: a shared bucket's mark; use the app`)
+    else {
+      const by = batchUser?.id ?? e.by
+      for (const s of e.transfer ? t.money.filter((x) => x.transfer?.id === e.transfer.id && !x.cancels) : [e]) {
+        const row = { id: makeId(), bucketId: s.bucketId, datetime: new Date().toISOString(), currency: s.currency, amount: -s.amount,
+          note: '', by, cancels: s.id, ...(s.transfer && { transfer: { id: s.transfer.id, counterpart: s.transfer.counterpart } }) }
+        t.money.push(row)
+        lines.push(`cancelled money:${s.id} with money:${row.id}  ${moneyLine(s)}`)
+      }
+    }
+  }
+
+  // --- Exercise (app/src/exercise.js): sets, by exercise (own or a reference database's), and sessions. ---
+  t.sets ??= []
+  t.sessions ??= []
+  for (const s of batch.sets ?? []) {
+    const where = s.id ? `set ${s.id}` : `set ${s.at ?? '(no time)'} ${s.exercise ?? ''}`
+    let row
+    if (s.id) {
+      row = t.sets.find((x) => `set:${x.id}` === s.id)
+      if (!row) {
+        errors.push(`${where}: no such set`)
+        continue
+      }
+    } else {
+      const u = s.user != null ? userNamed(s.user) : batchUser
+      if (!u) errors.push(`${where}: ${s.user != null ? `no user "${s.user}"` : 'needs the batch\'s "user"'}`)
+      row = { id: null, userId: u?.id, exerciseId: null, datetime: null, values: {} }
+    }
+    if (s.at !== undefined || !s.id) row.datetime = iso(s.at) ?? (errors.push(`${where}: "at" needs a date, time and UTC offset`), row.datetime)
+    if (s.exercise !== undefined || !s.id) {
+      const ex = exerciseOf(s.exercise, t)
+      if (!ex) errors.push(`${where}: no exercise "${s.exercise}" (shit.mjs exercises <words> finds them)`)
+      else row.exerciseId = ex.id
+    }
+    const ex = exerciseOf(row.exerciseId, t)
+    if (ex && s.values) {
+      const rows = setRowsOf(ex)
+      const values = s.id ? { ...row.values } : {}
+      for (const [k, v] of Object.entries(s.values)) {
+        const r = rows.find((x) => x.key === k || fold(x.label) === fold(k))
+        if (!r) errors.push(`${where}: ${ex.name} has no "${k}" (it has: ${rows.map((x) => x.label).join(', ')})`)
+        else if (v === null) delete values[r.key]
+        else {
+          const typed = v && typeof v === 'object'
+          const x = setValue(typed ? v.value : v, typed ? v.delta : null, r)
+          if (x.error) errors.push(`${where}: ${r.label}: ${x.error}`)
+          else values[r.key] = x
+        }
+      }
+      // A field left out takes its default, as the app's editor (a reference exercise's added weight: 0).
+      for (const r of rows) if (!s.id && r.default != null && !values[r.key]) values[r.key] = setValue(r.default, null, r)
+      if (!Object.keys(values).length) errors.push(`${where}: give at least one value`)
+      row.values = values
+    } else if (!s.id) errors.push(`${where}: needs "values"`)
+    if (!s.id && row.userId && row.exerciseId && row.datetime) {
+      if (t.sets.some((x) => sameRow(x) === sameRow({ ...row, id: undefined }))) {
+        lines.push(`skipped (already there) ${where}`)
+        continue
+      }
+      row.id = makeId()
+      t.sets.push(row)
+    }
+    if (row.id) lines.push(`${s.id ? 'changed' : 'new'} set:${row.id}  ${row.datetime}  ${ex?.name ?? '?'}  ${setText(row, ex)}`)
+  }
+  for (const s of batch.sessions ?? []) {
+    const where = s.id ? `session ${s.id}` : `session ${s.start ?? '(no start)'}`
+    let row
+    if (s.id) {
+      row = t.sessions.find((x) => `session:${x.id}` === s.id)
+      if (!row) {
+        errors.push(`${where}: no such session`)
+        continue
+      }
+    } else {
+      const u = s.user != null ? userNamed(s.user) : batchUser
+      if (!u) errors.push(`${where}: ${s.user != null ? `no user "${s.user}"` : 'needs the batch\'s "user"'}`)
+      row = { id: null, userId: u?.id, name: '', start: null, end: null, effort: null }
+    }
+    if (s.name !== undefined) row.name = String(s.name ?? '').trim()
+    if (s.start !== undefined || !s.id) row.start = iso(s.start) ?? (errors.push(`${where}: "start" needs a date, time and UTC offset`), row.start)
+    if (s.end !== undefined) row.end = s.end === null ? null : iso(s.end) ?? (errors.push(`${where}: "end" needs a date, time and UTC offset, or null (running)`), row.end)
+    if (s.effort !== undefined) {
+      if (s.effort === null) row.effort = null
+      else {
+        const x = setValue(s.effort, null, { label: 'effort', effort: 'rpe', measure: true })
+        if (x.error || x.value < 0 || x.value > 10) errors.push(`${where}: "effort" is a session RPE, 0–10`)
+        else row.effort = { value: x.value, text: x.text, delta: x.delta }
+      }
+    }
+    if (row.end && row.start && row.end <= row.start) errors.push(`${where}: the end must be after the start`)
+    const others = t.sessions.filter((x) => x !== row && x.userId === row.userId)
+    if (!row.end && others.some((x) => !x.end)) errors.push(`${where}: another session is running`)
+    const clash = row.start && others.find((x) => (!row.end || x.start < row.end) && (!x.end || x.end > row.start))
+    if (clash) errors.push(`${where}: overlaps session:${clash.id} "${clash.name}" ${clash.start} – ${clash.end ?? 'running'}`)
+    if (!s.id && row.userId && row.start) {
+      row.id = makeId()
+      t.sessions.push(row)
+    }
+    if (row.id) lines.push(`${s.id ? 'changed' : 'new'} session:${row.id}  ${row.start} – ${row.end ?? 'running'}  "${row.name}"${row.effort ? `  RPE ${row.effort.text}` : ''}`)
+  }
+
   // Deletions, after the rest: a food still used (by a consumption or a recipe, after this batch) stays.
   for (const id of batch.delete ?? []) {
     if (id.startsWith('body:')) {
@@ -978,7 +1225,18 @@ async function applyBatch(batch, data) {
       if (i < 0) errors.push(`delete ${id}: no such target`)
       else lines.push(`deleted ${id}  from ${t.targets[i].validFrom}  ${JSON.stringify(t.targets[i].values)}`)
       if (i >= 0) t.targets.splice(i, 1)
-    } else errors.push(`delete ${id}: give own:<id>, log:<id>, body:<id>, target:<id> or note:<id>`)
+    } else if (id.startsWith('set:')) {
+      const i = t.sets.findIndex((r) => `set:${r.id}` === id)
+      if (i < 0) errors.push(`delete ${id}: no such set`)
+      else lines.push(`deleted ${id}  ${t.sets[i].datetime}  ${exerciseOf(t.sets[i].exerciseId, t)?.name ?? '?'}`)
+      if (i >= 0) t.sets.splice(i, 1)
+    } else if (id.startsWith('session:')) {
+      const i = t.sessions.findIndex((r) => `session:${r.id}` === id)
+      if (i < 0) errors.push(`delete ${id}: no such session`)
+      else lines.push(`deleted ${id}  ${t.sessions[i].start}  "${t.sessions[i].name}" (its sets stay, in no session)`)
+      if (i >= 0) t.sessions.splice(i, 1)
+    } else if (id.startsWith('money:')) errors.push(`delete ${id}: money is cancelled, not deleted: "cancel": ["${id}"]`)
+    else errors.push(`delete ${id}: give own:<id>, log:<id>, body:<id>, target:<id>, note:<id>, set:<id> or session:<id>`)
   }
   return { data, lines, errors }
 }
@@ -1001,7 +1259,7 @@ async function push(file, dryRun) {
   try {
     await sync({ summary: false })
   } catch (e) {
-    die(`Applied to ${rel(LOCAL_FILE)} but not uploaded: ${e.message}\nfood.mjs sync uploads it (don't push the batch again).`)
+    die(`Applied to ${rel(LOCAL_FILE)} but not uploaded: ${e.message}\nshit.mjs sync uploads it (don't push the batch again).`)
   }
   console.log("The app gets it at its next sync (a few seconds after it's opened, or within 15 minutes while open).")
 }
@@ -1037,6 +1295,42 @@ async function copiesCmd([only]) {
   }
 }
 
+// --- Money and exercises at a glance ----------------------------------------------------------------------------------
+
+/** The buckets with their balances, then the last `days` days' entries (default 7), with their ids. */
+function moneyCmd(args) {
+  const days = Number(args.find((a) => /^\d+$/.test(a)) ?? 7)
+  const min = offsetOf(args.find((a) => /^[+-]\d\d:\d\d$/.test(a)) ?? '') ?? -new Date().getTimezoneOffset()
+  const t = localData().tables
+  const cats = t.config.find((r) => r.key === 'moneyCategories')?.value ?? []
+  for (const b of (t.buckets ?? []).filter((b) => !b.gone)) {
+    const bal = {}
+    for (const e of t.money.filter((e) => e.bucketId === b.id && e.amount)) bal[e.currency] = (bal[e.currency] ?? 0) + e.amount
+    console.log(`bucket:${b.id}  "${b.name}"${b.archived ? ' (archived)' : ''}${memberIds(b).length > 1 ? ' (shared)' : ''}  ${b.currencies.map((c) => `${Math.round((bal[c] ?? 0) * 100) / 100} ${c}`).join(', ')}`)
+  }
+  console.log(`Categories: food (built in)${cats.length ? `, ${cats.join(', ')}` : ''}`)
+  const since = Date.now() - days * 864e5
+  for (const e of (t.money ?? []).filter((e) => e.amount && Date.parse(e.datetime) >= since).sort((a, b) => a.datetime.localeCompare(b.datetime))) {
+    console.log(`money:${e.id}  ${atOffset(e.datetime, min)}  ${moneyLineOf(e, t)}`)
+  }
+}
+
+/** Exercises (own and the reference databases') matching the words, with their fields. */
+function exercisesCmd(args) {
+  const t = localData().tables
+  const qs = args.map(fold)
+  const own = t.exercises ?? []
+  const hits = [...own, ...referenceExercises('en')].filter((e) => qs.every((q) => fold(`${e.name} ${(e.attributes ?? []).map(([, v]) => v).join(' ')} ${e.id}`).includes(q)))
+  const used = new Map()
+  for (const s of t.sets ?? []) used.set(s.exerciseId, (used.get(s.exerciseId) ?? 0) + 1)
+  hits.sort((a, b) => (used.get(b.id) ?? 0) - (used.get(a.id) ?? 0))
+  for (const e of hits.slice(0, 15)) {
+    console.log(`${own.includes(e) ? `ex:${e.id}` : e.id}  ${moneyLabelOf(e)}  fields: ${setRowsOf(e).map((r) => `${r.label}${r.unit ? ` (${r.unit})` : ''}${r.default != null ? ` [default ${r.default}]` : ''}`).join(', ')}${used.get(e.id) ? `; ${used.get(e.id)} sets` : ''}`)
+  }
+  if (!hits.length) console.log('No exercise with all those words.')
+}
+const moneyLabelOf = (e) => [e.name, ...(e.attributes ?? []).map(([k, v]) => `${k}: ${v}`)].join(' · ')
+
 const [cmd, ...args] = process.argv.slice(2)
 try {
   if (cmd === 'secret') {
@@ -1049,11 +1343,13 @@ try {
   else if (cmd === 'show' && args[0]) show(args[0])
   else if (cmd === 'day') day(args[0], args[1])
   else if (cmd === 'notes') await notes(args)
+  else if (cmd === 'money') moneyCmd(args)
+  else if (cmd === 'exercises') exercisesCmd(args)
   else if (cmd === 'push' && args[0]) await push(args[0], args.includes('--dry-run'))
   else if (cmd === 'conflicts') conflictsCmd()
   else if (cmd === 'resolve') await resolve(Number(args[0]), args[1])
   else if (cmd === 'copies') await copiesCmd(args)
-  else die('Usage: food.mjs secret <s> | sync | find <words…> | show <id> | day <date> [±HH:MM] | notes [--all] [±HH:MM] | push <batch.json> [--dry-run] | conflicts | resolve <n> here|backup | copies [<id>]')
+  else die('Usage: shit.mjs secret <s> | sync | find <words…> | show <id> | day <date> [±HH:MM] | notes [--all] [±HH:MM] | money [<days>] [±HH:MM] | exercises <words…> | push <batch.json> [--dry-run] | conflicts | resolve <n> here|backup | copies [<id>]')
 } catch (e) {
   die(e.message)
 }

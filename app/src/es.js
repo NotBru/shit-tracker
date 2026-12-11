@@ -514,7 +514,7 @@ export default {
   'Remove picture': 'Quitar imagen',
   'Gallery': 'Galería',
   'Done': 'Hecha',
-  'Taken care of: logged, or nothing to log. The log-food skill skips it, and marks the notes it logs.': 'Ya resuelta: registrada, o nada que registrar. El skill log-food la saltea, y marca las notas que registra.',
+  'Taken care of: logged, or nothing to log. The log-shit skill skips it, and marks the notes it logs.': 'Ya resuelta: registrada, o nada que registrar. El skill log-shit la saltea, y marca las notas que registra.',
   "the macros' targets can't all be met": 'los objetivos de los macros no se pueden cumplir todos',
   'below the calorie min': 'por debajo del mínimo de calorías',
   'above the calorie max': 'por encima del máximo de calorías',
