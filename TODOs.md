@@ -1,4 +1,7 @@
 ## Queued
+- Money tracker's food selector is broken in the Android app. You select something and it gets selected but it doesn't show what you've selected in the dropdown UI
+- Make everything hidden by default, with an eye to show all, and individual eyes per bucket.
+- Improve dashboard for guilt in money.
 
 ## Not queued
 - Ensure PQ
