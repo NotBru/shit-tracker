@@ -590,7 +590,7 @@ function moneyLabel(itemId, data) {
 }
 const moneyLineOf = (e, t) => `${e.amount < 0 ? '−' : '+'}${Math.abs(e.amount)} ${e.currency}  ${t.buckets.find((b) => b.id === e.bucketId)?.name ?? '?'}` +
   `${e.category || e.product ? `  ${e.category ?? FOOD_CATEGORY}${e.product ? `: ${e.product.label}${e.product.amount ? ` · ${e.product.amount}${e.product.unit ? ` ${e.product.unit}` : ''}` : ''}` : ''}` : ''}` +
-  `${e.transfer ? `  (move ${e.amount < 0 ? 'to' : 'from'} ${e.transfer.counterpart})` : ''}${e.cancels ? `  (cancels money:${e.cancels})` : ''}${e.note ? `  "${e.note}"` : ''}`
+  `${e.transfer ? `  (move ${e.amount < 0 ? 'to' : 'from'} ${e.transfer.counterpart})` : ''}${e.cancels ? `  (cancels money:${e.cancels})` : ''}${e.opening ? '  (opening balance)' : ''}${e.note ? `  "${e.note}"` : ''}`
 /** An exercise: the user's own (by id, `ex:<id>` or name) or a reference database's (by id, "gym:…", or name). */
 function exerciseOf(s, t) {
   if (s == null) return null
@@ -1040,7 +1040,8 @@ async function applyBatch(batch, data) {
     lines.push(`${m.id ? '' : 'new '}target:${row.id}  from ${row.validFrom}  ${m.id ? `${before} -> ` : ''}${JSON.stringify(row.values)}`)
   }
 
-  // --- Money (app/src/money.js): rows are only ever added; one already synced is cancelled (`cancel`), not changed. ---
+  // --- Money (app/src/money.js): a + or − of a bucket nobody else is in changes in place (money.js canEdit); a move,
+  // or anything of a shared bucket, is cancelled (`cancel`) instead. ---
   t.buckets ??= []
   t.money ??= []
   const bucketOf = (s, where) => {
@@ -1065,7 +1066,65 @@ async function applyBatch(batch, data) {
     lines.push(`new money:${row.id}  ${row.datetime}  ${moneyLine(row)}`)
     return true
   }
+  // What money went out on (`category`, `item`): {category, product}, as the app's sheet makes them.
+  function boughtOf(m, amount, where) {
+    if (m.category == null && m.item == null) return { category: null, product: null }
+    if (amount > 0) errors.push(`${where}: only money out (−) has a category and an item`)
+    const category = m.category == null || fold(m.category) === 'food' || fold(m.category) === 'alimento' ? FOOD_CATEGORY : String(m.category).trim()
+    const it = m.item ?? {}
+    const q = it.amount == null ? null : Number(it.amount)
+    if (q != null && !(q > 0)) errors.push(`${where}: the item's "amount" is a number above 0`)
+    if (category === FOOD_CATEGORY) {
+      const itemId = it.food != null ? itemIdOf(it.food) : null
+      if (it.food != null && !itemId) errors.push(`${where}: no food "${it.food}"`)
+      const label = itemId ? moneyLabel(itemId, data) : String(it.label ?? '').trim()
+      if (m.item != null && !label) errors.push(`${where}: Food's item needs a "food" (or a "label")`)
+      return { category, product: label ? { itemId: itemId ?? null, label, amount: q, unit: String(it.unit ?? (q != null ? 'g' : '')).trim() } : null }
+    }
+    const label = String(it.label ?? '').trim()
+    return { category, product: label || q != null ? { itemId: null, label, amount: q, unit: String(it.unit ?? '').trim() } : null }
+  }
+  // A change (`id`: "money:…"): the fields given; `category: null` takes its category and item off.
+  function changeMoney(m) {
+    const where = `money ${m.id}`
+    const e = t.money.find((x) => `money:${x.id}` === m.id)
+    if (!e) return errors.push(`${where}: no such money entry (shit.mjs money lists them)`)
+    if (e.transfer || e.kind || e.cancels || t.money.some((x) => x.cancels === e.id)) {
+      return errors.push(`${where}: only a + or −, neither cancelled nor cancelling, changes; a move is cancelled and made again`)
+    }
+    const was = t.buckets.find((x) => x.id === e.bucketId)
+    if (was && memberIds(was).length > 1) return errors.push(`${where}: "${was.name}" is shared: its entries are cancelled, not changed`)
+    const row = { ...e }
+    const b = m.bucket != null ? bucketOf(m.bucket, where) : was
+    if (b) row.bucketId = b.id
+    if (m.at != null) {
+      const d = iso(m.at)
+      if (!d) errors.push(`${where}: "at" needs a date, time and UTC offset`)
+      else row.datetime = d
+    }
+    if (m.amount != null) {
+      const a = Number(m.amount)
+      if (!Number.isFinite(a) || a === 0) errors.push(`${where}: "amount" is a number, − out, + in`)
+      else row.amount = a
+    }
+    if (m.currency != null || m.bucket != null) row.currency = currencyIn(b, m.currency ?? row.currency, where)
+    if (m.note != null) row.note = String(m.note).trim()
+    if (m.opening != null) {
+      if (m.opening) row.opening = true
+      else delete row.opening
+    }
+    if ('category' in m || 'item' in m) {
+      delete row.category
+      row.product = null
+      if (m.category !== null) Object.assign(row, Object.fromEntries(Object.entries(boughtOf(m, row.amount, where)).filter(([k, v]) => k === 'product' || v)))
+    }
+    if (row.amount > 0 || row.opening) { delete row.category; row.product = null; delete row.among }
+    if (row.opening && ('category' in m || 'item' in m) && m.category !== null) errors.push(`${where}: an opening balance has no category or item`)
+    t.money[t.money.indexOf(e)] = row
+    lines.push(`changed money:${e.id}  ${moneyLine(e)}  ->  ${moneyLine(row)}`)
+  }
   for (const m of batch.money ?? []) {
+    if (m.id != null) { changeMoney(m); continue }
     const where = `money ${m.at ?? '(no time)'} ${m.bucket ?? '(no bucket)'}`
     const u = m.user != null ? userNamed(m.user) : batchUser
     if (!u) errors.push(`${where}: ${m.user != null ? `no user "${m.user}"` : 'needs the batch\'s "user"'}`)
@@ -1075,27 +1134,12 @@ async function applyBatch(batch, data) {
     const amount = Number(m.amount)
     if (!Number.isFinite(amount) || amount === 0) errors.push(`${where}: "amount" is a number, − out, + in`)
     const currency = currencyIn(b, m.currency, where)
-    let category = null, product = null
-    if (m.category != null || m.item != null) {
-      if (amount > 0) errors.push(`${where}: only money out (−) has a category and an item`)
-      category = m.category == null || fold(m.category) === 'food' || fold(m.category) === 'alimento' ? FOOD_CATEGORY : String(m.category).trim()
-      const it = m.item ?? {}
-      const q = it.amount == null ? null : Number(it.amount)
-      if (q != null && !(q > 0)) errors.push(`${where}: the item's "amount" is a number above 0`)
-      if (category === FOOD_CATEGORY) {
-        const itemId = it.food != null ? itemIdOf(it.food) : null
-        if (it.food != null && !itemId) errors.push(`${where}: no food "${it.food}"`)
-        const label = itemId ? moneyLabel(itemId, data) : String(it.label ?? '').trim()
-        if (!label) errors.push(`${where}: Food's item needs a "food" (or a "label")`)
-        product = { itemId: itemId ?? null, label, amount: q, unit: String(it.unit ?? (q != null ? 'g' : '')).trim() }
-      } else {
-        const label = String(it.label ?? '').trim()
-        product = label || q != null ? { itemId: null, label, amount: q, unit: String(it.unit ?? '').trim() } : null
-      }
-    }
+    const { category, product } = boughtOf(m, amount, where)
+    const opening = !!m.opening
+    if (opening && category) errors.push(`${where}: an opening balance has no category or item`)
     if (u && datetime && b && Number.isFinite(amount)) {
       addMoney({ id: makeId(), bucketId: b.id, datetime, currency, amount, note: String(m.note ?? '').trim(),
-        by: u.id, ...(category && { category }), product }, where)
+        by: u.id, ...(category && { category }), product, ...(opening && { opening }) }, where)
     }
   }
   // Moves (`moves`): out of one bucket, into another or the same one (an exchange), as the app's move sheet.

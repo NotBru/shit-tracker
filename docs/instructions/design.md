@@ -46,7 +46,11 @@ Trackers: exercise, body, food, money.
   at first: an attribute's average and max per session, the span on a slider. A session: one of the user's, or a day's
   sets outside any. First, a Sessions card: rated sessions (with or without sets), effort, duration and load, one value each. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
 - Money: every amount hidden at first, behind an eye: one for all of them (top right), one per bucket (on its card
-  and its screen); hidden again when Money is left. Budgets first: a limit on money out (spending, not moves) in one
+  and its screen); hidden again when Money is left. Spending first: per category (no category apart), the most
+  first, a bar each with its share, over this month, the last 30 days, this year or all time. Then the runway: until
+  when everything in the user's buckets lasts at their spending pace of the last 30 days. Both in one currency (ARS
+  by default), every other at a rate: the one set, else the last exchange or move between them (USDC, USDT = USD);
+  one without a rate is left out, and named. Then budgets: a limit on money out (spending, not moves) in one
   currency between two days, each with what's left of it, whether the pace so far keeps within it ("default alive";
   else when it runs out), per day so far and left, and its chart: spent over time, the limit, the even pace, the
   pace's projection; + add budget; past ones, folded. Then the buckets, folded (open or shut as left, until Money is
@@ -55,7 +59,7 @@ Trackers: exercise, body, food, money.
   green, below red); + add bucket; archived ones, folded. People you share with; set or change the password. With a password, Money and its screens
   ask for it before showing, every time (after another tracker, the app in the background or reloaded), and so do
   Export and Import; only the screens are blocked, the data is as without it. Bottom right: +/− (money in or
-  out of a bucket; out, maybe a category and an item with how much of it: Food built in, its item a food; others
+  out of a bucket, or an opening balance: what it held before, neither income nor spending; out, maybe a category and an item with how much of it: Food built in, its item a food; others
   made by the user, their item free text, the unit optional, "1 month" of gym) above ⇄ (moving money between buckets, or within one to exchange currencies, maybe changing
   currency: both amounts, or one and a price, "1 USD = 1200 ARS", either way round).
 - Food:
@@ -229,7 +233,7 @@ grey); else it edits the running one, end now, cursor on effort. Sessions don't 
 
 A bucket: name, currencies (free codes: ARS, USD…; no rates), owners (one or more of the app's users). Its balances
 (above zero green, below red; its amounts behind its eye, as on its card); + in at the left, − out at the right; its history, newest first, each a delta to the bucket (who, when, note; a move's other bucket; what it went on: category, item,
-quantity, price per unit). ✕ cancels one (a move: both sides): if nobody else can have it yet (not synced), it's gone; else an
+quantity, price per unit). Tapping a + or − changes it (not in shared buckets: those only grow). ✕ cancels one (a move: both sides): if nobody else can have it yet (not synced), it's gone; else an
 entry reversing it is added and both stay, struck through. Amounts: "1.500" and "1,500" are 1500, "18,5" 18.5.
 ✎: name, currencies, owners, shared with, archive, delete. Shared: with people from the user's list (their keys, added
 by their link or QR; the user's own on People you share with), taken in at once by whoever has the sharer on theirs;
@@ -273,7 +277,7 @@ shared.
   to other devices as a QR link (the Android app scans it) or text, and can be changed (signed by the old key).
   Claude's log-shit skill syncs as
   one more device: it adds, changes and deletes consumptions, foods, recipes, body measurements, exercise sets and sessions,
-  adds and cancels money entries (not in shared buckets), changes targets, and reads temp notes. A food gets only the values its source states (label, database); the rest stay `NaN`, never filled in. Temp notes' pictures are encrypted files of their own beside the backup, deleted by the server after 10 days.
+  adds, changes and cancels money entries (not in shared buckets), changes targets, and reads temp notes. A food gets only the values its source states (label, database); the rest stay `NaN`, never filled in. Temp notes' pictures are encrypted files of their own beside the backup, deleted by the server after 10 days.
   Devices on one secret sync (same users, same config but the selected user and language): each keeps the last synced backup and
   merges in what changed there since, then uploads (compare-and-swap; first sync: like an import's Merge). On opening and
   reopening, soon after a change, every 15 minutes, and within 5 s of another device's upload while shown (a check

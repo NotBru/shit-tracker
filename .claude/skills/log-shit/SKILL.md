@@ -8,7 +8,7 @@ description: Log anything the user tracks into their app through the encrypted b
 The user's data lives in the app on their phone, synced through their encrypted backup. The tool syncs with it like
 one more of their devices: it keeps a copy, merges in what changed in the backup, and uploads what it changed (the
 app's three-way merge, compare-and-swap uploads). So you can add, change and delete consumptions, foods, recipes, body measurements, exercise sets and sessions,
-and add (or cancel) money entries;
+and add, change (or cancel) money entries;
 the phone gets them at its next sync (as it's opened, or within 5 s while it's on screen). Everything goes
 through one tool:
 
@@ -86,8 +86,11 @@ Notes and dumps carry prices too ("24k ARS for the burger", a receipt's photo, "
 - **Ask for every purchase without a price**, and for the bucket when nothing says it ("efectivo" = the cash bucket,
   "Pagado con MercadoPago" = MercadoPago; a receipt says how it was paid). Its time is the note's or the receipt's.
 - One receipt is one entry per line item, each with its own price.
-- A money entry already synced can't be changed or deleted: `cancel` adds one reversing it (the app's Cancel),
-  then add the right one. Shared buckets (more than one person) are the app's only: the tool refuses them.
+- A + or − of the user's own buckets is changed in place (`"id": "money:…"`, as the app's edit). A move is cancelled
+  (`cancel` adds an entry reversing it, the app's Cancel) and made again. Shared buckets (more than one person) are
+  the app's only: the tool refuses them.
+- **Opening balances**: what a bucket held before it was tracked (the user's "Genesis", "Origin" notes) is
+  `"opening": true`: it counts in balances, never as spending or income (Money's spending, runway and budgets).
 
 ## Exercise
 
@@ -308,7 +311,9 @@ Rules:
 - `money`: entries added to a bucket: `{ "at", "bucket": "<name or bucket:id>", "amount": -24000, "currency": "ARS",
   "note", "category": "food" | "<name>", "item": { "food": "own:…", "amount": 1, "unit": "u" } | { "label", "amount", "unit" } }`.
   `amount` is signed (− out, + in); only − takes a category and item (Food's quantity defaults to grams). The bucket
-  must hold the currency. An entry repeating one already there is skipped.
+  must hold the currency. An entry repeating one already there is skipped. `"opening": true`: an opening balance (no
+  category). `{ "id": "money:…", … }` changes a + or − of an unshared bucket: the fields given (`at`, `bucket`,
+  `amount`, `currency`, `note`, `opening`, `category` and `item`; `"category": null` takes both off).
 - `moves`: `{ "at", "from", "to", "out": { "amount", "currency" }, "in": { "amount", "currency" }, "note" }` (`in`
   defaults to `out`): out of one bucket into another, or the same one in another currency (an exchange).
 - `cancel`: `money:` ids, each reversed by a new entry (a move: both sides). Money is never deleted.

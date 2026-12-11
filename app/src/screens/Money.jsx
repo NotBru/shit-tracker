@@ -4,9 +4,10 @@ import { db, getCurrentUser, itemLabel } from '../db'
 import { loadContext } from '../calc'
 import {
   addCategory, addEntry, addGift, addPayment, addPerson, addTransfer, askToDelete, boughtText, bucketForm, budgetStatus,
-  byWeeklyUse, cancelEntry, categoryItems, categoryName, confirmPayment, deleteAsks, FOOD, live, loadBucket, loadBuckets,
-  loadBudgets, loadCategories, memberIds, money, parseAmount, typedNumber, removeBucket, removeBudget, removePerson,
-  saveBucket, saveBudget, setArchived, settlement, shownBalances, signedMoney, standings, unitPrice,
+  byWeeklyUse, canEdit, cancelEntry, categoryItems, categoryName, confirmPayment, converter, deleteAsks, entryForm, FOOD, live,
+  loadBucket, loadBuckets, loadBudgets, loadCategories, loadView, memberIds, money, parseAmount, periodSpan, typedNumber,
+  removeBucket, removeBudget, removePerson, runway, saveBucket, saveBudget, saveView, setArchived, settlement,
+  shownBalances, signedMoney, spendingByCategory, standings, unitPrice,
 } from '../money'
 import { isShared, myPersonLink, syncShared, waiting } from '../moneyShare'
 import { allShown, areBucketsOpen, hasLock, isOpen, isShown, onLockChange, rightPassword, setLock, toggleAll, toggleBucket, toggleBuckets, unlock } from '../moneyLock'
@@ -164,8 +165,13 @@ export function BucketList() {
     const user = await getCurrentUser()
     const list = await loadBuckets(user.id)
     const archived = await loadBuckets(user.id, { archived: true })
-    return { user, list: byWeeklyUse(list), archived, budgets: await loadBudgets(user.id), entries: [...list, ...archived].flatMap((x) => x.entries) }
+    const entries = [...list, ...archived].flatMap((x) => x.entries)
+    const view = await loadView(user.id)
+    const held = [...new Set([...list, ...archived].flatMap((x) => [...(x.bucket.currencies ?? []), ...x.entries.map((e) => e.currency)]))].filter(Boolean)
+    return { user, list: byWeeklyUse(list), archived, budgets: await loadBudgets(user.id), entries, view, conv: converter(view, entries, held) }
   })
+  const [period, setPeriod] = useState('month')
+  const [viewing, setViewing] = useState(false) // the view's editor (currency, rates)
   const [editing, setEditing] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
   const [showPast, setShowPast] = useState(false)
@@ -199,6 +205,8 @@ export function BucketList() {
       <div className="money-bar">
         <EyeButton shown={allShown()} label={t('every amount')} onClick={toggleAll} />
       </div>
+      <CategoriesCard entries={data.entries} user={data.user} conv={data.conv} period={period} onPeriod={setPeriod} onRates={() => setViewing(true)} />
+      <RunwayCard list={[...data.list, ...data.archived]} user={data.user} conv={data.conv} onRates={() => setViewing(true)} />
       {current.map((b) => <BudgetCard key={b.id} budget={b} status={status(b)} onEdit={() => setBudget(b)} />)}
       {showPast && past.map((b) => <BudgetCard key={b.id} budget={b} status={status(b)} onEdit={() => setBudget(b)} />)}
       <ul className="list">
@@ -232,12 +240,123 @@ export function BucketList() {
       </ul>
       {editing && <BucketEditor bucket={null} user={data.user} onClose={() => setEditing(false)} />}
       {budget && <BudgetEditor budget={budget} user={data.user} onClose={() => setBudget(null)} />}
+      {viewing && <ViewEditor view={data.view} conv={data.conv} user={data.user} onClose={() => setViewing(false)} />}
       {password && <PasswordSheet user={data.user} onClose={() => setPassword(false)} />}
     </div>
   )
 }
 
 const shortDay = (ms) => new Date(ms).toLocaleDateString(getLang() === 'es' ? 'es-AR' : 'en-US', { day: 'numeric', month: 'short' })
+const longDay = (ms) => new Date(ms).toLocaleDateString(getLang() === 'es' ? 'es-AR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+
+const PERIODS = () => [
+  { value: 'month', label: t('This month') }, { value: '30d', label: t('Last 30 days') },
+  { value: 'year', label: t('This year') }, { value: 'all', label: t('All time') },
+]
+
+/** "Not counted, no rate: XYZ": currencies left out; `onRates` (a button) opens the rates. */
+function Missing({ missing, onRates }) {
+  if (!missing.length) return null
+  const text = t('Not counted, no rate: {currencies}', { currencies: missing.join(', ') })
+  return onRates ? <button className="link small warn-text" onClick={onRates}>{text}</button> : <small className="warn-text">{text}</small>
+}
+
+/**
+ * What went out per category, in the base currency, over a period (this month by default): a bar each, the most
+ * first; amounts behind the eye for every amount.
+ */
+function CategoriesCard({ entries, user, conv, period, onPeriod, onRates }) {
+  const shown = isShown()
+  const [from, to] = periodSpan(period)
+  const s = spendingByCategory(entries, user.id, conv, from, to)
+  const top = s.rows[0]?.amount || 1
+  return (
+    <div className="spend-card">
+      <div className="budget-head">
+        <b>{t('Spending')}</b>
+        <select className="period" value={period} onChange={(e) => onPeriod(e.target.value)} aria-label={t('Period')}>
+          {PERIODS().map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </div>
+      <div className="budget-left">
+        <b>{shownMoney(Math.round(s.total), shown)}</b> {conv.base}
+      </div>
+      {s.rows.map((r) => (
+        <div key={r.category ?? ''} className="spend-row">
+          <span className="spend-name">{r.category ? categoryName(r.category) : t('No category')}<small className="muted"> · {r.n}</small></span>
+          <span className="spend-amount">{shownMoney(Math.round(r.amount), shown)}<small className="muted"> {Math.round((r.amount / (s.total || 1)) * 100)}%</small></span>
+          <span className="spend-bar"><span style={{ width: `${(r.amount / top) * 100}%` }} /></span>
+        </div>
+      ))}
+      {!s.rows.length && <p className="muted small">{t('Nothing spent in this period.')}</p>}
+      <Missing missing={s.missing} onRates={onRates} />
+    </div>
+  )
+}
+
+/**
+ * The runway: until when everything the user has lasts at their pace of the last 30 days; tapped, the currency it's
+ * counted in and the rates.
+ */
+function RunwayCard({ list, user, conv, onRates }) {
+  const shown = isShown()
+  const r = runway(list, user.id, conv)
+  const m = (v) => shownMoney(Math.round(v), shown)
+  return (
+    <button className="runway-card" onClick={onRates}>
+      <span className="budget-head">
+        <b>{t('Runway')}</b>
+        {r.until != null && <b className="runway-until">{r.days < 1 ? t('out of money') : t('until {day}', { day: longDay(r.until) })}</b>}
+        {r.until != null && r.days >= 1 && <span className="tag">{t('{n} days', { n: Math.floor(r.days) })}</span>}
+        {r.until == null && <span className="muted">{t('no spending yet')}</span>}
+      </span>
+      <small className="muted">
+        {t('{money} {currency} at {rate}/day', { money: m(r.money), currency: conv.base, rate: m(r.perDay) })}
+        {' · '}{t('pace since {day}', { day: shortDay(r.since) })}
+      </small>
+      <Missing missing={r.missing} />
+    </button>
+  )
+}
+
+/** The currency spending and the runway are counted in, and each other currency's rate (blank: the last one written down). */
+function ViewEditor({ view, conv, user, onClose }) {
+  const [form, setForm] = useState({
+    currency: view.currency, rates: Object.fromEntries(conv.rates.map((r) => [r.currency, view.rates[r.currency] != null ? typedNumber(view.rates[r.currency]) : ''])),
+  })
+  async function save() {
+    const problem = await saveView(user.id, form)
+    if (problem) return alert(problem.alert)
+    onClose()
+  }
+  const recorded = (c) => conv.rates.find((r) => r.currency === c)
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} onKeyDown={enterSaves(save)}>
+        <h2>{t('Currency and rates')}</h2>
+        <p className="small muted">{t('Spending and the runway are counted in one currency. Each other one at the rate you set, else the last exchange or move between them you wrote down (USDC and USDT are USD).')}</p>
+        <Field label={t('Count in')}><CurrencyInput id="view-currency" value={form.currency} onChange={(currency) => setForm((f) => ({ ...f, currency }))} /></Field>
+        {Object.keys(form.rates).filter((c) => c !== form.currency).map((c) => {
+          const r = recorded(c)
+          return (
+            <Field key={c} label={`1 ${c} =`}>
+              <div className="row money-amount">
+                <input inputMode="decimal" value={form.rates[c]} aria-label={t('Rate of {currency}', { currency: c })}
+                  placeholder={r?.rate != null && r.from !== 'set' ? typedNumber(r.rate) : t('no rate')}
+                  onChange={(e) => setForm((f) => ({ ...f, rates: { ...f.rates, [c]: e.target.value } }))} />
+                <span className="muted">{view.currency}</span>
+              </div>
+            </Field>
+          )
+        })}
+        <div className="row actions">
+          <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
+          <button onClick={save}>{t('Save')}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 /**
  * A budget: what's left of it, whether the pace so far keeps within it ("default alive") and its chart; amounts
@@ -487,14 +606,15 @@ function BoughtFields({ ctx, category, product, onChange }) {
 }
 
 /** + / −: money in or out of a bucket; out, maybe what on (a category, an item, how much of it). */
-export function EntrySheet({ onClose, bucketId, sign = -1 }) {
+export function EntrySheet({ onClose, bucketId, sign = -1, entry = null }) {
   const buckets = useBuckets()
   const ctx = useLiveQuery(loadContext)
   const [form, setForm] = useState(null)
   useEffect(() => {
     if (form || !buckets) return
     const b = buckets.find((x) => x.bucket.id === bucketId) ?? buckets[0]
-    setForm({ bucketId: b?.bucket.id ?? '', sign, amount: '', currency: b?.bucket.currencies?.[0] ?? '', datetime: now(), note: '', category: '', product: null })
+    setForm(entry ? entryForm(entry)
+      : { bucketId: b?.bucket.id ?? '', sign, amount: '', currency: b?.bucket.currencies?.[0] ?? '', datetime: now(), note: '', category: '', product: null, opening: false })
   }, [buckets])
   if (!buckets || !form) return null
   if (!buckets.length) return <NoBuckets onClose={onClose} />
@@ -511,7 +631,7 @@ export function EntrySheet({ onClose, bucketId, sign = -1 }) {
   return (
     <div className="modal" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()} onKeyDown={enterSaves(save)}>
-        <h2>{form.sign > 0 ? t('Money in') : t('Money out')}</h2>
+        <h2>{entry ? t('Change the entry') : form.sign > 0 ? t('Money in') : t('Money out')}</h2>
         <div className="row sign-toggle" role="radiogroup" aria-label={t('In or out')}>
           <button role="radio" aria-checked={form.sign > 0} className={form.sign > 0 ? 'on in' : 'secondary'} onClick={() => set({ sign: 1 })}>+ {t('in')}</button>
           <button role="radio" aria-checked={form.sign < 0} className={form.sign < 0 ? 'on out' : 'secondary'} onClick={() => set({ sign: -1 })}>− {t('out')}</button>
@@ -519,14 +639,18 @@ export function EntrySheet({ onClose, bucketId, sign = -1 }) {
         <Field label={t('Bucket')}><BucketSelect buckets={buckets} value={form.bucketId} onChange={pickBucket} label={t('Bucket')} /></Field>
         <Field label={t('Amount')}>
           <div className="row money-amount">
-            <input inputMode="decimal" value={form.amount} autoFocus aria-label={t('Amount')} onChange={(e) => set({ amount: e.target.value })} />
+            <input inputMode="decimal" value={form.amount} autoFocus={!entry} aria-label={t('Amount')} onChange={(e) => set({ amount: e.target.value })} />
             <CurrencyInput id="entry-currencies" value={form.currency} onChange={(currency) => set({ currency })} />
           </div>
         </Field>
         <Field label={t('Date and time')}><DateTimeInput value={form.datetime} onChange={(datetime) => set({ datetime })} /></Field>
         <Field label={t('Note')}><input value={form.note} placeholder={t('What for…')} onChange={(e) => set({ note: e.target.value })} /></Field>
-        {form.sign > 0 && severalIn(buckets, form.bucketId) && <PooledSwitch value={!!form.pooled} onChange={(pooled) => set({ pooled })} />}
-        {form.sign < 0 && <BoughtFields ctx={ctx} category={form.category} product={form.product} onChange={set} />}
+        <label className="switch-row">
+          <input type="checkbox" role="switch" className="switch" checked={!!form.opening} onChange={(e) => set({ opening: e.target.checked })} />
+          <span>{t('Opening balance')}<small className="muted"> · {t('what it held before you tracked it: not income or spending')}</small></span>
+        </label>
+        {!form.opening && form.sign > 0 && severalIn(buckets, form.bucketId) && <PooledSwitch value={!!form.pooled} onChange={(pooled) => set({ pooled })} />}
+        {!form.opening && form.sign < 0 && <BoughtFields ctx={ctx} category={form.category} product={form.product} onChange={set} />}
         <div className="row actions">
           <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
           <button onClick={save}>{t('Save')}</button>
@@ -659,6 +783,7 @@ export function Bucket({ id }) {
   }, [id])
   const [editing, setEditing] = useState(false)
   const [sheet, setSheet] = useState(null) // 'in' | 'out' | 'gift'
+  const [changing, setChanging] = useState(null) // the entry being changed
   const [settling, setSettling] = useState(false)
   const [syncError, setSyncError] = useState(null)
   useEyes()
@@ -719,12 +844,13 @@ export function Bucket({ id }) {
         <li className="add" onClick={() => setSheet('out')}>− {t('out')}</li>
       </ul>
       <ol className="money-history">
-        {history.map((e) => <HistoryRow key={e.id} e={e} history={history} name={name} shown={shown} />)}
+        {history.map((e) => <HistoryRow key={e.id} e={e} history={history} name={name} shown={shown} onEdit={canEdit(e, bucket) ? () => setChanging(e) : null} />)}
         {!history.length && <li className="muted">{t('Nothing in or out yet.')}</li>}
       </ol>
       {editing && <BucketEditor bucket={bucket} user={user} asked={asks.has(user.id)} onClose={() => setEditing(false)} />}
       {(sheet === 'in' || sheet === 'out') && <EntrySheet bucketId={bucket.id} sign={sheet === 'in' ? 1 : -1} onClose={() => setSheet(null)} />}
       {sheet === 'gift' && <GiftSheet bucket={bucket} by={user.id} onClose={() => setSheet(null)} />}
+      {changing && <EntrySheet entry={changing} onClose={() => setChanging(null)} />}
     </Screen>
   )
 }
@@ -772,6 +898,7 @@ export function historyLine(e, history, name, shown = true) {
   const describe = (x) => (x.kind ? markText(x, name) : `${signed(x.amount, x.currency)} ${when(x.datetime)}`)
   const what = e.cancels ? t('Cancels {what}', { what: target ? describe(target) : t('an entry') }) : e.kind ? markText(e, name) : [
     exchange ? t('exchange') : e.transfer && (e.amount < 0 ? t('to {name}', { name: e.transfer.counterpart ?? t('another bucket') }) : t('from {name}', { name: e.transfer.counterpart ?? t('another bucket') })),
+    e.opening && t('opening balance'),
     boughtText(e),
     e.pooled && t('given to the bucket'),
     e.note,
@@ -786,10 +913,11 @@ export function historyLine(e, history, name, shown = true) {
   }
 }
 
-function HistoryRow({ e, history, name, shown }) {
+function HistoryRow({ e, history, name, shown, onEdit }) {
   const l = historyLine(e, history, name, shown)
   return (
-    <li className={`money-entry${l.cancelled ? ' cancelled' : ''}${l.cancelling ? ' cancelling' : ''}`}>
+    <li className={`money-entry${l.cancelled ? ' cancelled' : ''}${l.cancelling ? ' cancelling' : ''}${onEdit ? ' editable' : ''}`}
+      onClick={onEdit ?? undefined} title={onEdit ? t('Change the entry') : undefined}>
       <div className="money-entry-main">
         <span className={`money-delta ${l.delta.cls}`}>{l.delta.text}</span>
         <span className="money-what">
@@ -797,7 +925,7 @@ function HistoryRow({ e, history, name, shown }) {
           {l.price && <small className="muted"> · {l.price}</small>}
         </span>
         {l.canCancel && (
-          <button className="icon trash" aria-label={t('Cancel this entry')} title={t('Cancel this entry')} onClick={() => cancelEntry(e)}>✕</button>
+          <button className="icon trash" aria-label={t('Cancel this entry')} title={t('Cancel this entry')} onClick={(ev) => { ev.stopPropagation(); cancelEntry(e) }}>✕</button>
         )}
       </div>
       <span className="muted small">{l.meta}</span>

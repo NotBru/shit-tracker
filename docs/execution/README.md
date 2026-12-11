@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-12 | [Money: spending by category, runway, opening balances, editable entries](2026-12-12-money-runway.md) | accepted |
 | 2026-12-11 | [Android 0.2.23: money categories, exchanges, eyes, budgets; the food picked shows](2026-12-11-android-0.2.23.md) | accepted |
 | 2026-12-11 | [Money: budgets ("default alive"), amounts behind eyes, buckets by weekly use](2026-12-11-money-budgets.md) | accepted |
 | 2026-12-11 | [The logging skill logs anything: log-shit (money, sets, sessions)](2026-12-11-log-shit.md) | accepted |

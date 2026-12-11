@@ -15,7 +15,8 @@
 
 import Dexie from 'dexie'
 import { db, getCurrentUser } from './db'
-import { seen, setMembers, syncSoon } from './moneyShare'
+import { isShared, seen, setMembers, syncSoon } from './moneyShare'
+import { toLocalInput } from './time'
 import { getLang, t } from './i18n'
 
 // --- Amounts ---------------------------------------------------------------------
@@ -169,9 +170,10 @@ async function amongOf(bucketId) {
 }
 
 /**
- * + or −: `form` {bucketId, sign (1 | -1), amount (text), currency, datetime (local input), note, pooled (+: given to
- * the bucket), category (−: FOOD, another's name, or '' for none), product ({itemId (Food's), label (the item),
- * amount (text), unit}) | null}. {alert} if it can't.
+ * + or −: `form` {id (changing that entry: entryForm), bucketId, sign (1 | -1), amount (text), currency, datetime
+ * (local input), note, opening (an opening balance: what the bucket held before it was tracked, neither income nor
+ * spending), pooled (+: given to the bucket), category (−: FOOD, another's name, or '' for none), product ({itemId
+ * (Food's), label (the item), amount (text), unit}) | null}. {alert} if it can't.
  */
 export async function addEntry(form) {
   const amount = parseAmount(form.amount)
@@ -179,8 +181,9 @@ export async function addEntry(form) {
   if (!(amount > 0)) return { alert: t('The amount must be a number above 0.') }
   const currency = currencyList(form.currency)[0]
   if (!currency) return { alert: t('Name the currency (ARS, USD…).') }
-  // Without a category (Android's form, for now), a food bought is Food's.
-  const category = form.sign < 0 ? (form.category ?? (form.product?.label ? FOOD : null)) || null : null
+  // Without a category (Android's form, for now), a food bought is Food's. An opening balance has none.
+  const opening = !!form.opening
+  const category = form.sign < 0 && !opening ? (form.category ?? (form.product?.label ? FOOD : null)) || null : null
   let product = null
   if (category) {
     const p = form.product ?? {}
@@ -193,14 +196,33 @@ export async function addEntry(form) {
   }
   const among = await amongOf(form.bucketId)
   const pooled = form.sign > 0 && !!form.pooled && !!among
-  await db.money.add({
+  const old = form.id ? await db.money.get(form.id) : null
+  if (form.id && !(old && canEdit(old, await db.buckets.get(old.bucketId)) && canEdit(old, await db.buckets.get(form.bucketId)))) {
+    return { alert: t('Entries of shared buckets can’t be changed: cancel it instead.') }
+  }
+  const row = {
     bucketId: form.bucketId, datetime: new Date(form.datetime).toISOString(), currency, amount: form.sign * amount,
-    note: form.note.trim(), by: await me(), ...(category && { category }), product,
-    ...((form.sign < 0 || pooled) && among && { among }), ...(pooled && { pooled }),
-  })
+    note: form.note.trim(), by: old?.by ?? await me(), ...(category && { category }), product,
+    ...((form.sign < 0 || pooled) && among && !opening && { among }), ...(pooled && !opening && { pooled }), ...(opening && { opening }),
+  }
+  if (old) await db.money.put({ id: old.id, ...row })
+  else await db.money.add(row)
   syncSoon()
   return null
 }
+
+/**
+ * Whether an entry can be changed: a + or − (an opening balance too), neither cancelled nor cancelling, of a bucket
+ * nobody else is in (a shared bucket's history only grows: its people merge it by adding). Moves are cancelled instead.
+ */
+export const canEdit = (e, bucket) => !!bucket && !isShared(bucket) && !e.kind && !e.transfer && !e.cancels && !e.cancelledBy
+
+/** The + / − sheet's form for changing `e`. */
+export const entryForm = (e) => ({
+  id: e.id, bucketId: e.bucketId, sign: e.amount < 0 ? -1 : 1, amount: typedNumber(Math.abs(e.amount)), currency: e.currency,
+  datetime: toLocalInput(new Date(e.datetime)), note: e.note ?? '', opening: !!e.opening, pooled: !!e.pooled,
+  category: categoryOf(e) ?? '', product: e.product ? { ...e.product, amount: e.product.amount != null ? typedNumber(e.product.amount) : '' } : null,
+})
 
 /**
  * A move: `form` {from, to (bucket ids), outAmount, outCurrency, inAmount, inCurrency (texts), datetime, note, pooled
@@ -473,7 +495,7 @@ export async function removeBudget(budget, question = t('Delete this budget?')) 
 
 /** What `entry` takes out for `userId`, in its currency: its amount (its share, in a bucket of several), else 0. */
 function spentBy(entry, userId) {
-  if (!(entry.amount < 0) || entry.transfer || entry.kind || entry.cancels) return 0
+  if (!(entry.amount < 0) || entry.transfer || entry.kind || entry.cancels || entry.opening) return 0
   if (entry.among?.length) return entry.among.includes(userId) ? -entry.amount / entry.among.length : 0
   return -entry.amount
 }
@@ -520,4 +542,147 @@ export function byWeeklyUse(list, now = Date.now()) {
   const week = (x) => x.entries.filter((e) => e.amount && !e.cancels && e.datetime >= since).length
   return list.map((x) => ({ ...x, week: week(x) }))
     .sort((a, b) => b.week - a.week || (a.lastUsed < b.lastUsed ? 1 : a.lastUsed > b.lastUsed ? -1 : 0))
+}
+
+// --- Rates, spending by category, runway ----------------------------------------------------------------------------
+// One currency to see everything in (the user's `moneyView` row: {userId, currency, rates}; ARS by default), each other
+// currency at a rate: the one the user set, else the last exchange or move between the two they wrote down (through
+// others too: USDC → USD → ARS), USDC and USDT being USD. See docs/execution/2026-12-12-money-runway.md.
+
+const VIEW = 'moneyView'
+const PEGGED = [['USDC', 'USD'], ['USDT', 'USD']]
+
+/** The user's view: {currency, rates: {[currency]: base per unit, as set}}. */
+export async function loadView(userId) {
+  const v = ((await db.config.get(VIEW))?.value ?? []).find((x) => x.userId === userId)
+  return { currency: v?.currency ?? 'ARS', rates: v?.rates ?? {} }
+}
+
+/** Saves the view from its editor (`form` {currency, rates: {[currency]: text}}; blank: the recorded one). {alert} if it can't. */
+export async function saveView(userId, form) {
+  const currency = currencyList(form.currency)[0]
+  if (!currency) return { alert: t('Name the currency (ARS, USD…).') }
+  const rates = {}
+  for (const [c, text] of Object.entries(form.rates ?? {})) {
+    if (!String(text).trim() || c === currency) continue
+    const r = parseAmount(text)
+    if (!(r > 0)) return { alert: t('The rate of {currency} must be a number above 0.', { currency: c }) }
+    rates[c] = r
+  }
+  const all = (await db.config.get(VIEW))?.value ?? []
+  await db.config.put({ key: VIEW, value: [...all.filter((x) => x.userId !== userId), { userId, currency, rates }] })
+  return null
+}
+
+/** The last rate written down between each two currencies (exchanges, moves): [{a, b, rate (b per a), at}]. */
+export function recordedRates(entries) {
+  const cancelled = new Set(entries.filter((e) => e.cancels).map((e) => e.cancels))
+  const sides = new Map()
+  for (const e of entries) {
+    if (!e.transfer || e.cancels || cancelled.has(e.id)) continue
+    sides.set(e.transfer.id, [...(sides.get(e.transfer.id) ?? []), e])
+  }
+  const last = new Map()
+  for (const pair of sides.values()) {
+    const out = pair.find((e) => e.amount < 0), inn = pair.find((e) => e.amount > 0)
+    if (!out || !inn || out.currency === inn.currency) continue
+    const k = [out.currency, inn.currency].sort().join('>')
+    if (!(last.get(k)?.at > out.datetime)) last.set(k, { a: out.currency, b: inn.currency, rate: inn.amount / -out.amount, at: out.datetime })
+  }
+  return [...last.values()]
+}
+
+/**
+ * Rates into `view.currency`: {base, rateOf(currency) (base per unit, or null), rates: [{currency, rate, from: 'set' |
+ * 'recorded'}]} for `currencies`. Set rates first; the rest along the recorded ones and the pegs.
+ */
+export function converter(view, entries, currencies = []) {
+  const base = view.currency
+  const edges = new Map()
+  const edge = (a, b, r) => edges.set(a, [...(edges.get(a) ?? []), [b, r]])
+  for (const { a, b, rate } of recordedRates(entries)) { edge(a, b, rate); edge(b, a, 1 / rate) }
+  for (const [a, b] of PEGGED) { edge(a, b, 1); edge(b, a, 1) }
+  for (const [c, r] of Object.entries(view.rates)) { edge(c, base, r); edge(base, c, 1 / r) }
+  // Base per unit of each currency: walking out from the base (a set rate wins over a path).
+  const found = new Map([[base, 1]])
+  for (const [c, r] of Object.entries(view.rates)) found.set(c, r)
+  const queue = [base, ...Object.keys(view.rates)]
+  while (queue.length) {
+    const c = queue.shift()
+    for (const [d, r] of edges.get(c) ?? []) {
+      if (found.has(d)) continue
+      found.set(d, found.get(c) / r) // 1 d = (1/r) c = found(c)/r base
+      queue.push(d)
+    }
+  }
+  const rateOf = (c) => found.get(c) ?? null
+  return {
+    base, rateOf,
+    rates: currencies.filter((c) => c !== base).map((c) => ({ currency: c, rate: rateOf(c), from: view.rates[c] ? 'set' : 'recorded' })),
+  }
+}
+
+/** The month, the last 30 days, the year, or everything: [from, to) in ms. */
+export function periodSpan(period, now = Date.now()) {
+  const d = new Date(now)
+  if (period === '30d') return [now - 30 * DAY, now + 1]
+  if (period === 'year') return [new Date(d.getFullYear(), 0, 1).getTime(), now + 1]
+  if (period === 'all') return [0, now + 1]
+  return [new Date(d.getFullYear(), d.getMonth(), 1).getTime(), now + 1]
+}
+
+/**
+ * What the user spent per category between `from` and `to` (ms), in the base currency: {total, rows: [{category
+ * (null: none), amount, n}] (the most first), missing: [currencies spent in with no rate]}. As budgets count it: −
+ * entries, the user's share in a bucket of several, not moves, opening balances or cancelled ones.
+ */
+export function spendingByCategory(entries, userId, conv, from, to) {
+  const cancelled = new Set(entries.filter((e) => e.cancels).map((e) => e.cancels))
+  const by = new Map(), missing = new Set()
+  let total = 0
+  for (const e of entries) {
+    const v = cancelled.has(e.id) ? 0 : spentBy(e, userId)
+    const x = Date.parse(e.datetime)
+    if (!v || x < from || x >= to) continue
+    const r = conv.rateOf(e.currency)
+    if (r == null) { missing.add(e.currency); continue }
+    const c = categoryOf(e)
+    const row = by.get(c) ?? { category: c, amount: 0, n: 0 }
+    row.amount += v * r
+    row.n++
+    by.set(c, row)
+    total += v * r
+  }
+  return { total, rows: [...by.values()].sort((a, b) => b.amount - a.amount), missing: [...missing] }
+}
+
+/**
+ * How long the money lasts: everything the user has in their buckets (their share of one of several; archived ones
+ * too) in the base currency, over the pace of their spending in the last 30 days (since their first entry, if later;
+ * a day at least). {money, perDay, days (null: no spending), until (ms), since (ms), missing: [currencies held with no
+ * rate]}.
+ */
+export function runway(list, userId, conv, now = Date.now()) {
+  let money = 0
+  const missing = new Set()
+  const entries = list.flatMap((x) => x.entries)
+  for (const { bucket, entries: es } of list) {
+    const ids = memberIds(bucket)
+    const mine = ids.length > 1
+      ? Object.fromEntries(Object.entries(standings(es, ids)).map(([c, m]) => [c, m.get(userId) ?? 0]))
+      : balances(es)
+    for (const [c, v] of Object.entries(mine)) {
+      if (Math.abs(v) < 0.005) continue
+      const r = conv.rateOf(c)
+      if (r == null) missing.add(c)
+      else money += v * r
+    }
+  }
+  const first = entries.filter((e) => !e.opening && !e.kind && e.amount).reduce((m, e) => Math.min(m, Date.parse(e.datetime)), now)
+  const since = Math.max(now - 30 * DAY, first)
+  const spent = spendingByCategory(entries, userId, conv, since, now + 1)
+  for (const c of spent.missing) missing.add(c)
+  const perDay = spent.total / Math.max(1, (now - since) / DAY)
+  const days = perDay > 0 ? Math.max(0, money) / perDay : null
+  return { money, perDay, days, until: days == null ? null : now + days * DAY, since, missing: [...missing] }
 }

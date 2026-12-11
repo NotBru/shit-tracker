@@ -677,10 +677,18 @@ button.bucket-card {
 .bucket-card-wrap { position: relative; display: flex; flex-direction: column; }
 .bucket-card-wrap > button.bucket-card { padding-right: 60px; }
 button.icon.bucket-eye { position: absolute; top: 9px; right: 9px; background: var(--bg); color: var(--muted); }
-button.budget-card {
+button.budget-card, .spend-card, button.runway-card {
   display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 14px 18px; border-radius: 22px;
   background: var(--panel); color: var(--text); font-weight: 400; text-align: left;
 }
+.spend-card select.period { width: auto; margin-left: auto; padding: 6px 30px 6px 14px; font-size: 14px; background-color: var(--bg); }
+.runway-until { font-size: 15px; font-variant-numeric: tabular-nums; }
+.spend-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.spend-amount { text-align: right; }
+.spend-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; }
+.spend-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent, #5aa9ff); }
+.spend-card button.link, .runway-card button.link { align-self: flex-start; padding: 0; background: none; }
+.money-entry.editable { cursor: pointer; }
 .budget-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 15px; }
 .budget-head b { font-size: 17px; }
 .budget-left { font-variant-numeric: tabular-nums; color: var(--muted); }
