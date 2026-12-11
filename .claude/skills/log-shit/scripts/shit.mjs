@@ -970,6 +970,38 @@ async function applyBatch(batch, data) {
     }
   }
 
+  // Money budgets (`budgets`; config row moneyBudgets, app/src/money.js saveBudget): a limit on money out in one
+  // currency between two days, both included. `{ id: "budget:…", … }` changes the fields given.
+  if (batch.budgets?.length) {
+    let row = t.config.find((r) => r.key === 'moneyBudgets')
+    if (!row) t.config.push((row = { key: 'moneyBudgets', value: [] }))
+    const list = [...row.value]
+    for (const m of batch.budgets) {
+      let b
+      if (m.id) {
+        b = list.find((x) => `budget:${x.id}` === m.id)
+        if (!b) {
+          errors.push(`budgets ${m.id}: no such budget (shit.mjs money lists them)`)
+          continue
+        }
+      } else {
+        const u = m.user != null ? userNamed(m.user) : batchUser
+        if (!u) errors.push(`budgets (new): ${m.user != null ? `no user "${m.user}"` : 'needs the batch\'s "user"'}`)
+        list.push((b = { id: crypto.randomUUID(), userId: u?.id }))
+      }
+      const where = `budget:${b.id}`
+      if (m.currency !== undefined || !m.id) b.currency = String(m.currency ?? '').trim().toUpperCase()
+      if (m.limit !== undefined || !m.id) b.limit = Number(m.limit)
+      if (m.from !== undefined || !m.id) b.from = m.from
+      if (m.to !== undefined || !m.id) b.to = m.to
+      if (!b.currency) errors.push(`${where}: needs a "currency"`)
+      if (!(b.limit > 0)) errors.push(`${where}: "limit" is a number above 0`)
+      if (!/^\d{4}-\d\d-\d\d$/.test(b.from ?? '') || !/^\d{4}-\d\d-\d\d$/.test(b.to ?? '') || b.to < b.from) errors.push(`${where}: "from" and "to" are days (YYYY-MM-DD), to not before from`)
+      lines.push(`${m.id ? 'changed' : 'new'} ${where}  ${b.limit} ${b.currency}  ${b.from} – ${b.to}`)
+    }
+    row.value = list
+  }
+
   // Targets changed (`targets: [{ id: "target:…", values: { caffeine: { max: 260 } } }]`): each nutrient's bounds
   // given replace its own (`null` removes the nutrient, a bound `null` removes that bound); the rest stays.
   t.targets ??= []
@@ -1235,6 +1267,14 @@ async function applyBatch(batch, data) {
       if (i < 0) errors.push(`delete ${id}: no such session`)
       else lines.push(`deleted ${id}  ${t.sessions[i].start}  "${t.sessions[i].name}" (its sets stay, in no session)`)
       if (i >= 0) t.sessions.splice(i, 1)
+    } else if (id.startsWith('budget:')) {
+      const row = t.config.find((r) => r.key === 'moneyBudgets')
+      const i = row?.value.findIndex((b) => `budget:${b.id}` === id) ?? -1
+      if (i < 0) errors.push(`delete ${id}: no such budget`)
+      else {
+        lines.push(`deleted ${id}  ${row.value[i].limit} ${row.value[i].currency}  ${row.value[i].from} – ${row.value[i].to}`)
+        row.value = row.value.filter((_, j) => j !== i)
+      }
     } else if (id.startsWith('money:')) errors.push(`delete ${id}: money is cancelled, not deleted: "cancel": ["${id}"]`)
     else errors.push(`delete ${id}: give own:<id>, log:<id>, body:<id>, target:<id>, note:<id>, set:<id> or session:<id>`)
   }
@@ -1309,6 +1349,7 @@ function moneyCmd(args) {
     console.log(`bucket:${b.id}  "${b.name}"${b.archived ? ' (archived)' : ''}${memberIds(b).length > 1 ? ' (shared)' : ''}  ${b.currencies.map((c) => `${Math.round((bal[c] ?? 0) * 100) / 100} ${c}`).join(', ')}`)
   }
   console.log(`Categories: food (built in)${cats.length ? `, ${cats.join(', ')}` : ''}`)
+  for (const b of t.config.find((r) => r.key === 'moneyBudgets')?.value ?? []) console.log(`budget:${b.id}  ${b.limit} ${b.currency}  ${b.from} – ${b.to}`)
   const since = Date.now() - days * 864e5
   for (const e of (t.money ?? []).filter((e) => e.amount && Date.parse(e.datetime) >= since).sort((a, b) => a.datetime.localeCompare(b.datetime))) {
     console.log(`money:${e.id}  ${atOffset(e.datetime, min)}  ${moneyLineOf(e, t)}`)

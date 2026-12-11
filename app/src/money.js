@@ -432,3 +432,92 @@ export async function removePerson(person, question = t('Take {name} off your pe
   await db.people.delete(person.id)
   return true
 }
+
+// --- Budgets: limits on what goes out ------------------------------------------------------------------------------
+// A budget: { id, userId, currency, limit, from, to } (days, "YYYY-MM-DD", both included, local time), in the config
+// row `moneyBudgets` (synced). What counts: money out of the user's buckets in its currency, between its days: − entries
+// (spending), not moves or exchanges, nor cancelled ones; in a bucket of several people, the user's share of it.
+// See docs/execution/2026-12-11-money-budgets.md.
+
+const BUDGETS = 'moneyBudgets'
+const DAY = 864e5
+const localMidnight = (day) => new Date(`${day}T00:00:00`).getTime()
+
+/** The user's budgets, the latest first. */
+export async function loadBudgets(userId) {
+  const all = (await db.config.get(BUDGETS))?.value ?? []
+  return all.filter((b) => b.userId === userId).sort((a, b) => b.from.localeCompare(a.from) || b.to.localeCompare(a.to))
+}
+
+/** Saves a budget from its editor (`form` {currency, limit (text), from, to}): {alert} if it can't. */
+export async function saveBudget(budget, form) {
+  const limit = parseAmount(form.limit)
+  const currency = currencyList(form.currency)[0]
+  if (!currency) return { alert: t('Name the currency (ARS, USD…).') }
+  if (!(limit > 0)) return { alert: t('The limit must be a number above 0.') }
+  if (!/^\d{4}-\d\d-\d\d$/.test(form.from ?? '') || !/^\d{4}-\d\d-\d\d$/.test(form.to ?? '')) return { alert: t('Pick the first and the last day.') }
+  if (form.to < form.from) return { alert: t('The last day can’t be before the first.') }
+  const all = (await db.config.get(BUDGETS))?.value ?? []
+  const row = { id: budget.id ?? crypto.randomUUID(), userId: budget.userId, currency, limit, from: form.from, to: form.to }
+  await db.config.put({ key: BUDGETS, value: [...all.filter((b) => b.id !== row.id), row] })
+  return null
+}
+
+/** Deletes a budget, once confirmed: whether it did. */
+export async function removeBudget(budget, question = t('Delete this budget?')) {
+  if (question && !confirm(question)) return false
+  const all = (await db.config.get(BUDGETS))?.value ?? []
+  await db.config.put({ key: BUDGETS, value: all.filter((b) => b.id !== budget.id) })
+  return true
+}
+
+/** What `entry` takes out for `userId`, in its currency: its amount (its share, in a bucket of several), else 0. */
+function spentBy(entry, userId) {
+  if (!(entry.amount < 0) || entry.transfer || entry.kind || entry.cancels) return 0
+  if (entry.among?.length) return entry.among.includes(userId) ? -entry.amount / entry.among.length : 0
+  return -entry.amount
+}
+
+/**
+ * A budget at `now` (ms) over the user's buckets' entries (`entries`, all of them): its span (start, end: ms; days:
+ * how many; left: whole days to go, today's included), what's been spent (`spent`, `points`: [{x (ms), y (spent up
+ * to then)}]), what's left (`pending`), the pace so far (`perDay`, over the days gone, at least one) and where it
+ * leads (`projected` at the end; `alive`: within the limit; else `runsOut`, ms), and what's left per day to the end.
+ */
+export function budgetStatus(budget, entries, userId, now = Date.now()) {
+  const start = localMidnight(budget.from)
+  const end = localMidnight(budget.to) + DAY
+  const cancelled = new Set(entries.filter((e) => e.cancels).map((e) => e.cancels))
+  const out = entries
+    .filter((e) => e.currency === budget.currency && !cancelled.has(e.id))
+    .map((e) => ({ x: Date.parse(e.datetime), v: spentBy(e, userId) }))
+    .filter((p) => p.v > 0 && p.x >= start && p.x < end && p.x <= now)
+    .sort((a, b) => a.x - b.x)
+  let y = 0
+  const points = out.map((p) => ({ x: p.x, y: (y += p.v) }))
+  const spent = y
+  const days = Math.round((end - start) / DAY)
+  const until = Math.min(Math.max(now, start), end)
+  const gone = Math.max(1, (until - start) / DAY)
+  const perDay = spent / gone
+  const projected = now >= end ? spent : spent + perDay * ((end - until) / DAY)
+  const alive = projected <= budget.limit
+  const runsOut = !alive && perDay > 0 ? start + (budget.limit / perDay) * DAY : null
+  const left = Math.max(0, Math.ceil((end - Math.max(now, start)) / DAY))
+  const pending = budget.limit - spent
+  return {
+    start, end, days, left, spent, points, pending, perDay, projected, alive, runsOut,
+    perDayLeft: left ? Math.max(0, pending) / left : 0, running: now >= start && now < end, over: now >= end,
+  }
+}
+
+/**
+ * The user's buckets in the order the homescreen lists them: the most entries in the last 7 days first; those with
+ * none, the last used first. `list`: loadBuckets' [{bucket, entries, lastUsed}].
+ */
+export function byWeeklyUse(list, now = Date.now()) {
+  const since = new Date(now - 7 * DAY).toISOString()
+  const week = (x) => x.entries.filter((e) => e.amount && !e.cancels && e.datetime >= since).length
+  return list.map((x) => ({ ...x, week: week(x) }))
+    .sort((a, b) => b.week - a.week || (a.lastUsed < b.lastUsed ? 1 : a.lastUsed > b.lastUsed ? -1 : 0))
+}

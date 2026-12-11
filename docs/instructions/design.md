@@ -45,8 +45,13 @@ Trackers: exercise, body, food, money.
   attribute's (fields, effort, formulas) average and max, no errors (one session: against itself); its trend, folded
   at first: an attribute's average and max per session, the span on a slider. A session: one of the user's, or a day's
   sets outside any. First, a Sessions card: rated sessions (with or without sets), effort, duration and load, one value each. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
-- Money: buckets, the last used first, each its balance per currency (above zero green, below red); + add bucket;
-  people you share with; set or change the password; archived ones, folded. With a password, Money and its screens
+- Money: every amount hidden at first, behind an eye: one for all of them (top right), one per bucket (on its card
+  and its screen); hidden again when Money is left. Budgets first: a limit on money out (spending, not moves) in one
+  currency between two days, each with what's left of it, whether the pace so far keeps within it ("default alive";
+  else when it runs out), per day so far and left, and its chart: spent over time, the limit, the even pace, the
+  pace's projection; + add budget; past ones, folded. Then the buckets, folded: the most entries in the last 7 days
+  first, those with none the last used first (the sheets' pickers too), each its balance per currency (above zero
+  green, below red); + add bucket; archived ones, folded. People you share with; set or change the password. With a password, Money and its screens
   ask for it before showing, every time (after another tracker, the app in the background or reloaded), and so do
   Export and Import; only the screens are blocked, the data is as without it. Bottom right: +/− (money in or
   out of a bucket; out, maybe a category and an item with how much of it: Food built in, its item a food; others
@@ -222,7 +227,7 @@ grey); else it edits the running one, end now, cursor on effort. Sessions don't 
 ### Bucket screen (money)
 
 A bucket: name, currencies (free codes: ARS, USD…; no rates), owners (one or more of the app's users). Its balances
-(above zero green, below red); + in at the left, − out at the right; its history, newest first, each a delta to the bucket (who, when, note; a move's other bucket; what it went on: category, item,
+(above zero green, below red; its amounts behind its eye, as on its card); + in at the left, − out at the right; its history, newest first, each a delta to the bucket (who, when, note; a move's other bucket; what it went on: category, item,
 quantity, price per unit). ✕ cancels one (a move: both sides): if nobody else can have it yet (not synced), it's gone; else an
 entry reversing it is added and both stay, struck through. Amounts: "1.500" and "1,500" are 1500, "18,5" 18.5.
 ✎: name, currencies, owners, shared with, archive, delete. Shared: with people from the user's list (their keys, added

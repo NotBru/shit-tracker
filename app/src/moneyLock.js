@@ -77,7 +77,7 @@ let unlocked = null // the user id Money is unlocked for, until it's left
 const listeners = new Set()
 const changed = () => listeners.forEach((f) => f())
 
-/** Calls `f` when Money locks or unlocks; returns the unsubscribe. */
+/** Calls `f` when Money locks or unlocks, or an eye shows or hides amounts; returns the unsubscribe. */
 export function onLockChange(f) {
   listeners.add(f)
   return () => listeners.delete(f)
@@ -89,10 +89,38 @@ export const hasLock = (user) => !!user?.moneyLock?.hash
 /** Whether Money shows for the user now: no password, or it was given since Money was last left. */
 export const isOpen = (user) => !hasLock(user) || unlocked === user.id
 
-/** Money is left: it asks for the password again. */
+/** Money is left: it asks for the password again, and every amount is hidden again. */
 export function lock() {
-  if (unlocked == null) return
+  if (unlocked == null && !shownAll && !shown.size) return
   unlocked = null
+  shownAll = false
+  shown.clear()
+  changed()
+}
+
+// --- Amounts hidden (design.md, Money): every amount is hidden until an eye shows it, all of them (Money's) or one
+// bucket's (its card's, its screen's); hidden again when Money is left, as the password asks again.
+let shownAll = false
+const shown = new Set() // bucket ids
+
+/** Whether a bucket's amounts show (no id: those not of a bucket, as budgets'). */
+export const isShown = (bucketId) => shownAll || (bucketId != null && shown.has(bucketId))
+export const allShown = () => shownAll
+
+/** The eye for every amount: all shown, or all hidden again. */
+export function toggleAll() {
+  shownAll = !shownAll
+  shown.clear()
+  changed()
+}
+
+/** A bucket's eye: its amounts shown or hidden (with all shown, hiding one hides it alone). */
+export function toggleBucket(id, buckets = []) {
+  if (shownAll) {
+    shownAll = false
+    for (const b of buckets) if (b !== id) shown.add(b)
+  } else if (shown.has(id)) shown.delete(id)
+  else shown.add(id)
   changed()
 }
 

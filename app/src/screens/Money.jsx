@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getCurrentUser, itemLabel } from '../db'
 import { loadContext } from '../calc'
 import {
-  addCategory, addEntry, addGift, addPayment, addPerson, addTransfer, askToDelete, boughtText, bucketForm, cancelEntry,
-  categoryItems, categoryName, confirmPayment, deleteAsks, FOOD, live, loadBucket, loadBuckets, loadCategories, memberIds,
-  money, parseAmount, typedNumber, removeBucket, removePerson, saveBucket, setArchived, settlement, shownBalances,
-  signedMoney, standings, unitPrice,
+  addCategory, addEntry, addGift, addPayment, addPerson, addTransfer, askToDelete, boughtText, bucketForm, budgetStatus,
+  byWeeklyUse, cancelEntry, categoryItems, categoryName, confirmPayment, deleteAsks, FOOD, live, loadBucket, loadBuckets,
+  loadBudgets, loadCategories, memberIds, money, parseAmount, typedNumber, removeBucket, removeBudget, removePerson,
+  saveBucket, saveBudget, setArchived, settlement, shownBalances, signedMoney, standings, unitPrice,
 } from '../money'
 import { isShared, myPersonLink, syncShared, waiting } from '../moneyShare'
-import { hasLock, isOpen, onLockChange, rightPassword, setLock, unlock } from '../moneyLock'
-import { toLocalInput } from '../time'
+import { allShown, hasLock, isOpen, isShown, onLockChange, rightPassword, setLock, toggleAll, toggleBucket, unlock } from '../moneyLock'
+import { toDateStr, toLocalInput } from '../time'
 import { DateTimeInput, Field, ItemPicker, Screen, Select, enterSaves, go, replace } from '../components'
 import { Qr } from './Backup'
-import { t } from '../i18n'
+import { getLang, t } from '../i18n'
 
 // The money tracker's screens (money.js, moneyShare.js): the homescreen's buckets, + / − and moving money (sheets), a
 // bucket's history, whose is what and who owes whom (and its editor: sharing, archiving, deleting), and the people the
@@ -128,47 +128,250 @@ function PasswordSheet({ user, onClose }) {
   )
 }
 
-/** The homescreen: the user's buckets, the last used first; each its balances. */
+/** Re-renders on the lock's and the eyes' changes (moneyLock.js). */
+function useEyes() {
+  const [, bump] = useState(0)
+  useEffect(() => onLockChange(() => bump((n) => n + 1)), [])
+}
+
+/** An amount, or dots while its eye is shut. */
+const HIDDEN = '•••••'
+const shownMoney = (v, shown) => (shown ? money(v) : HIDDEN)
+
+const EyeIcon = ({ open }) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" className="eye">
+    <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+    {!open && <path d="M4 4l16 16" />}
+  </svg>
+)
+
+/** An eye: shows the amounts it's for, or hides them again. */
+function EyeButton({ shown, onClick, label, className = '' }) {
+  const text = shown ? t('Hide {what}', { what: label }) : t('Show {what}', { what: label })
+  return (
+    <button className={`icon eye-button ${className}`} aria-pressed={shown} aria-label={text} title={text}
+      onClick={(e) => { e.stopPropagation(); onClick() }}><EyeIcon open={shown} /></button>
+  )
+}
+
+/**
+ * The homescreen: the eye for every amount, the budgets (each with its chart), and the buckets, folded: the most used
+ * this week first, then the last used; each its balances behind its own eye.
+ */
 export function BucketList() {
   const data = useLiveQuery(async () => {
     const user = await getCurrentUser()
-    return { user, list: await loadBuckets(user.id), archived: await loadBuckets(user.id, { archived: true }) }
+    const list = await loadBuckets(user.id)
+    const archived = await loadBuckets(user.id, { archived: true })
+    return { user, list: byWeeklyUse(list), archived, budgets: await loadBudgets(user.id), entries: [...list, ...archived].flatMap((x) => x.entries) }
   })
   const [editing, setEditing] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
+  const [showBuckets, setShowBuckets] = useState(false)
+  const [showPast, setShowPast] = useState(false)
+  const [budget, setBudget] = useState(null) // the budget being edited ({}: a new one)
   const [password, setPassword] = useState(false)
   useSharedSync()
+  useEyes()
   if (!data) return null
-  const card = ({ bucket, entries }) => (
-    <button key={bucket.id} className="bucket-card" onClick={() => go(`/bucket/${bucket.id}`)}>
-      <span className="bucket-name">{bucket.name || '…'}{isShared(bucket) && <span className="tag">{t('shared')}</span>}</span>
-      <span className="bucket-balances">
-        {shownBalances(bucket, entries).map(([c, v]) => <span key={c} className={signClass(v)}><b>{money(v)}</b> {c}</span>)}
-      </span>
-    </button>
-  )
+  const ids = [...data.list, ...data.archived].map((x) => x.bucket.id)
+  const card = ({ bucket, entries }) => {
+    const shown = isShown(bucket.id)
+    return (
+      <div key={bucket.id} className="bucket-card-wrap">
+        <button className="bucket-card" onClick={() => go(`/bucket/${bucket.id}`)}>
+          <span className="bucket-name">{bucket.name || '…'}{isShared(bucket) && <span className="tag">{t('shared')}</span>}</span>
+          <span className="bucket-balances">
+            {shownBalances(bucket, entries).map(([c, v]) => <span key={c} className={shown ? signClass(v) : ''}><b>{shownMoney(v, shown)}</b> {c}</span>)}
+          </span>
+        </button>
+        <EyeButton className="bucket-eye" shown={shown} label={t('“{name}”’s amounts', { name: bucket.name })} onClick={() => toggleBucket(bucket.id, ids)} />
+      </div>
+    )
+  }
+  const now = Date.now()
+  const status = (b) => budgetStatus(b, data.entries, data.user.id, now)
+  const current = data.budgets.filter((b) => !status(b).over).reverse()
+  const past = data.budgets.filter((b) => status(b).over)
   return (
     <div className="money-home">
-      {data.list.map(card)}
+      <div className="money-bar">
+        <EyeButton shown={allShown()} label={t('every amount')} onClick={toggleAll} />
+      </div>
+      {current.map((b) => <BudgetCard key={b.id} budget={b} status={status(b)} onEdit={() => setBudget(b)} />)}
+      {showPast && past.map((b) => <BudgetCard key={b.id} budget={b} status={status(b)} onEdit={() => setBudget(b)} />)}
       <ul className="list">
-        <li className="add" onClick={() => setEditing(true)}>{t('+ add bucket')}</li>
-        <li className="link" onClick={() => go('/people')}>{t('People you share with')}</li>
-        <li className="link" onClick={() => setPassword(true)}>{hasLock(data.user) ? t('Change the password') : t('Set a password')}</li>
-        {data.archived.length > 0 && (
-          <li className="link" onClick={() => setShowArchived(!showArchived)}>
-            {showArchived ? '▾' : '▸'} {t('Archived ({n})', { n: data.archived.length })}
+        <li className="add" onClick={() => setBudget({})}>{t('+ add budget')}</li>
+        {past.length > 0 && (
+          <li className="link" onClick={() => setShowPast(!showPast)}>
+            {showPast ? '▾' : '▸'} {t('Past budgets ({n})', { n: past.length })}
           </li>
         )}
+        <li className="link fold-head" aria-expanded={showBuckets} onClick={() => setShowBuckets(!showBuckets)}>
+          {showBuckets ? '▾' : '▸'} {t('Buckets ({n})', { n: data.list.length })}
+        </li>
       </ul>
-      {showArchived && data.archived.map(card)}
+      {showBuckets && (
+        <>
+          {data.list.map(card)}
+          <ul className="list">
+            <li className="add" onClick={() => setEditing(true)}>{t('+ add bucket')}</li>
+            {data.archived.length > 0 && (
+              <li className="link" onClick={() => setShowArchived(!showArchived)}>
+                {showArchived ? '▾' : '▸'} {t('Archived ({n})', { n: data.archived.length })}
+              </li>
+            )}
+          </ul>
+          {showArchived && data.archived.map(card)}
+        </>
+      )}
+      <ul className="list">
+        <li className="link" onClick={() => go('/people')}>{t('People you share with')}</li>
+        <li className="link" onClick={() => setPassword(true)}>{hasLock(data.user) ? t('Change the password') : t('Set a password')}</li>
+      </ul>
       {editing && <BucketEditor bucket={null} user={data.user} onClose={() => setEditing(false)} />}
+      {budget && <BudgetEditor budget={budget} user={data.user} onClose={() => setBudget(null)} />}
       {password && <PasswordSheet user={data.user} onClose={() => setPassword(false)} />}
     </div>
   )
 }
 
-/** The user's buckets for a picker, the last used first: [{bucket, entries}]. */
-const useBuckets = () => useLiveQuery(async () => loadBuckets((await getCurrentUser()).id))
+const shortDay = (ms) => new Date(ms).toLocaleDateString(getLang() === 'es' ? 'es-AR' : 'en-US', { day: 'numeric', month: 'short' })
+
+/**
+ * A budget: what's left of it, whether the pace so far keeps within it ("default alive") and its chart; amounts
+ * behind the eye for every amount.
+ */
+function BudgetCard({ budget, status: s, onEdit }) {
+  const shown = isShown()
+  const m = (v) => shownMoney(Math.round(v), shown)
+  const c = budget.currency
+  const pace = s.running || s.over
+  return (
+    <button className="budget-card" onClick={onEdit}>
+      <span className="budget-head">
+        <b>{t('Budget')}</b>
+        <span className="muted">{shortDay(s.start)} – {shortDay(s.end - 1)}</span>
+        {s.running && <span className="tag">{t('{n} days left', { n: s.left })}</span>}
+        {!s.running && !s.over && <span className="tag">{t('not started')}</span>}
+      </span>
+      <span className="budget-left">
+        <span className={shown ? signClass(s.pending) : ''}><b>{m(s.pending)}</b> {c}</span>
+        <span className="muted"> {t('left of {limit}', { limit: m(budget.limit) })} · {t('{spent} spent', { spent: m(s.spent) })}</span>
+      </span>
+      {pace && (
+        <span className={`budget-alive ${s.alive ? 'alive' : 'dead'}`}>
+          {s.alive ? t('Default alive') : t('Default dead')}
+          <small className="muted">
+            {' · '}{t('{rate} {currency}/day so far', { rate: m(s.perDay), currency: c })}
+            {s.running && ` · ${s.alive
+              ? t('{amount} by the end', { amount: m(s.projected) })
+              : t('runs out {day}', { day: shortDay(s.runsOut) })}`}
+            {s.running && ` · ${t('{amount}/day left to spend', { amount: m(s.perDayLeft) })}`}
+          </small>
+        </span>
+      )}
+      <BudgetChart budget={budget} s={s} shown={shown} />
+    </button>
+  )
+}
+
+const CH = 130, CL = 40, CR = 8, CT = 8, CB = 18
+
+/** The width an element is drawn at, in px (followed as it changes); `fallback` until it's measured. */
+function useWidth(fallback) {
+  const ref = useRef(null)
+  const [width, setWidth] = useState(fallback)
+  useEffect(() => {
+    if (!ref.current) return
+    const o = new ResizeObserver(([e]) => setWidth(Math.max(160, Math.round(e.contentRect.width))))
+    o.observe(ref.current)
+    return () => o.disconnect()
+  }, [])
+  return [ref, width]
+}
+
+/**
+ * Spent so far against time (a step up per entry), the even pace to the limit, the limit, and where the pace leads;
+ * drawn at its own width in px, so its text stays the same size on any screen.
+ */
+function BudgetChart({ budget, s, shown }) {
+  const [ref, CW] = useWidth(320)
+  const now = Math.min(Date.now(), s.end)
+  const top = Math.max(budget.limit, s.spent, s.running ? s.projected : 0) * 1.08 || 1
+  const X = (x) => CL + ((x - s.start) / (s.end - s.start)) * (CW - CL - CR)
+  const Y = (y) => CT + (1 - y / top) * (CH - CT - CB)
+  const f = (n) => n.toFixed(1)
+  let d = `M${f(X(s.start))},${f(Y(0))}`, prev = 0
+  for (const p of s.points) {
+    d += ` H${f(X(p.x))} V${f(Y(p.y))}`
+    prev = p.y
+  }
+  if (now > s.start) d += ` H${f(X(now))}`
+  const area = now > s.start ? `${d} V${f(Y(0))} Z` : ''
+  const tickList = shown ? [0, budget.limit] : []
+  return (
+    <svg ref={ref} className="budget-chart" viewBox={`0 0 ${CW} ${CH}`} height={CH} role="img"
+      aria-label={t('Spent over time, against the limit')}>
+      <line x1={CL} x2={CW - CR} y1={Y(0)} y2={Y(0)} className="ex-grid" />
+      <line x1={CL} x2={CW - CR} y1={Y(budget.limit)} y2={Y(budget.limit)} className="budget-limit" />
+      {tickList.map((v) => <text key={v} x={CL - 4} y={Y(v) + 3} textAnchor="end" className="ex-tick">{compact(v)}</text>)}
+      <path d={`M${f(X(s.start))},${f(Y(0))} L${f(X(s.end))},${f(Y(budget.limit))}`} className="budget-even" />
+      {area && <path d={area} className="budget-area" />}
+      <path d={d} className="budget-spent" />
+      {s.running && <path d={`M${f(X(now))},${f(Y(prev))} L${f(X(s.end))},${f(Y(s.projected))}`} className={`budget-pace ${s.alive ? 'alive' : 'dead'}`} />}
+      {s.running && <line x1={X(now)} x2={X(now)} y1={CT} y2={Y(0)} className="budget-now" />}
+      <text x={CL} y={CH - 4} className="ex-tick">{shortDay(s.start)}</text>
+      <text x={CW - CR} y={CH - 4} textAnchor="end" className="ex-tick">{shortDay(s.end - 1)}</text>
+    </svg>
+  )
+}
+
+/** 500000 → "500k", for an axis. */
+const compact = (v) => new Intl.NumberFormat(getLang() === 'es' ? 'es-AR' : 'en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(v)
+
+/** Makes or changes a budget: a currency, a limit, its first and last days. */
+function BudgetEditor({ budget, user, onClose }) {
+  const today = toDateStr(new Date())
+  const monthEnd = toDateStr(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0))
+  const [form, setForm] = useState({
+    currency: budget.currency ?? 'ARS', limit: budget.limit != null ? String(budget.limit) : '',
+    from: budget.from ?? today, to: budget.to ?? monthEnd,
+  })
+  const set = (p) => setForm((x) => ({ ...x, ...p }))
+  async function save() {
+    const problem = await saveBudget({ id: budget.id, userId: user.id }, form)
+    if (problem) return alert(problem.alert)
+    onClose()
+  }
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} onKeyDown={enterSaves(save)}>
+        <h2>{budget.id ? t('Budget') : t('New budget')}</h2>
+        <p className="small muted">{t('A limit on what goes out of your buckets in one currency, between two days: spending, not moves.')}</p>
+        <Field label={t('Limit')}>
+          <div className="row money-amount">
+            <input value={form.limit} inputMode="decimal" autoFocus={!budget.id} placeholder="500.000" onChange={(e) => set({ limit: e.target.value })} />
+            <CurrencyInput id="budget-currencies" value={form.currency} onChange={(currency) => set({ currency })} />
+          </div>
+        </Field>
+        <div className="row">
+          <Field label={t('First day')}><input type="date" value={form.from} onChange={(e) => set({ from: e.target.value })} /></Field>
+          <Field label={t('Last day')}><input type="date" value={form.to} onChange={(e) => set({ to: e.target.value })} /></Field>
+        </div>
+        <div className="row actions">
+          {budget.id && <button className="danger" onClick={async () => (await removeBudget(budget)) && onClose()}>{t('Delete')}</button>}
+          <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
+          <button onClick={save}>{t('Save')}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** The user's buckets for a picker, as the homescreen lists them (byWeeklyUse): [{bucket, entries}]. */
+const useBuckets = () => useLiveQuery(async () => byWeeklyUse(await loadBuckets((await getCurrentUser()).id)))
 
 /** The currencies a bucket shows, then every other known: for a currency box's suggestions. */
 function useCurrencies() {
@@ -458,6 +661,7 @@ export function Bucket({ id }) {
   const [sheet, setSheet] = useState(null) // 'in' | 'out' | 'gift'
   const [settling, setSettling] = useState(false)
   const [syncError, setSyncError] = useState(null)
+  useEyes()
   const shared = isShared(data?.bucket)
   useEffect(() => {
     if (!shared) return
@@ -474,18 +678,24 @@ export function Bucket({ id }) {
   const standing = several ? standings(entries, members.map((m) => m.id)) : {}
   const asks = deleteAsks(entries)
   const pending = pendingPayments(entries)
+  const shown = isShown(bucket.id)
   return (
     <Screen title={bucket.name} subtitle={[members.map((m) => m.name).join(', '), bucket.archived && t('archived')].filter(Boolean).join(' · ')}
-      right={<button className="icon" onClick={() => setEditing(true)} aria-label={t('Edit bucket')} title={t('Edit bucket')}><EditIcon /></button>}>
+      right={(
+        <span className="topbar-actions">
+          <EyeButton shown={shown} label={t('“{name}”’s amounts', { name: bucket.name })} onClick={() => toggleBucket(bucket.id)} />
+          <button className="icon" onClick={() => setEditing(true)} aria-label={t('Edit bucket')} title={t('Edit bucket')}><EditIcon /></button>
+        </span>
+      )}>
       <div className="bucket-top">
-        {shownBalances(bucket, entries).map(([c, v]) => <p key={c} className={`bucket-total ${signClass(v)}`}><b>{money(v)}</b> {c}</p>)}
+        {shownBalances(bucket, entries).map(([c, v]) => <p key={c} className={`bucket-total ${shown ? signClass(v) : ''}`}><b>{shownMoney(v, shown)}</b> {c}</p>)}
         {several && (
           <div className="bucket-people small" aria-label={t('Whose it is')}>
             {members.map((m) => {
               const own = Object.entries(standing).map(([c, mm]) => [c, mm.get(m.id) ?? 0]).filter(([, v]) => Math.abs(v) >= 0.005)
               return (
                 <span key={m.id}><b>{m.name}</b>{' '}
-                  {own.length ? own.map(([c, v], i) => <span key={c} className={signClass(v)}>{i > 0 && ', '}{money(v)} {c}</span>) : '0'}
+                  {own.length ? own.map(([c, v], i) => <span key={c} className={shown ? signClass(v) : ''}>{i > 0 && ', '}{shownMoney(v, shown)} {c}</span>) : shownMoney(0, shown)}
                 </span>
               )
             })}
@@ -502,14 +712,14 @@ export function Bucket({ id }) {
         </div>
       )}
       {several && (settling || pending.length > 0) && (
-        <Settle settle={settling ? settlement(standing) : []} pending={pending} bucketId={bucket.id} me={user.id} name={name} />
+        <Settle settle={settling ? settlement(standing) : []} pending={pending} bucketId={bucket.id} me={user.id} name={name} shown={shown} />
       )}
       <ul className="list in-out">
         <li className="add" onClick={() => setSheet('in')}>+ {t('in')}</li>
         <li className="add" onClick={() => setSheet('out')}>− {t('out')}</li>
       </ul>
       <ol className="money-history">
-        {history.map((e) => <HistoryRow key={e.id} e={e} history={history} name={name} />)}
+        {history.map((e) => <HistoryRow key={e.id} e={e} history={history} name={name} shown={shown} />)}
         {!history.length && <li className="muted">{t('Nothing in or out yet.')}</li>}
       </ol>
       {editing && <BucketEditor bucket={bucket} user={user} asked={asks.has(user.id)} onClose={() => setEditing(false)} />}
@@ -523,12 +733,12 @@ export function Bucket({ id }) {
  * Who owes whom: the payments that would even things up (the payer, if it's the user, says they paid it), and the
  * payments waiting for their payee to confirm them.
  */
-function Settle({ settle, pending, bucketId, me, name }) {
+function Settle({ settle, pending, bucketId, me, name, shown }) {
   return (
     <div className="settle">
       {settle.map((p) => (
         <div key={`${p.currency} ${p.from} ${p.to}`} className="settle-row">
-          <span>{t('{from} pays {to}', { from: name(p.from), to: name(p.to) })} <b>{money(p.value)} {p.currency}</b></span>
+          <span>{t('{from} pays {to}', { from: name(p.from), to: name(p.to) })} <b>{shownMoney(p.value, shown)} {p.currency}</b></span>
           {p.from === me && (
             <button className="secondary" onClick={() => {
               if (confirm(t('Did you pay {to} {amount}? It counts once they confirm it.', { to: name(p.to), amount: `${money(p.value)} ${p.currency}` }))) addPayment({ bucketId, by: me, to: p.to, amount: p.value, currency: p.currency })
@@ -539,7 +749,7 @@ function Settle({ settle, pending, bucketId, me, name }) {
       {settle.length === 0 && pending.length === 0 && <p className="muted small">{t('Everyone’s even.')}</p>}
       {pending.map((e) => (
         <div key={e.id} className="settle-row">
-          <span>{t('{from} paid {to}', { from: name(e.by), to: name(e.to) })} <b>{money(e.value)} {e.currency}</b>
+          <span>{t('{from} paid {to}', { from: name(e.by), to: name(e.to) })} <b>{shownMoney(e.value, shown)} {e.currency}</b>
             {e.to !== me && <small className="muted"> · {t('waiting for {name} to confirm', { name: name(e.to) })}</small>}</span>
           {e.to === me && <button onClick={() => confirmPayment(e)}>{t('Confirm')}</button>}
         </div>
@@ -550,33 +760,34 @@ function Settle({ settle, pending, bucketId, me, name }) {
 
 /**
  * A history entry as shown: {delta: {text, cls (pos | neg | '')}, what, price, meta (when · who · cancelled),
- * cancelled, cancelling, canCancel}. `name`: a person's name by id.
+ * cancelled, cancelling, canCancel}. `name`: a person's name by id; `shown`: false hides its amounts (an eye shut).
  */
-export function historyLine(e, history, name) {
+export function historyLine(e, history, name, shown = true) {
   const cancelled = !!e.cancelledBy
   const target = e.cancels && history.find((x) => x.id === e.cancels)
   const price = unitPrice(e)
   // Both sides of a move in this history: an exchange within the bucket.
   const exchange = e.transfer && !e.cancels && history.some((x) => x.id !== e.id && !x.cancels && x.transfer?.id === e.transfer.id)
-  const describe = (x) => (x.kind ? markText(x, name) : `${signedMoney(x.amount, x.currency)} ${when(x.datetime)}`)
+  const signed = (amount, currency) => (shown ? signedMoney(amount, currency) : `${amount < 0 ? '−' : '+'}${HIDDEN} ${currency}`)
+  const describe = (x) => (x.kind ? markText(x, name) : `${signed(x.amount, x.currency)} ${when(x.datetime)}`)
   const what = e.cancels ? t('Cancels {what}', { what: target ? describe(target) : t('an entry') }) : e.kind ? markText(e, name) : [
     exchange ? t('exchange') : e.transfer && (e.amount < 0 ? t('to {name}', { name: e.transfer.counterpart ?? t('another bucket') }) : t('from {name}', { name: e.transfer.counterpart ?? t('another bucket') })),
     boughtText(e),
     e.pooled && t('given to the bucket'),
     e.note,
   ].filter(Boolean).join(' · ')
-  const delta = e.kind ? { text: e.value ? `${money(e.value)} ${e.currency}` : '·', cls: '' }
+  const delta = e.kind ? { text: e.value ? `${shownMoney(e.value, shown)} ${e.currency}` : '·', cls: '' }
     : e.cancels && target?.kind ? { text: '·', cls: '' }
-      : { text: signedMoney(e.amount, e.currency), cls: e.amount < 0 ? 'neg' : 'pos' }
+      : { text: signed(e.amount, e.currency), cls: e.amount < 0 ? 'neg' : 'pos' }
   return {
-    delta, what, price: price && `${money(price.price)} ${price.currency}/${price.per}`,
+    delta, what, price: price && shown && `${money(price.price)} ${price.currency}/${price.per}`,
     meta: `${when(e.datetime)}${e.by ? ` · ${name(e.by)}` : ''}${cancelled ? ` · ${t('cancelled')}` : ''}`,
     cancelled, cancelling: !!e.cancels, canCancel: !e.cancels && !cancelled,
   }
 }
 
-function HistoryRow({ e, history, name }) {
-  const l = historyLine(e, history, name)
+function HistoryRow({ e, history, name, shown }) {
+  const l = historyLine(e, history, name, shown)
   return (
     <li className={`money-entry${l.cancelled ? ' cancelled' : ''}${l.cancelling ? ' cancelling' : ''}`}>
       <div className="money-entry-main">

@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-11 | [Money: budgets ("default alive"), amounts behind eyes, buckets by weekly use](2026-12-11-money-budgets.md) | accepted |
 | 2026-12-11 | [The logging skill logs anything: log-shit (money, sets, sessions)](2026-12-11-log-shit.md) | accepted |
 | 2026-12-10 | [Moves within one bucket: exchanges](2026-12-10-same-bucket-exchange.md) | accepted |
 | 2026-12-10 | [Money out: a category and an item, Food built in](2026-12-10-money-categories.md) | accepted |

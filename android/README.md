@@ -60,6 +60,10 @@ Ported up to 0.2.22. Since (web):
 - Moves within one bucket (exchanges): `MoneyScreens.kt` `MoveSheet` opens with one bucket (`s.buckets.size < 2` →
   none). The engine (`addTransfer`, `historyLine`) already allows and shows them.
 
+- Money's eyes (amounts hidden until shown: all, or a bucket's), budgets (cards, chart, editor; config row
+  `moneyBudgets`) and the buckets folded, by weekly use: `MoneyScreens.kt` home and bucket screen (web: `Money.jsx`
+  `BucketList`, `BudgetCard`, `BudgetEditor`; `money.js` `budgetStatus`, `byWeeklyUse`; `moneyLock.js` eyes).
+
 ## Build, install, update
 
 ```sh

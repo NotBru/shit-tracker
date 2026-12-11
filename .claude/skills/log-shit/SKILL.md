@@ -24,7 +24,7 @@ node .claude/skills/log-shit/scripts/shit.mjs <command>     # from the repo root
 | `show <id>` | One row in full: `own:<id>` (a recipe with its components' kcal), `log:<id>`, `ciqual:<code>`, `fdc:<id>`. |
 | `day <YYYY-MM-DD> [±HH:MM]` | A day's consumptions (from the day start, at that UTC offset) with their `log:` ids and kcal, its body measurements (`body:` ids), sessions (`session:`), sets (`set:`) and money (`money:`). |
 | `notes [--all] [±HH:MM]` | Syncs, then lists the food tracker's temp notes not done yet (newest first, times at that offset) and saves their pictures to `.secrets/notes/<id>.jpg` (each listed with its original filename, when known). Done ones follow, one line each; `--all` lists them in full too. |
-| `money [<days>] [±HH:MM]` | The buckets (`bucket:` ids, balances, currencies), the money categories, and the last days' entries (default 7) with their `money:` ids. |
+| `money [<days>] [±HH:MM]` | The buckets (`bucket:` ids, balances, currencies), the money categories, budgets (`budget:`), and the last days' entries (default 7) with their `money:` ids. |
 | `exercises <words…>` | Exercises, the user's own (`ex:<id>`) and the reference databases' (`gym:…`, `calisthenics:…`, `cardio:…`), with their fields; most used first. |
 | `push <batch.json> [--dry-run]` | Syncs, checks a batch, prints each change with nominal kcal, applies it and syncs. |
 | `conflicts` / `resolve <n> here\|backup` | Rows changed differently here and on a device; keep this copy's or the backup's. |
@@ -312,6 +312,8 @@ Rules:
 - `moves`: `{ "at", "from", "to", "out": { "amount", "currency" }, "in": { "amount", "currency" }, "note" }` (`in`
   defaults to `out`): out of one bucket into another, or the same one in another currency (an exchange).
 - `cancel`: `money:` ids, each reversed by a new entry (a move: both sides). Money is never deleted.
+- `budgets`: `{ "currency", "limit", "from", "to" }` (days, both included): a limit on money out (Money's budget
+  cards); `{ "id": "budget:…", … }` changes it, `delete` takes `budget:` ids. Only when the user asks.
 - `sets`: `{ "at", "exercise": "ex:<id>" | "gym:…" | "<name>", "values": { "weight": "24", "reps": 8, "effort": "2" } }`
   (a value may be `{ "value", "delta" }`; a field left out takes its default, e.g. a reference exercise's added
   weight 0). `{ "id": "set:…", … }` changes the fields given (`values` per field, `null` removes one).
@@ -323,7 +325,7 @@ Rules:
   "values": … }`, valid from then until the next one. Only when the user asks.
 - `users`: `{ "name" }` adds one, `{ "id": "user:<id>", "name" }` renames. `config`: the Config screen's settings
   (`jq '.tables.config'`), as text, e.g. `{ "dayStart": "05:00" }`. Only when the user asks.
-- `delete`: `log:`, `own:`, `body:`, `target:`, `note:`, `set:` and `session:` ids (a session's sets stay, in none). A food still used by a consumption or a recipe
+- `delete`: `log:`, `own:`, `body:`, `target:`, `note:`, `set:`, `session:` and `budget:` ids (a session's sets stay, in none). A food still used by a consumption or a recipe
   (after the batch) isn't deleted. A note's pictures stay on the server until it deletes them (10 days).
 - Change or delete what the user logged themselves only when they asked or agreed to it; your own entries can be fixed
   without asking.
