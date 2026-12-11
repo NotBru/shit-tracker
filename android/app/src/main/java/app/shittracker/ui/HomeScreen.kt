@@ -171,6 +171,7 @@ fun HomeScreen(
                     "move" -> MoveSheet(core) { sheet = null }
                     "bucket" -> BucketEditorSheet(core, null, { sheet = null }) { sheet = null }
                     "password" -> PasswordSheet(core) { sheet = null }
+                    "view" -> MoneyViewSheet(core) { sheet = null }
                     else -> sheet?.takeIf { it.startsWith("budget") }?.let { BudgetEditorSheet(core, it.removePrefix("budget").removePrefix(":").ifEmpty { null }) { sheet = null } }
                 }
             }

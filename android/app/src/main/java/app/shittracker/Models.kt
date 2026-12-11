@@ -801,6 +801,9 @@ data class MoneyHomeView(
     val budgets: List<BudgetCardView> = emptyList(),
     val past: List<BudgetCardView> = emptyList(),
     val pastTitle: String = "",
+    /** Spending per category (core.js spendingCard) and the runway (runwayCard). */
+    val spending: SpendingView? = null,
+    val runway: RunwayView? = null,
     /** "Buckets (n)": the fold the buckets are in. */
     val bucketsTitle: String = "",
     val bucketsOpen: Boolean = false,
@@ -810,6 +813,30 @@ data class MoneyHomeView(
 @Serializable
 data class BucketCard(val id: String, val name: String, val shared: Boolean = false, val balances: List<MoneyAmount> = emptyList(),
     val shown: Boolean = false, val eye: String = "")
+
+/** Money.jsx CategoriesCard: spending per category over a period, in one currency. */
+@Serializable
+data class SpendingView(
+    val title: String,
+    val period: String,
+    val periods: List<SelectOption> = emptyList(),
+    val periodLabel: String = "",
+    val total: MoneyAmount,
+    val rows: List<SpendRow> = emptyList(),
+    val empty: String? = null,
+    val missing: String? = null,
+)
+
+/** A category's line: its name, how many entries, the amount, its share of the total, its bar (0–1 of the biggest). */
+@Serializable data class SpendRow(val name: String, val n: Int = 0, val amount: String, val share: String, val bar: Double = 0.0)
+
+/** Money.jsx RunwayCard: until when the money lasts ("until …", "n days"; `none`: no spending yet), the sums behind it. */
+@Serializable
+data class RunwayView(val title: String, val until: String? = null, val days: String? = null, val none: String? = null, val line: String = "", val missing: String? = null)
+
+/** Money.jsx ViewEditor: the currency to count in and every other currency's rate. */
+@Serializable data class MoneyViewEditor(val title: String, val text: String, val currency: String, val rates: List<RateRow> = emptyList())
+@Serializable data class RateRow(val currency: String, val value: String = "", val placeholder: String = "")
 
 /** A budget's card (core.js budgetCard): its texts and chart. */
 @Serializable
@@ -860,7 +887,7 @@ data class BudgetEditorView(val title: String, val text: String, val form: JsonO
 /** The +/− and move sheets: the user's buckets, currencies known, each sheet's new form (kept as core.js made it). */
 @Serializable
 data class MoneySheets(val buckets: List<SheetBucket>, val currencies: List<String> = emptyList(), val categories: List<SelectOption> = emptyList(),
-    val entry: JsonObject, val move: JsonObject)
+    val entry: JsonObject, val move: JsonObject, val picked: FoodLabel? = null)
 
 @Serializable
 data class SheetBucket(val id: String, val name: String, val currencies: List<String> = emptyList(), val several: Boolean = false)
@@ -912,6 +939,8 @@ data class HistoryLine(
     val cancelled: Boolean = false,
     val cancelling: Boolean = false,
     val canCancel: Boolean = false,
+    /** A + or − of a bucket nobody else is in: tapped, it changes (money.js canEdit). */
+    val editable: Boolean = false,
 )
 
 @Serializable data class MoneyDelta(val text: String, val cls: String = "")

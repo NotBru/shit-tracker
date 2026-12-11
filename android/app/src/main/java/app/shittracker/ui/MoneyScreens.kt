@@ -56,6 +56,9 @@ import app.shittracker.BucketCard
 import app.shittracker.BucketEditorView
 import app.shittracker.BucketView
 import app.shittracker.BudgetCardView
+import app.shittracker.MoneyViewEditor
+import app.shittracker.RunwayView
+import app.shittracker.SpendingView
 import app.shittracker.BudgetChartView
 import app.shittracker.BudgetEditorView
 import app.shittracker.CategoryItems
@@ -131,6 +134,8 @@ fun MoneyHome(view: MoneyHomeView?, core: Core?, go: (String) -> Unit, open: (St
     fun call(name: String, vararg args: kotlinx.serialization.json.JsonElement) { core?.let { c -> scope.launch { runCatching { c.call(name, *args) } } } }
     Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 136.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { EyeButton(view.allShown, view.eyeAll) { call("moneyEyeAll") } }
+        view.spending?.let { SpendingCard(it, { p -> call("moneyPeriod", JsonPrimitive(p)) }) { open("view") } }
+        view.runway?.let { RunwayCard(it) { open("view") } }
         for (b in view.budgets) BudgetCard(b) { open("budget:${b.id}") }
         if (showPast) for (b in view.past) BudgetCard(b) { open("budget:${b.id}") }
         AddRow(tr("+ add budget"), { open("budget") })
@@ -147,6 +152,89 @@ fun MoneyHome(view: MoneyHomeView?, core: Core?, go: (String) -> Unit, open: (St
         LinkRow(tr("People you share with")) { go("/people") }
         LinkRow(view.password) { open("password") }
     }
+}
+
+// --- Spending and runway (money.js spendingByCategory, runway; core.js spendingCard, runwayCard) --------------------
+
+/** Money.jsx CategoriesCard: the period's dropdown, the total, a line and bar per category; a currency without a rate, tapping to the rates. */
+@Composable
+private fun SpendingCard(v: SpendingView, onPeriod: (String) -> Unit, onRates: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(v.title, Modifier.weight(1f), color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.width(170.dp)) { SelectBox(v.periodLabel, v.periods, v.period, onPeriod, searchable = false) }
+        }
+        Text(amountText(v.total, 22), color = C.muted, fontSize = 15.sp)
+        for (r in v.rows) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(buildAnnotatedString {
+                    append(r.name)
+                    withStyle(SpanStyle(color = C.muted, fontSize = 12.sp)) { append(" · ${r.n}") }
+                }, Modifier.weight(1f), color = C.text, fontSize = 15.sp)
+                Text(buildAnnotatedString {
+                    append(r.amount)
+                    withStyle(SpanStyle(color = C.muted, fontSize = 12.sp)) { append(" ${r.share}") }
+                }, color = C.text, fontSize = 15.sp)
+            }
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(C.bg)) {
+                Box(Modifier.fillMaxWidth(r.bar.toFloat().coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(C.accent))
+            }
+        }
+        v.empty?.let { Muted(it, size = 13.sp) }
+        v.missing?.let { Text(it, Modifier.clickable(onClick = onRates), color = C.warn, fontSize = 13.sp) }
+    }
+}
+
+/** Money.jsx RunwayCard: until when, how many days, the sums behind it; tapped, the currency and rates. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RunwayCard(v: RunwayView, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(v.title, color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            v.until?.let { Text(it, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+            v.days?.let { Tag(it) }
+            v.none?.let { Muted(it) }
+        }
+        Muted(v.line, size = 13.sp)
+        v.missing?.let { Text(it, color = C.warn, fontSize = 13.sp) }
+    }
+}
+
+/** Money.jsx ViewEditor: the currency spending and the runway are counted in; each other currency's rate (blank: the recorded one). */
+@Composable
+fun MoneyViewSheet(core: Core, onClose: () -> Unit) {
+    var view by remember { mutableStateOf<MoneyViewEditor?>(null) }
+    var currency by remember { mutableStateOf("") }
+    var rates by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var ask by remember { mutableStateOf<Asking?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        runCatching { core.get(MoneyViewEditor.serializer(), "moneyViewEditor") }.onSuccess { v ->
+            view = v; currency = v.currency; rates = v.rates.associate { it.currency to it.value }
+        }
+    }
+    val v = view ?: return
+    fun save() = scope.launch {
+        val form = js("currency" to currency, "rates" to JsonObject(rates.mapValues { JsonPrimitive(it.value) }))
+        val r = runCatching { core.get(SaveReply.serializer(), "saveMoneyView", form) }.getOrElse { SaveReply(alert = it.message) }
+        if (r.alert != null) ask = Asking(r.alert) else onClose()
+    }
+    SheetOverlay(onClose) {
+        SheetTitle(v.title)
+        Muted(v.text, size = 13.sp)
+        Field(tr("Count in")) { CurrencyBox(currency, { currency = it }) }
+        for (r in v.rates.filter { it.currency != currency }) Field("1 ${r.currency} =") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextBox(rates[r.currency] ?: "", { rates = rates + (r.currency to it) }, Modifier.weight(1f), placeholder = r.placeholder, decimal = true)
+                Muted(v.currency)
+            }
+        }
+        SheetActions(tr("Save"), { save() }, onClose)
+    }
+    ask?.Show { ask = null }
 }
 
 // --- Eyes (moneyLock.js): every amount hidden until one shows it ------------------------------------------------
@@ -415,7 +503,7 @@ private fun NoBuckets(onClose: () -> Unit) = Ask(tr("Add a bucket first: + add b
 
 /** Money.jsx EntrySheet: money in or out of a bucket (`startSign`: the side it opens on); out, maybe a food bought. */
 @Composable
-fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, onClose: () -> Unit) {
+fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, entryId: String? = null, onClose: () -> Unit) {
     var sheets by remember { mutableStateOf<MoneySheets?>(null) }
     var form by remember { mutableStateOf<JsonObject?>(null) }
     var ask by remember { mutableStateOf<Asking?>(null) }
@@ -425,7 +513,11 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, onClose: () -
     var lastHits by remember { mutableStateOf<List<FoodLabel>>(emptyList()) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
-        runCatching { core.get(MoneySheets.serializer(), "moneySheets", jsOf(bucketId)) }.onSuccess { sheets = it; form = it.entry.with("sign", startSign) }
+        runCatching { core.get(MoneySheets.serializer(), "moneySheets", jsOf(bucketId), jsOf(entryId)) }.onSuccess {
+            sheets = it
+            form = if (entryId != null) it.entry else it.entry.with("sign", startSign)
+            picked = it.picked
+        }
     }
     val s = sheets ?: return
     val f = form ?: return
@@ -439,7 +531,7 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, onClose: () -
         if (r.alert != null) ask = Asking(r.alert) else onClose()
     }
     SheetOverlay(onClose) {
-        SheetTitle(if (sign > 0) tr("Money in") else tr("Money out"))
+        SheetTitle(if (entryId != null) tr("Change the entry") else if (sign > 0) tr("Money in") else tr("Money out"))
         Segmented(listOf("+ ${tr("in")}", "− ${tr("out")}"), if (sign > 0) 0 else 1, { set("sign" to if (it == 0) 1 else -1) })
         Field(tr("Bucket")) {
             SelectBox(bucket?.name ?: "", bucketOptions(s), f.str("bucketId"), { id ->
@@ -456,8 +548,10 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, onClose: () -
         }
         Field(tr("Date and time")) { DateTimeBox(f.str("datetime")) { set("datetime" to it) } }
         Field(tr("Note")) { TextBox(f.str("note"), { set("note" to it) }, placeholder = tr("What for…")) }
-        if (sign > 0 && bucket?.several == true) PooledSwitch(f.bool("pooled")) { set("pooled" to it) }
-        if (sign < 0) BoughtFields(core, s, f, picked, lastHits, { picked = it }, { lastHits = it }) { p -> set(*p) }
+        val opening = f.bool("opening")
+        SwitchRow(tr("Opening balance"), tr("what it held before you tracked it: not income or spending"), opening, onChange = { set("opening" to it) })
+        if (!opening && sign > 0 && bucket?.several == true) PooledSwitch(f.bool("pooled")) { set("pooled" to it) }
+        if (!opening && sign < 0) BoughtFields(core, s, f, picked, lastHits, { picked = it }, { lastHits = it }) { p -> set(*p) }
         SheetActions(tr("Save"), { save() }, onClose)
     }
     // A food unlinked or changed elsewhere: its name no longer the picked one's.
@@ -662,7 +756,7 @@ fun BucketScreen(view: BucketView?, core: Core) {
                 AddRow("+ ${tr("in")}", { sheet = "in" }, Modifier.weight(1f))
                 AddRow("− ${tr("out")}", { sheet = "out" }, Modifier.weight(1f))
             }
-            for (e in view.history) HistoryRow(e) {
+            for (e in view.history) HistoryRow(e, if (e.editable) ({ sheet = "edit:${e.id}" }) else null) {
                 ask = Asking(tr("Cancel this entry?"), tr("Cancel this entry")) { scope.launch { runCatching { core.call("bucketCancel", JsonPrimitive(e.id)) } } }
             }
             if (view.history.isEmpty()) Muted(tr("Nothing in or out yet."))
@@ -672,6 +766,7 @@ fun BucketScreen(view: BucketView?, core: Core) {
             when (sheet) {
                 "in", "out" -> EntrySheet(core, view.id, if (sheet == "in") 1 else -1) { sheet = null }
                 "gift" -> GiftSheet(core, view) { sheet = null }
+                else -> sheet?.takeIf { it.startsWith("edit:") }?.let { EntrySheet(core, view.id, entryId = it.removePrefix("edit:")) { sheet = null } }
             }
         }
     }
@@ -737,9 +832,9 @@ private fun SettleLine(text: String, amount: String, note: String?, button: @Com
 
 /** `.money-entry`: the delta, what it was, its price per unit; when and who; ✕ cancels it. Cancelled: struck through. */
 @Composable
-private fun HistoryRow(e: HistoryLine, onCancel: () -> Unit) {
+private fun HistoryRow(e: HistoryLine, onEdit: (() -> Unit)?, onCancel: () -> Unit) {
     val struck = if (e.cancelled) TextDecoration.LineThrough else null
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.panel).padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.panel).then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier).padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -91,11 +91,12 @@ export const isOpen = (user) => !hasLock(user) || unlocked === user.id
 
 /** Money is left: it asks for the password again, and every amount is hidden again. */
 export function lock() {
-  if (unlocked == null && !shownAll && !shown.size && !bucketsOpen) return
+  if (unlocked == null && !shownAll && !shown.size && !bucketsOpen && period === 'month') return
   unlocked = null
   shownAll = false
   shown.clear()
   bucketsOpen = false
+  period = 'month'
   changed()
 }
 
@@ -104,6 +105,15 @@ export function lock() {
 let shownAll = false
 const shown = new Set() // bucket ids
 let bucketsOpen = false // the homescreen's buckets unfolded: so until Money is left, not just its screen
+
+let period = 'month' // the homescreen's spending period (money.js periodSpan), on Android: kept as the folds are
+
+/** The spending card's period; sets it. */
+export const spendingPeriod = () => period
+export function setSpendingPeriod(p) {
+  period = p
+  changed()
+}
 
 /** Whether the homescreen's buckets are unfolded; folds or unfolds them. */
 export const areBucketsOpen = () => bucketsOpen

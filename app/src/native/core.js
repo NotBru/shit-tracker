@@ -1599,7 +1599,12 @@ async function moneyHome() {
   const now = Date.now()
   const budgets = (await mo.loadBudgets(user.id)).map((b) => [b, mo.budgetStatus(b, entries, user.id, now)])
   const current = budgets.filter(([, s]) => !s.over).reverse(), past = budgets.filter(([, s]) => s.over)
+  const all = [...list, ...archived]
+  const view = await mo.loadView(user.id)
+  const conv = mo.converter(view, entries)
   return {
+    spending: spendingCard(entries, user.id, conv),
+    runway: runwayCard(all, user.id, conv),
     hasLock: ml.hasLock(user),
     password: ml.hasLock(user) ? t('Change the password') : t('Set a password'),
     allShown: ml.allShown(), eyeAll: eyeLabel(ml.allShown(), t('every amount')),
@@ -1610,6 +1615,74 @@ async function moneyHome() {
     buckets: list.map(moneyCard),
     archived: archived.map(moneyCard),
   }
+}
+
+const PERIODS = () => [
+  { value: 'month', label: t('This month') }, { value: '30d', label: t('Last 30 days') },
+  { value: 'year', label: t('This year') }, { value: 'all', label: t('All time') },
+]
+const missingText = (m) => (m.length ? t('Not counted, no rate: {currencies}', { currencies: m.join(', ') }) : null)
+
+/** Money.jsx CategoriesCard: spending per category over the period (moneyLock.js spendingPeriod), in the base currency. */
+function spendingCard(entries, userId, conv) {
+  const shown = ml.isShown()
+  const period = ml.spendingPeriod()
+  const [from, to] = mo.periodSpan(period)
+  const s = mo.spendingByCategory(entries, userId, conv, from, to)
+  const top = s.rows[0]?.amount || 1
+  return {
+    title: t('Spending'), period, periods: PERIODS(), periodLabel: PERIODS().find((p) => p.value === period)?.label ?? '',
+    total: { amount: shown ? mo.money(Math.round(s.total)) : HIDDEN, currency: conv.base, pos: false, neg: false },
+    rows: s.rows.map((r) => ({
+      name: r.category ? mo.categoryName(r.category) : t('No category'), n: r.n,
+      amount: shown ? mo.money(Math.round(r.amount)) : HIDDEN, share: `${Math.round((r.amount / (s.total || 1)) * 100)}%`, bar: r.amount / top,
+    })),
+    empty: s.rows.length ? null : t('Nothing spent in this period.'), missing: missingText(s.missing),
+  }
+}
+
+/** Money.jsx RunwayCard: until when everything lasts at the last 30 days' pace. */
+function runwayCard(list, userId, conv) {
+  const shown = ml.isShown()
+  const r = mo.runway(list, userId, conv)
+  const m = (v) => (shown ? mo.money(Math.round(v)) : HIDDEN)
+  const longDay = (ms_) => new Date(ms_).toLocaleDateString(getLang() === 'es' ? 'es-AR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+  return {
+    title: t('Runway'),
+    until: r.until == null ? null : r.days < 1 ? t('out of money') : t('until {day}', { day: longDay(r.until) }),
+    days: r.until != null && r.days >= 1 ? t('{n} days', { n: Math.floor(r.days) }) : null,
+    none: r.until == null ? t('no spending yet') : null,
+    line: `${t('{money} {currency} at {rate}/day', { money: m(r.money), currency: conv.base, rate: m(r.perDay) })} · ${t('pace since {day}', { day: shortDay(r.since) })}`,
+    missing: missingText(r.missing),
+  }
+}
+
+/** Sets the spending card's period. */
+export const moneyPeriod = (p) => ml.setSpendingPeriod(p)
+
+/** Money.jsx ViewEditor: the currency to count in and each other currency's rate (placeholder: the recorded one). */
+export async function moneyViewEditor() {
+  const user = await getCurrentUser()
+  const view = await mo.loadView(user.id)
+  const buckets = [...await mo.loadBuckets(user.id), ...await mo.loadBuckets(user.id, { archived: true })]
+  const entries = buckets.flatMap((x) => x.entries)
+  const held = [...new Set(buckets.flatMap((x) => [...(x.bucket.currencies ?? []), ...x.entries.map((e) => e.currency)]))].filter(Boolean)
+  const conv = mo.converter(view, entries, held)
+  return {
+    title: t('Currency and rates'),
+    text: t('Spending and the runway are counted in one currency. Each other one at the rate you set, else the last exchange or move between them you wrote down (USDC and USDT are USD).'),
+    currency: view.currency,
+    rates: conv.rates.map((r) => ({
+      currency: r.currency, value: view.rates[r.currency] != null ? mo.typedNumber(view.rates[r.currency]) : '',
+      placeholder: r.rate != null && r.from !== 'set' ? mo.typedNumber(r.rate) : t('no rate'),
+    })),
+  }
+}
+
+/** Saves the view's form ({currency, rates: {[currency]: text}}): {alert} (null: saved). */
+export async function saveMoneyView(form) {
+  const user = await getCurrentUser()
+  return { alert: (await mo.saveView(user.id, form))?.alert ?? null }
 }
 
 /** The eye for every amount (moneyLock.js): all shown, or all hidden again. Views come again (bridge.js). */
@@ -1682,8 +1755,9 @@ export const moneySync = () => ms.syncShared()
  * The +/− and move sheets (Money.jsx EntrySheet, TransferSheet): the user's buckets (the last used first), the
  * currencies known, and each sheet's new form (`bucketId`: the bucket +/− starts on).
  */
-export async function moneySheets(bucketId = null) {
+export async function moneySheets(bucketId = null, entryId = null) {
   const user = await getCurrentUser()
+  const changing = entryId ? await db.money.get(entryId) : null
   const list = mo.byWeeklyUse(await mo.loadBuckets(user.id)).map((x) => x.bucket)
   const known = new Set(list.flatMap((b) => b.currencies ?? []))
   for (const e of await db.money.toArray()) if (e.currency) known.add(e.currency)
@@ -1694,7 +1768,10 @@ export async function moneySheets(bucketId = null) {
     buckets: list.map((x) => ({ id: x.id, name: x.name, currencies: x.currencies ?? [], several: mo.memberIds(x).length > 1 })),
     currencies: [...known],
     categories: (await mo.loadCategories()).map((c) => ({ value: c, label: mo.categoryName(c) })),
-    entry: { bucketId: b?.id ?? '', sign: -1, amount: '', currency: b?.currencies?.[0] ?? '', datetime: now, note: '', category: '', product: null, pooled: false },
+    entry: changing ? mo.entryForm(changing)
+      : { bucketId: b?.id ?? '', sign: -1, amount: '', currency: b?.currencies?.[0] ?? '', datetime: now, note: '', category: '', product: null, pooled: false, opening: false },
+    // A food bought, as the picker shows it (the entry being changed).
+    picked: changing?.product?.itemId ? { id: changing.product.itemId, label: changing.product.label } : null,
     move: {
       from: from?.id ?? '', to: to?.id ?? '', outAmount: '', outCurrency: from?.currencies?.[0] ?? '', inCurrency: from?.currencies?.[0] ?? '',
       mode: 'price', inAmount: '', price: '', priceOf: 'in', datetime: now, note: '', pooled: false,
@@ -1781,7 +1858,7 @@ export async function bucketScreen(id) {
       waiting: e.to === user.id ? null : t('waiting for {name} to confirm', { name: name(e.to) }), canConfirm: e.to === user.id,
     })),
     even: settle.length === 0 && pending.length === 0 ? t('Everyone’s even.') : null,
-    history: history.map((e) => ({ id: e.id, ...historyLine(e, history, name, shown) })),
+    history: history.map((e) => ({ id: e.id, ...historyLine(e, history, name, shown), editable: mo.canEdit(e, bucket) })),
     currencies: bucket.currencies ?? [],
   }
 }
