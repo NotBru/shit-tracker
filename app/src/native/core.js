@@ -1603,7 +1603,9 @@ export async function moneySheets(bucketId = null) {
 /** Saves a +/− form: {alert} (null: saved). A food bought comes as product {itemId, amount, unit}: labelled here. */
 export async function saveMoneyEntry(form) {
   let product = form.product
-  if (product?.itemId) product = { ...product, label: itemLabel(await db.items.get(product.itemId)) }
+  // An own food's label as the web's picker gives it; a reference database's (not in items) as the search showed it.
+  const item = product?.itemId && await db.items.get(product.itemId)
+  if (item) product = { ...product, label: itemLabel(item) }
   return { alert: (await mo.addEntry({ ...form, product }))?.alert ?? null }
 }
 

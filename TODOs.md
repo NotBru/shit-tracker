@@ -1,7 +1,5 @@
 ## Queued
 - Money tracker's food selector is broken in the Android app. You select something and it gets selected but it doesn't show what you've selected in the dropdown UI
-- Make everything hidden by default, with an eye to show all, and individual eyes per bucket.
-- Improve dashboard for guilt in money.
 
 ## Not queued
 - Ensure PQ
@@ -19,3 +17,5 @@
 8. + in or out should just be split into in or out, one button at the left and another at the right
 9. Have positive balances be green.
 10. User-set password before displaying the money tab, each time. Ask me how to handle this (encrypt vs. hold plaintext but have it far from the user)
+11. Make everything hidden by default, with an eye to show all, and individual eyes per bucket.
+12. Improve dashboard for guilt in money.

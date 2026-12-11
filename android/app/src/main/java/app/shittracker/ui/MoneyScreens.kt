@@ -260,8 +260,10 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, onClose: () -
     var sheets by remember { mutableStateOf<MoneySheets?>(null) }
     var form by remember { mutableStateOf<JsonObject?>(null) }
     var ask by remember { mutableStateOf<Asking?>(null) }
-    // The foods searched, so a picked one shows its name.
+    // The picked food, so its name shows in the box: taken from the last search's hits as it's picked (the pick ends
+    // the search, so no later search would bring it).
     var picked by remember { mutableStateOf<FoodLabel?>(null) }
+    var lastHits by remember { mutableStateOf<List<FoodLabel>>(emptyList()) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         runCatching { core.get(MoneySheets.serializer(), "moneySheets", jsOf(bucketId)) }.onSuccess { sheets = it; form = it.entry.with("sign", startSign) }
@@ -298,9 +300,11 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, onClose: () -
         if (sign > 0 && bucket?.several == true) PooledSwitch(f.bool("pooled")) { set("pooled" to it) }
         if (sign < 0) Field(tr("Food bought (optional)")) {
             FoodPicker(picked, { q ->
-                core.get(ListSerializer(FoodLabel.serializer()), "foodSearch", JsonPrimitive(q), js()).also { hits -> hits.firstOrNull { it.id == product?.str("itemId") }?.let { picked = it } }
+                core.get(ListSerializer(FoodLabel.serializer()), "foodSearch", JsonPrimitive(q), js()).also { lastHits = it }
             }, { id ->
-                set("product" to JsonObject((product ?: js("amount" to "", "unit" to "g")) + ("itemId" to JsonPrimitive(id))))
+                picked = lastHits.firstOrNull { it.id == id }
+                set("product" to JsonObject((product ?: js("amount" to "", "unit" to "g")) + ("itemId" to JsonPrimitive(id)) +
+                    ("label" to JsonPrimitive(picked?.label ?: ""))))
             })
             if (product != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextBox(product.str("amount"), { set("product" to product.with("amount", it)) }, Modifier.weight(1f), placeholder = tr("quantity"), decimal = true)
@@ -310,7 +314,7 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, onClose: () -
         }
         SheetActions(tr("Save"), { save() }, onClose)
     }
-    // The picked food's name: from the search that found it.
+    // A food unlinked or changed elsewhere: its name no longer the picked one's.
     LaunchedEffect(product?.str("itemId")) {
         val id = product?.str("itemId") ?: return@LaunchedEffect
         if (picked?.id != id) picked = null
