@@ -155,7 +155,8 @@ class Foods {
 /**
  * Load everything nutrient computation needs, once. `list` is the user's own foods; CIQUAL's and USDA's are read-only
  * foods (external.js ciqualFoods, fdcFoods) that always resolve, so consumptions of them keep working, and are listed
- * (`generic()`, all of them made on the first call: only searches need it) only while the config includes them.
+ * (`generic()`, all of them made on the first call: only searches need it; `prepareGeneric` makes them in idle time
+ * before that) only while the config includes them.
  * `used`: the foods already in use, for searches to list first (search.js): id -> when the current user last ate it
  * ('' if never: a concoction, or a component of one of the foods).
  */
@@ -166,13 +167,15 @@ export async function loadContext() {
     user ? db.logs.where('[userId+datetime]').between([user.id, Dexie.minKey], [user.id, Dexie.maxKey]).toArray() : []])
   const items = new Foods(new Map(list.map((r) => [r.id, r])), [ciqual, usda].filter(Boolean))
   const generic = () => [...(config.ciqual && ciqual ? ciqual.all() : []), ...(config.usda && usda ? usda.all() : [])]
+  // Makes them a few at a time while `more()`, ahead of generic() (search.js warmSearch): whether they're all made.
+  const prepareGeneric = (more) => [config.ciqual && ciqual, config.usda && usda].filter(Boolean).every((d) => d.prepare(more))
   const used = new Map()
   for (const it of list) {
     if (it.madeAt) used.set(it.id, '')
     for (const c of it.components ?? []) if (c.itemId != null) used.set(c.itemId, '')
   }
   for (const l of logs) if (!(used.get(l.itemId) > l.datetime)) used.set(l.itemId, l.datetime)
-  return { items, list, generic, used }
+  return { items, list, generic, prepareGeneric, used }
 }
 
 /** Keep `unit` if it still works for the newly picked food, otherwise switch to the food's own unit. */

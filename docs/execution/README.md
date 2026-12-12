@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-12 | [Food searches faster (typing in the food box)](2026-12-12-food-search-speed.md) | accepted |
 | 2026-12-12 | [Android 0.2.24: spending by category, runway, opening balances, editable entries](2026-12-12-android-0.2.24.md) | accepted |
 | 2026-12-12 | [Money: spending by category, runway, opening balances, editable entries](2026-12-12-money-runway.md) | accepted |
 | 2026-12-11 | [Android 0.2.23: money categories, exchanges, eyes, budgets; the food picked shows](2026-12-11-android-0.2.23.md) | accepted |

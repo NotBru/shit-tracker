@@ -68,7 +68,8 @@ export function loadCiqual() {
 /**
  * A reference database's foods as read-only foods of the app (calc.js loadContext), made only when asked for: `get(id)`
  * one (a consumption of it), `all()` every one (searches). Making all ~11.6k of CIQUAL's and USDA's took most of the
- * app's start, for the few the homescreen needs (docs/execution/2026-11-02-fast-start.md). Made in the app's language
+ * app's start, for the few the homescreen needs (docs/execution/2026-11-02-fast-start.md); `prepare` makes them in idle
+ * time before a search needs them. Made in the app's language
  * (i18n.js): its name and group; each language its own set, made when first asked for in it.
  */
 function lazyFoods(load, idOf, make) {
@@ -85,7 +86,15 @@ function lazyFoods(load, idOf, make) {
             return made.get(id)
           }
           let all = null
-          return { get, all: () => (all ??= [...rows.keys()].map(get)) }
+          let ids = null
+          let next = 0
+          // Makes them ahead of all(), a few at a time while `more()` (search.js warmSearch): whether they're all made.
+          const prepare = (more) => {
+            ids ??= [...rows.keys()]
+            while (next < ids.length && more()) get(ids[next++])
+            return next >= ids.length
+          }
+          return { get, all: () => (all ??= [...rows.keys()].map(get)), prepare }
         })
         .catch((e) => {
           byLang.delete(lang) // allow a retry

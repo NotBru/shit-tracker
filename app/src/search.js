@@ -42,6 +42,22 @@ function wordMatch(q, w) {
 // Words of a name that don't make it a different food.
 const PLAIN = new Set(['raw', 'cru', 'crue', 'crudo', 'cruda', 'crudos', 'crudas'])
 
+/**
+ * The typed words stemmed, and for each the part every match has in the food's search text: its stem (a word of the
+ * name starting with it, or the stem itself inside), or a stem it's a longer form of, at least 4 letters and at most 2
+ * short (wordMatch). Stems are starts of the words they come from, so the search text, which holds the name, brand and
+ * other names, has the key wherever the food matches. Worked out once per search (the same `words` for every food).
+ */
+const keysCache = new WeakMap()
+function queryKeys(words) {
+  let k = keysCache.get(words)
+  if (k) return k
+  const qs = words.map(stem)
+  k = { qs, keys: qs.map((q) => q.slice(0, Math.max(4, q.length - 2))) }
+  keysCache.set(words, k)
+  return k
+}
+
 const less = (a, b) => {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]
   return false
@@ -54,7 +70,9 @@ const less = (a, b) => {
 export function matchRank(item, words) {
   if (!words.length) return { inside: 0, partial: 0, first: 0, extra: 0 }
   const text = searchText(item)
-  const qs = words.map(stem)
+  const { qs, keys } = queryKeys(words)
+  // Most foods have none of it: dropped with a substring check before the word by word comparison (~11k each key).
+  if (!keys.every((k) => text.includes(k))) return null
   let best = null
   names: for (const ws of namesOf(item)) {
     let inside = 0
@@ -83,6 +101,38 @@ export function matchRank(item, words) {
   return { inside, partial, first, extra }
 }
 
+/**
+ * Gets CIQUAL's and USDA's foods and their search text and names ready in idle time, a little at a time, so the first
+ * letter typed doesn't wait for all ~11.6k (most of a second). Started where food searches are (the food picker, the
+ * Foods list); again for a new context, which goes quickly as they're kept.
+ */
+const warmed = new WeakSet()
+export function warmSearch(ctx) {
+  if (!ctx?.prepareGeneric || warmed.has(ctx)) return
+  warmed.add(ctx)
+  const idle = globalThis.requestIdleCallback ?? ((f) => {
+    const end = performance.now() + 10
+    return setTimeout(() => f({ timeRemaining: () => Math.max(0, end - performance.now()) }), 50)
+  })
+  let list = null
+  let i = 0
+  const step = (deadline) => {
+    const more = () => deadline.timeRemaining() > 1
+    if (!list) {
+      if (!ctx.prepareGeneric(more)) return idle(step)
+      list = ctx.generic()
+    }
+    for (; i < list.length && more(); i++) { searchText(list[i]); namesOf(list[i]) }
+    if (i < list.length) idle(step)
+  }
+  idle(step)
+}
+
+// Names in the order localeCompare gives, a lot faster over thousands of matches (a short search's).
+const byName = new Intl.Collator().compare
+// ISO times (or '' for none) in time order.
+const byTime = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+
 const isOld = (it, before) => !!(before && it.madeAt && it.madeAt < before)
 // 0 for a food already in use (eaten, a concoction, a component), 1 otherwise; and when it was last eaten.
 const unused = (ctx, it) => (ctx.used?.has(it.id) ? 0 : 1)
@@ -105,8 +155,8 @@ export function foodMatches(ctx, query, { exclude, oldBefore, show } = {}) {
     // then the closer names, then alphabetical.
     .sort(([a, la, ra], [b, lb, rb]) => isOld(a, oldBefore) - isOld(b, oldBefore) || ra.inside - rb.inside
       || unused(ctx, a) - unused(ctx, b) || ra.partial - rb.partial || !!a.readOnly - !!b.readOnly
-      || (b.madeAt ?? '').localeCompare(a.madeAt ?? '') || lastEaten(ctx, b).localeCompare(lastEaten(ctx, a))
-      || ra.first - rb.first || ra.extra - rb.extra || la.localeCompare(lb))
+      || byTime(b.madeAt ?? '', a.madeAt ?? '') || byTime(lastEaten(ctx, b), lastEaten(ctx, a))
+      || ra.first - rb.first || ra.extra - rb.extra || byName(la, lb))
     .slice(0, 50)
 }
 
@@ -125,7 +175,7 @@ export function foodListMatches(ctx, query, genericShown = 50) {
     .map(([r, rank]) => [r, itemLabel(r), rank])
     .sort(([a, la, ra], [b, lb, rb]) => ra.inside - rb.inside || (words.length && unused(ctx, a) - unused(ctx, b))
       || ra.partial - rb.partial || !!a.readOnly - !!b.readOnly || !!a.madeAt - !!b.madeAt
-      || (b.madeAt ?? '').localeCompare(a.madeAt ?? '') || (words.length && lastEaten(ctx, b).localeCompare(lastEaten(ctx, a)))
-      || ra.first - rb.first || ra.extra - rb.extra || la.localeCompare(lb))
+      || byTime(b.madeAt ?? '', a.madeAt ?? '') || (words.length && byTime(lastEaten(ctx, b), lastEaten(ctx, a)))
+      || ra.first - rb.first || ra.extra - rb.extra || byName(la, lb))
     .filter(([r]) => !r.readOnly || ++generic <= genericShown)
 }

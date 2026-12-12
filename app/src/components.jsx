@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { fold, getConfig, itemLabel, kindOf, madeText } from './db'
-import { foodMatches } from './search'
+import { foodMatches, warmSearch } from './search'
 import { kcalPer100 } from './calc'
 import { today } from './time'
 import { autoAmountDelta, calories, fmt, pmText } from './nutrients'
@@ -423,7 +423,9 @@ export function ItemPicker({ ctx, value, onChange, exclude, onCreate, onRegister
   // Each match's energy per 100 g (Config: searchKcal).
   const perHundred = useLiveQuery(getConfig)?.searchKcal
   const selected = value != null ? ctx.items.get(value) : null
-  const matches = foodMatches(ctx, query, { exclude, oldBefore, show })
+  useEffect(() => warmSearch(ctx), [ctx])
+  // Not again on arrow keys or hovering a match, only when what's typed (or the foods offered) changes.
+  const matches = useMemo(() => foodMatches(ctx, query, { exclude, oldBefore, show }), [ctx, query, exclude, oldBefore, show])
   const nav = useListNav(matches.length, (i, byEnter) => {
     onChange(matches[i][0].id)
     byEnter && enterNext ? focusNextField(inputRef.current) : inputRef.current.blur()

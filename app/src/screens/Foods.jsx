@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DEFAULT_EXPIRY_DAYS, conflictingFoods, db, getConfig, itemLabel, kindOf } from '../db'
-import { foodListMatches } from '../search'
+import { foodListMatches, warmSearch } from '../search'
 import { baseAmount, loadContext, nutrientsFor } from '../calc'
 import { amountText } from '../nutrients'
 import { DEFAULT_ENTRY_ERROR } from '../errors'
@@ -26,38 +26,43 @@ async function removeFood(item) {
 export function FoodList() {
   const [query, setQuery] = useState('')
   const ctx = useLiveQuery(loadContext)
+  useEffect(() => warmSearch(ctx), [ctx])
+  // Worked out again only when what's typed or the foods change, not on every render.
+  const rows = useMemo(() => ctx && foodListMatches(ctx, query), [ctx, query])
+  const conflicts = useMemo(() => ctx && conflictingFoods(ctx.list), [ctx])
   if (!ctx) return null
-  const conflicts = conflictingFoods(ctx.list)
-  const rows = foodListMatches(ctx, query)
   return (
     <Screen title={t('Foods')}>
       <input className="search" type="search" placeholder={t('Search foods…')} value={query} onChange={(e) => setQuery(e.target.value)} />
       <ul className="list">
         <li className="add" onClick={() => go('/foods/new')}>{t('+ add new food')}</li>
-        {rows.map(([r, label]) => {
-          const [amt, unit] = baseAmount(r)
-          const n = nutrientsFor(ctx, r.id, amt, unit)
-          return (
-            <li key={r.id} className="with-trash" onClick={() => go(`/foods/${r.id}`)}>
-              <div className="list-body">
-                <div className="list-main">
-                  <span>
-                    {label}{kindOf(r) === 'recipe' && <small className="muted"> · {t('recipe')}</small>} <MadeTag item={r} />
-                    {conflicts.has(r.id) && <small className="warn" title={t('Another food has the same ID with different values')}> · ⚠ {t('same ID')}</small>}
-                  </span>
-                  <span className="muted">{t('per')} {r.amount > 0 ? amountText(amt, r.amountText) : amt}{r.amountDeltaAuto === false && r.amountDelta > 0 && ` ±${r.amountDelta}`} {unit}</span>
-                </div>
-                <MacroLine nutrients={n.nutrients} ok={n.ok} />
-              </div>
-              {/* A reference database's food is read-only: nothing to delete (its slot kept, so the rows line up). */}
-              {r.readOnly ? <span className="trash-gap" /> : <TrashButton onDelete={() => removeFood(r)} />}
-            </li>
-          )
-        })}
+        {rows.map(([r, label]) => <FoodRow key={r.id} ctx={ctx} r={r} label={label} conflict={conflicts.has(r.id)} />)}
       </ul>
     </Screen>
   )
 }
+
+/** A food in the Foods list. Memoized: a food still listed after another letter is typed isn't drawn again. */
+const FoodRow = memo(function FoodRow({ ctx, r, label, conflict }) {
+  const [amt, unit] = baseAmount(r)
+  const n = nutrientsFor(ctx, r.id, amt, unit)
+  return (
+    <li className="with-trash" onClick={() => go(`/foods/${r.id}`)}>
+      <div className="list-body">
+        <div className="list-main">
+          <span>
+            {label}{kindOf(r) === 'recipe' && <small className="muted"> · {t('recipe')}</small>} <MadeTag item={r} />
+            {conflict && <small className="warn" title={t('Another food has the same ID with different values')}> · ⚠ {t('same ID')}</small>}
+          </span>
+          <span className="muted">{t('per')} {r.amount > 0 ? amountText(amt, r.amountText) : amt}{r.amountDeltaAuto === false && r.amountDelta > 0 && ` ±${r.amountDelta}`} {unit}</span>
+        </div>
+        <MacroLine nutrients={n.nutrients} ok={n.ok} />
+      </div>
+      {/* A reference database's food is read-only: nothing to delete (its slot kept, so the rows line up). */}
+      {r.readOnly ? <span className="trash-gap" /> : <TrashButton onDelete={() => removeFood(r)} />}
+    </li>
+  )
+})
 
 // --- New food from a component ("+" beside its search box) -----------------------
 // The form being edited is stashed here, the new food opens on top (`/foods/new?in=<depth>`, so the hash differs
