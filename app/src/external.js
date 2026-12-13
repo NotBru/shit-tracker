@@ -141,6 +141,13 @@ function mlUnit(food, nutrients) {
     toAmount: g, toText: String(g), toDelta: delta, toDeltaAuto: false, toUnit: 'g' }
 }
 
+// The spend category a reference food starts with (money.js FOOD_HOME, consumptionForm.js pickItem): ingredients and
+// groceries are homemade. Dishes, sandwiches, pizzas, savoury pastries, bakery pastries, cakes and ice cream, which may
+// as well be eaten out, and foods without a subgroup start with none. USDA's fast foods, meals and restaurant foods
+// all have one of those subgroups (scripts/fdc.py).
+const NOT_HOMEMADE = /^(01|08|0000$|0705$|0709$)/
+export const referenceSpendCategory = (subgroup) => (subgroup && !NOT_HOMEMADE.test(subgroup) ? 'food:home' : undefined)
+
 export function ciqualDraft(table, food, lang = 'en') {
   const nutrients = {}
   table.keys.forEach((key, i) => {
@@ -154,7 +161,7 @@ export function ciqualDraft(table, food, lang = 'en') {
   return {
     ...names(lang, food.en, { fr: food.fr, es: food.es }),
     brand: '', attributes: [['database', 'CIQUAL']], ...PER_100, unit: 'g', units, components: [], nutrients,
-    category: food.group,
+    category: food.group, spendCategory: referenceSpendCategory(food.group),
     source: { db: 'ciqual', id: food.code, version: table.source },
     subtitle: (lang === 'es' && table.groupsEs?.[food.group]) || table.groups[food.group] || '',
   }
@@ -199,7 +206,7 @@ export function fdcDraft(table, food, lang = 'en') {
   return {
     ...names(lang, food.name, { es: food.es }),
     brand: '', attributes: [['database', 'USDA']], ...PER_100, unit: 'g', units, components: [], nutrients,
-    category: food.category,
+    category: food.category, spendCategory: referenceSpendCategory(food.category),
     source: { db: 'fdc', id: food.id, version: dataset },
     subtitle: [(lang === 'es' && table.groupsEs?.[food.group]) || table.groups[food.group], dataset].filter(Boolean).join(' · '),
   }

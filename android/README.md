@@ -52,7 +52,10 @@ listed are the web app's screens.
 
 ## Next port
 
-Ported up to 0.2.25. Since (web): nothing.
+Ported up to 0.2.25. Since (web):
+
+- CIQUAL/USDA foods' default spend category (external.js, consumptionForm.js): comes with the next build as is
+  (shared JS).
 
 ## Build, install, update
 

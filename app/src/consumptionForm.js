@@ -125,6 +125,15 @@ export function editorState(savedCtx, logs, consumption, form, dayStart) {
 }
 
 /**
+ * A picked food's spend category: an own food's default, else the one it was last eaten with, else a reference food's
+ * (external.js referenceSpendCategory, which can't be changed, so the last consumption comes first).
+ */
+function spendCategoryFor(food, last) {
+  const own = food && !food.readOnly ? spendCategory(food.spendCategory) : undefined
+  return own ?? spendCategory(last?.spendCategory) ?? spendCategory(food?.spendCategory) ?? ''
+}
+
+/**
  * The form with food `itemId` picked: a unit that fits it, the entry error it was last logged with, and its spend
  * category; on a new consumption, the amount, ± and unit of the user's last consumption of it too (`prefilled`).
  */
@@ -132,8 +141,7 @@ export function pickItem(st, itemId) {
   const last = lastConsumption(st.logs, itemId, st.consumption.userId)
   const form = {
     ...st.form, itemId, unit: keepUnit(st.ctx, itemId, st.form.unit), entryError: pctText(lastEntryError(st.savedCtx, st.logs, itemId)),
-    // The food's own spend category, else the one it was last eaten with.
-    spendCategory: spendCategory(st.savedCtx.items.get(itemId)?.spendCategory) ?? spendCategory(last?.spendCategory) ?? '',
+    spendCategory: spendCategoryFor(st.savedCtx.items.get(itemId), last),
     prefilled: {},
   }
   // A new consumption: how much of it was eaten last time, in the same unit (the boxes blank when tapped).

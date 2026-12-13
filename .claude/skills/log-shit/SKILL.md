@@ -288,7 +288,8 @@ Rules:
   their household units as listed (`can or bottle (12 fl oz)`: the unit without the leading amount); own foods their
   own unit and units. Convert anything else to grams yourself (and widen `delta` for it).
 - `spendCategory`: on a consumption, `"food:out"` (eaten outside) or `"food:home"` (homemade), `null` none; left out on a
-  new one, its food's default, else the last consumption of it's (the app's form). On a food, its default (`null` off).
+  new one, its own food's default, else the last consumption of it's, else a CIQUAL/USDA food's
+  (homemade, but none for dishes, sandwiches, pizzas, savoury and bakery pastries, cakes, ice cream; the app's form). On a food, its default (`null` off).
 - `group`: optional, the dish's name; the consumptions with the same group are one dish (a group of that name the
   user has within 12 h is joined). `"group": null` on a change takes it out of its group.
 - New foods: `nutrients` keys are the app's (`energy` in kcal, `proteins`, `fat`, `carbohydrates`, `saturatedFat`,

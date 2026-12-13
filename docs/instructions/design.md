@@ -100,7 +100,8 @@ Clicking on a consumption shows its info (amount, food, energy donut by macro, n
 - Unit (text, only editable once the food is set; autocompletes the units available for that food)
 - Entry error (%, from the food's last consumption, else 10%)
 - Picking a food on a new one fills amount, Δ, unit and entry error from the user's last consumption of it (in italics); tapping a filled box blanks it
-- Spend category: none, Food (outside), Food (homemade); the food's default, else its last consumption's
+- Spend category: none, Food (outside), Food (homemade); an own food's default, else its last consumption's, else
+  a CIQUAL/USDA food's (homemade; none for dishes, sandwiches, pizzas, savoury and bakery pastries, cakes, ice cream)
 
 Every consumption should also list the macros and calories: prot., carbs., fat, cals
 

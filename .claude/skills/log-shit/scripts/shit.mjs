@@ -99,12 +99,12 @@ function reference(id) {
     const f = t.foods.find((f) => String(f[0]) === code)
     const per100 = f && Object.fromEntries(t.keys.map((k, i) => [k, num(f[4][i])]))
     const ml = f && mlGrams(f[1], f[3], per100)
-    return f && { id, name: f[1], nameFr: f[2], nameEs: f[5] || undefined, group: t.groups[f[3]] ?? f[3], per100, units: ml ? [[100, 'ml', ml]] : [] }
+    return f && { id, name: f[1], nameFr: f[2], nameEs: f[5] || undefined, group: t.groups[f[3]] ?? f[3], subgroup: f[3], per100, units: ml ? [[100, 'ml', ml]] : [] }
   }
   if (db === 'fdc') {
     const t = table('fdc')
     const f = t.foods.find((f) => String(f[0]) === code)
-    return f && { id, name: f[1], nameEs: f[7] || undefined, group: t.groups[f[4]] ?? '', per100: Object.fromEntries(t.keys.map((k, i) => [k, num(f[5][i])])), units: f[6] ?? [] }
+    return f && { id, name: f[1], nameEs: f[7] || undefined, group: t.groups[f[4]] ?? '', subgroup: f[3], per100: Object.fromEntries(t.keys.map((k, i) => [k, num(f[5][i])])), units: f[6] ?? [] }
   }
   return null
 }
@@ -853,8 +853,8 @@ async function applyBatch(batch, data) {
       log.entryError = c.entryError
       if (!(c.entryError >= 0 && c.entryError <= 1)) errors.push(`${where}: entryError is a fraction (0.1 = 10%)`)
     }
-    // Spend category (consumptionForm.js): "food:out" or "food:home", null none; a new one left out takes its food's,
-    // else the last consumption of it's, as the form's pick.
+    // Spend category (consumptionForm.js): "food:out" or "food:home", null none; a new one left out takes its own food's,
+    // else the last consumption of it's, else a reference food's, as the form's pick.
     if (c.spendCategory !== undefined) {
       const sc = c.spendCategory === null ? null : foodCategoryOf(c.spendCategory)
       if (c.spendCategory !== null && !sc) errors.push(`${where}: "spendCategory" is "food:out", "food:home" or null`)
@@ -863,7 +863,11 @@ async function applyBatch(batch, data) {
     } else if (!c.id && log.itemId) {
       const own = t.items.find((i) => i.id === log.itemId)?.spendCategory
       const last = t.logs.filter((l) => l !== log && l.itemId === log.itemId && l.userId === log.userId).sort((a, b) => b.datetime.localeCompare(a.datetime))[0]?.spendCategory
-      if (own ?? last) log.spendCategory = own ?? last
+      // A reference food's: homemade unless a dish, pastry or ice cream (external.js referenceSpendCategory).
+      const sub = reference(log.itemId)?.subgroup
+      const ref = sub && !/^(01|08|0000$|0705$|0709$)/.test(String(sub)) ? FOOD_HOME : undefined
+      const sc = own ?? last ?? ref
+      if (sc) log.spendCategory = sc
     }
     if (c.group === null) {
       delete log.groupId
@@ -897,7 +901,7 @@ async function applyBatch(batch, data) {
     lines.push(`${isNew ? 'new' : 'changed'} log:${log.id}  ${log.datetime}  ${food?.name ?? '?'}  ${log.amount} ± ${log.amountDelta} ${log.unit}  ` +
       `ε ${Number.isFinite(log.entryError) ? `${Math.round(log.entryError * 100)}%` : 'default'}  ` +
       (nut ? `~${fmt(kcal)} kcal (amount alone: ${fmt(kcal * Math.max(0, 1 - r))}–${fmt(kcal * (1 + r))}), P ${fmt(nut.proteins, 1)} F ${fmt(nut.fat, 1)} C ${fmt(nut.carbohydrates, 1)}` : '?') +
-      (log.groupId ? `  [${log.groupName ?? ''}]` : ''))
+      (log.groupId ? `  [${log.groupName ?? ''}]` : '') + (log.spendCategory ? `  spend ${log.spendCategory}` : ''))
   }
 
   // Body measurements (table `weights`, app/src/body.js): new ones, and changes to ones there (`id: "body:…"`). A value

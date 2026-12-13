@@ -34,6 +34,17 @@ Bru's queued TODOs (2026-12-13), with their answers:
   the what (with its quantity), else the note greyed, the amount as counted (base currency, the user's share). One
   open at a time.
 
+## Reference foods' default (added the same day, Bru asked)
+
+CIQUAL and USDA foods start homemade (`external.js referenceSpendCategory`, by CIQUAL subgroup), except composed
+dishes, salads, soups, sandwiches, pizzas, savoury pastries (01xx), Viennese pastries (0705), cakes and pastry (0709),
+ice cream and frozen desserts (08xx) and foods without a subgroup: these may as well be eaten out, so they start with
+none. USDA's Fast Foods, Meals and Restaurant Foods groups all carry 0103/0104/0105 (scripts/fdc.py), so the one rule
+covers both. A reference food's default can't be edited, so the last consumption of it comes before it; an own food's
+set default still comes first. The log-shit tool applies the same order. Checked: chicken breast raw and boiled lentils
+→ homemade; CIQUAL cheese pizza, the bakery raisin puff and USDA's Big Mac → none; a later consumption marked outside
+wins over homemade.
+
 ## Checked
 
 Headless Chromium with a copy of the real data, 1000 and 390 wide: pre-fill from the last Yogurísimo (139 g), tap
