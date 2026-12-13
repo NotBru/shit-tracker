@@ -7,6 +7,7 @@ import { amountText } from '../nutrients'
 import { DEFAULT_ENTRY_ERROR } from '../errors'
 import { CATEGORY_OPTIONS, CORE, deleteQuestion, autoAmount as fillAuto, componentUnits, editorState, initialForm, newComponent, newUnit, nutrientDeltaPlaceholder, nutrientRowsShown, pickComponent, round, sameIdAs, save as saveFood, saveProblem, withCreated } from '../foodForm'
 import { clearPendingDraft, peekPendingDraft, sourceLabel } from '../external'
+import { spendCategoryOptions } from '../money'
 import { newFoodSaved } from '../consumptionForm'
 import { AttributesEditor, DateTimeInput, DeltaInput, EntryErrorButton, Field, ItemPicker, MacroLine, MadeTag, NutrientAdder, PrinterIcon, Screen, Select, TrashButton, UnitCombo, UnitInput, enterSaves, enterTo, go, pressable, replace } from '../components'
 import FoodInfo from './FoodInfo'
@@ -339,6 +340,10 @@ function FoodForm({ ctx, dayStart, initial, prefill, copy, nested, name, forLog 
             <Select value={form.category} options={CATEGORY_OPTIONS} onChange={set('category')} enterNext />
           </Field>
         )}
+        {/* Where it's usually made: its consumptions start with it (changed there per meal). */}
+        <Field label={t('Spend category (default)')}>
+          <Select value={form.spendCategory} options={spendCategoryOptions()} onChange={set('spendCategory')} aria-label={t('Spend category (default)')} enterNext />
+        </Field>
 
         <div className="row actions">
           {initial && <button className="danger" onClick={remove}>{t('Delete')}</button>}

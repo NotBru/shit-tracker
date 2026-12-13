@@ -4,7 +4,7 @@ import { db, getCurrentUser, itemLabel } from '../db'
 import { loadContext } from '../calc'
 import {
   addCategory, addEntry, addGift, addPayment, addPerson, addTransfer, askToDelete, boughtText, bucketForm, budgetStatus,
-  byWeeklyUse, canEdit, cancelEntry, categoryItems, categoryName, confirmPayment, converter, deleteAsks, entryForm, FOOD, live,
+  byWeeklyUse, canEdit, cancelEntry, categoryItems, categoryName, confirmPayment, converter, deleteAsks, entryForm, isFood, live, whatText,
   loadBucket, loadBuckets, loadBudgets, loadCategories, loadView, memberIds, money, parseAmount, periodSpan, typedNumber,
   removeBucket, removeBudget, removePerson, runway, saveBucket, saveBudget, saveView, setArchived, settlement,
   shownBalances, signedMoney, spendingByCategory, standings, unitPrice,
@@ -270,6 +270,7 @@ function CategoriesCard({ entries, user, conv, period, onPeriod, onRates }) {
   const [from, to] = periodSpan(period)
   const s = spendingByCategory(entries, user.id, conv, from, to)
   const top = s.rows[0]?.amount || 1
+  const [open, setOpen] = useState(null) // the category whose entries show ('' for none)
   return (
     <div className="spend-card">
       <div className="budget-head">
@@ -281,13 +282,34 @@ function CategoriesCard({ entries, user, conv, period, onPeriod, onRates }) {
       <div className="budget-left">
         <b>{shownMoney(Math.round(s.total), shown)}</b> {conv.base}
       </div>
-      {s.rows.map((r) => (
-        <div key={r.category ?? ''} className="spend-row">
-          <span className="spend-name">{r.category ? categoryName(r.category) : t('No category')}<small className="muted"> · {r.n}</small></span>
-          <span className="spend-amount">{shownMoney(Math.round(r.amount), shown)}<small className="muted"> {Math.round((r.amount / (s.total || 1)) * 100)}%</small></span>
-          <span className="spend-bar"><span style={{ width: `${(r.amount / top) * 100}%` }} /></span>
-        </div>
-      ))}
+      {s.rows.map((r) => {
+        const key = r.category ?? ''
+        const opened = open === key
+        return (
+          <div key={key}>
+            {/* Tapped: what was spent on, entry by entry (its what, else its note). */}
+            <button className="spend-row" aria-expanded={opened} onClick={() => setOpen(opened ? null : key)}>
+              <span className="spend-name">{opened ? '▾' : '▸'} {r.category ? categoryName(r.category) : t('No category')}<small className="muted"> · {r.n}</small></span>
+              <span className="spend-amount">{shownMoney(Math.round(r.amount), shown)}<small className="muted"> {Math.round((r.amount / (s.total || 1)) * 100)}%</small></span>
+              <span className="spend-bar"><span style={{ width: `${(r.amount / top) * 100}%` }} /></span>
+            </button>
+            {opened && (
+              <ul className="spend-details">
+                {r.entries.map(({ entry: e, amount }) => {
+                  const what = whatText(e)
+                  return (
+                    <li key={e.id}>
+                      <span className="muted">{toLocalInput(new Date(e.datetime)).slice(5).replace('T', ' ')}</span>
+                      <span className="spend-what">{what ?? <span className="muted">{e.note || '—'}</span>}</span>
+                      <span className="spend-amount">{shownMoney(Math.round(amount), shown)}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        )
+      })}
       {!s.rows.length && <p className="muted small">{t('Nothing spent in this period.')}</p>}
       <Missing missing={s.missing} onRates={onRates} />
     </div>
@@ -541,17 +563,18 @@ function PooledSwitch({ value, onChange }) {
 const NEW_CATEGORY = '\u0000new' // the category dropdown's "+ new category…"
 
 /**
- * What money went out on: a category (Food, those made, "+ new category…" to make one) and, under it, the item with how
- * much of it: Food's a food from the database (its unit g by default), another's free text with what it had before as
- * suggestions, and a unit that may stay empty ("1 month", "2").
+ * What money went out on: a category (Food (outside), Food (homemade), those made, "+ new category…" to make one) and,
+ * under it, what in it with how much of it: the Foods' a food from the database (its unit g by default), another's free
+ * text with what it had before as suggestions, and a unit that may stay empty ("1 month", "2").
  */
 function BoughtFields({ ctx, category, product, onChange }) {
   const categories = useLiveQuery(loadCategories)
-  const past = useLiveQuery(() => (category && category !== FOOD ? categoryItems(category) : null), [category])
+  const past = useLiveQuery(() => (category && !isFood(category) ? categoryItems(category) : null), [category])
   const [naming, setNaming] = useState(null) // the new category's name, while it's typed
   if (!categories) return null
-  const setProduct = (p) => onChange({ product: { itemId: null, label: '', amount: '', unit: category === FOOD ? 'g' : '', ...product, ...p } })
-  const pick = (c) => (c === NEW_CATEGORY ? setNaming('') : onChange({ category: c, product: null }))
+  const setProduct = (p) => onChange({ product: { itemId: null, label: '', amount: '', unit: isFood(category) ? 'g' : '', ...product, ...p } })
+  // Between the two Foods the food picked stays; another category starts its item afresh.
+  const pick = (c) => (c === NEW_CATEGORY ? setNaming('') : onChange({ category: c, product: isFood(c) && isFood(category) ? product : null }))
   async function make() {
     const r = await addCategory(naming)
     if (r.alert) return alert(r.alert)
@@ -560,10 +583,11 @@ function BoughtFields({ ctx, category, product, onChange }) {
   }
   const options = [
     { value: '', label: t('None') },
-    ...categories.map((c) => ({ value: c, label: categoryName(c) })),
+    // An old entry's Food, until it's changed to one of the two.
+    ...(category && !categories.includes(category) ? [category] : []).concat(categories).map((c) => ({ value: c, label: categoryName(c) })),
     { value: NEW_CATEGORY, label: t('+ new category…') },
   ]
-  const shown = category === FOOD ? !!product?.label : !!category
+  const shown = isFood(category) ? !!product?.label : !!category
   return (
     <>
       <Field label={t('Category')}>
@@ -578,8 +602,8 @@ function BoughtFields({ ctx, category, product, onChange }) {
           )}
       </Field>
       {category && (
-        <Field label={category === FOOD ? t('Food bought (optional)') : t('Item (optional)')}>
-          {category === FOOD
+        <Field label={t('What')}>
+          {isFood(category)
             ? ctx && <ItemPicker ctx={ctx} value={product?.itemId ?? null} onChange={(id) => setProduct({ itemId: id, label: itemLabel(ctx.items.get(id)) })} />
             : (
               <>
@@ -592,11 +616,11 @@ function BoughtFields({ ctx, category, product, onChange }) {
             <div className="row money-amount">
               <input inputMode="decimal" value={product?.amount ?? ''} placeholder={t('quantity')} aria-label={t('Quantity bought')}
                 onChange={(e) => setProduct({ amount: e.target.value })} />
-              <input className="unit-box" value={product?.unit ?? (category === FOOD ? 'g' : '')} list={category === FOOD ? undefined : 'money-units'}
+              <input className="unit-box" value={product?.unit ?? (isFood(category) ? 'g' : '')} list={isFood(category) ? undefined : 'money-units'}
                 placeholder={t('unit')} aria-label={t('unit')}
                 onChange={(e) => setProduct({ unit: e.target.value })} />
-              {category !== FOOD && <datalist id="money-units">{past?.units.map((x) => <option key={x} value={x} />)}</datalist>}
-              {category === FOOD && <button className="secondary" onClick={() => onChange({ product: null })}>{t('Unlink')}</button>}
+              {!isFood(category) && <datalist id="money-units">{past?.units.map((x) => <option key={x} value={x} />)}</datalist>}
+              {isFood(category) && <button className="secondary" onClick={() => onChange({ product: null })}>{t('Unlink')}</button>}
             </div>
           )}
         </Field>
@@ -644,13 +668,14 @@ export function EntrySheet({ onClose, bucketId, sign = -1, entry = null }) {
           </div>
         </Field>
         <Field label={t('Date and time')}><DateTimeInput value={form.datetime} onChange={(datetime) => set({ datetime })} /></Field>
+        {/* What it went on first (a category and what in it), then the note. */}
+        {!form.opening && form.sign < 0 && <BoughtFields ctx={ctx} category={form.category} product={form.product} onChange={set} />}
         <Field label={t('Note')}><input value={form.note} placeholder={t('What for…')} onChange={(e) => set({ note: e.target.value })} /></Field>
         <label className="switch-row">
           <input type="checkbox" role="switch" className="switch" checked={!!form.opening} onChange={(e) => set({ opening: e.target.checked })} />
           <span>{t('Opening balance')}<small className="muted"> · {t('what it held before you tracked it: not income or spending')}</small></span>
         </label>
         {!form.opening && form.sign > 0 && severalIn(buckets, form.bucketId) && <PooledSwitch value={!!form.pooled} onChange={(pooled) => set({ pooled })} />}
-        {!form.opening && form.sign < 0 && <BoughtFields ctx={ctx} category={form.category} product={form.product} onChange={set} />}
         <div className="row actions">
           <button className="secondary" onClick={onClose}>{t('Cancel')}</button>
           <button onClick={save}>{t('Save')}</button>

@@ -503,7 +503,8 @@ export const foodId = (item) => `${itemKey(item)}|${item.madeAt ?? ''}`
 
 // Everything but the record id and the ID fields themselves (which can differ in case/order and still match).
 // NaN is kept apart from null, which JSON.stringify would merge.
-function foodValues({ id, name, brand, attributes, madeAt, ...rest }) {
+// The spend category (Food (outside) / (homemade)) is a default for its consumptions, not one of its values.
+function foodValues({ id, name, brand, attributes, madeAt, spendCategory, ...rest }) {
   return JSON.stringify(rest, (_, v) => (typeof v === 'number' && Number.isNaN(v) ? 'NaN' : v))
 }
 

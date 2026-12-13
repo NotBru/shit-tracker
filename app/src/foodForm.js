@@ -1,6 +1,7 @@
 // The food editor's logic (screens/Foods.jsx FoodForm, and the Android app's native one through native/core.js): the
 // form as typed, the record it makes, what it adds up to, and saving it. No UI here.
 import { conflictingFoods, db, expiresAt, findEqualFood, mergeEqualFoodsInDb, parseExpiryDays } from './db'
+import { spendCategory } from './money'
 import { baseAmount, componentsTotal, concoctionsLeft, keepUnit, lastEntryError, nutrientsFor, unitsFor, usedUp } from './calc'
 import { NUTRIENTS, amountText, deltaFromInput, deltaText, emptyNutrients, measure, normalizeNumber } from './nutrients'
 import { CATEGORY_GROUPS } from './errors'
@@ -77,6 +78,8 @@ export function initialForm(src, stored, name) {
     madeAt: toLocalInput(src?.madeAt ? new Date(src.madeAt) : new Date()),
     expiresAfterDays: src?.expiresAfterDays > 0 ? String(src.expiresAfterDays) : '',
     category: src?.category ?? '',
+    // Food (outside) or Food (homemade): its consumptions' spend category by default (money.js), '' for none.
+    spendCategory: src?.spendCategory ?? '',
     components: (src?.components ?? []).map((c) => ({
       ...c, amount: amountText(c.amount, c.amountText), amountDelta: deltaText(c.amountDelta, c.amountDeltaAuto),
     })),
@@ -102,6 +105,7 @@ export function toRecord(form) {
     expiresAfterDays: form.isMade ? parseExpiryDays(form.expiresAfterDays) : undefined,
     // Only a food of its own has a category; a recipe's error comes from its components.
     category: !composed && form.category ? form.category : undefined,
+    spendCategory: spendCategory(form.spendCategory),
     units: form.units
       .filter((u) => Number(u.fromAmount) > 0 && u.fromUnit.trim() && Number(u.toAmount) > 0 && u.toUnit.trim())
       .map((u) => {

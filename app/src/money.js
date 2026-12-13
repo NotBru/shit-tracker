@@ -172,8 +172,8 @@ async function amongOf(bucketId) {
 /**
  * + or −: `form` {id (changing that entry: entryForm), bucketId, sign (1 | -1), amount (text), currency, datetime
  * (local input), note, opening (an opening balance: what the bucket held before it was tracked, neither income nor
- * spending), pooled (+: given to the bucket), category (−: FOOD, another's name, or '' for none), product ({itemId
- * (Food's), label (the item), amount (text), unit}) | null}. {alert} if it can't.
+ * spending), pooled (+: given to the bucket), category (−: FOOD_OUT, FOOD_HOME, another's name, or '' for none), product ({itemId
+ * (the Foods'), label (the item), amount (text), unit}) | null}. {alert} if it can't.
  */
 export async function addEntry(form) {
   const amount = parseAmount(form.amount)
@@ -189,9 +189,9 @@ export async function addEntry(form) {
     const p = form.product ?? {}
     const label = (p.label ?? '').trim(), typed = (p.amount ?? '').trim(), q = parseAmount(typed)
     if (typed && !(q > 0)) return { alert: t('The quantity bought must be a number above 0.') }
-    // Food's item is a food; another's is free text, and a quantity alone ("1 month") is enough.
-    if (category === FOOD ? label : label || q > 0) {
-      product = { itemId: category === FOOD ? p.itemId ?? null : null, label, amount: q > 0 ? q : null, unit: (p.unit ?? '').trim() }
+    // The Foods' item is a food; another's is free text, and a quantity alone ("1 month") is enough.
+    if (isFood(category) ? label : label || q > 0) {
+      product = { itemId: isFood(category) ? p.itemId ?? null : null, label, amount: q > 0 ? q : null, unit: (p.unit ?? '').trim() }
     }
   }
   const among = await amongOf(form.bucketId)
@@ -301,17 +301,36 @@ export async function cancelEntry(entry, question = t('Cancel this entry?')) {
 
 // --- Categories (of what money goes out on) -----------------------------------------
 
-/** The built-in category: its item is a food (the food database's). Others are named by the user. */
+/**
+ * The built-in categories, their item a food (the food database's): food eaten out, and food for home (groceries,
+ * homemade). `FOOD`, the one Food from before them, stays only on old entries (and those of a shared bucket): shown,
+ * never offered. Others are named by the user. Consumptions and foods use the two too (`spendCategory`: where a meal
+ * was made; a food's the default of its consumptions).
+ */
 export const FOOD = 'food'
+export const FOOD_OUT = 'food:out'
+export const FOOD_HOME = 'food:home'
+const FOODS = [FOOD, FOOD_OUT, FOOD_HOME]
+/** Whether a category's item is a food. */
+export const isFood = (c) => FOODS.includes(c)
 const CATEGORIES = 'moneyCategories' // config row: the names of those made, synced
 
 /** A category as shown. */
-export const categoryName = (c) => (c === FOOD ? t('Food') : c)
+export const categoryName = (c) => (c === FOOD ? t('Food') : c === FOOD_OUT ? t('Food (outside)') : c === FOOD_HOME ? t('Food (homemade)') : c)
+
+/** A consumption's or food's spend category picker: none, outside, homemade. */
+export const spendCategoryOptions = () => [
+  { value: '', label: t('None') },
+  { value: FOOD_OUT, label: categoryName(FOOD_OUT) },
+  { value: FOOD_HOME, label: categoryName(FOOD_HOME) },
+]
+/** A stored spend category, or undefined (none, or not one of the two). */
+export const spendCategory = (c) => ([FOOD_OUT, FOOD_HOME].includes(c) ? c : undefined)
 
 /** An entry's category: a food bought before there were categories is Food's. */
 export const categoryOf = (e) => e.category ?? (e.product ? FOOD : null)
 
-/** The categories to pick from: Food, those made, those used (in shared buckets too); the last used first. */
+/** The categories to pick from: the two Foods, those made, those used (in shared buckets too); the last used first. */
 export async function loadCategories() {
   const made = (await db.config.get(CATEGORIES))?.value ?? []
   const last = new Map()
@@ -319,20 +338,21 @@ export async function loadCategories() {
     const c = !e.cancels && categoryOf(e)
     if (c && !(last.get(c) >= e.datetime)) last.set(c, e.datetime)
   }
-  const all = [...new Set([FOOD, ...made, ...last.keys()])]
+  const all = [...new Set([FOOD_OUT, FOOD_HOME, ...made, ...last.keys()])].filter((c) => c !== FOOD)
   return all.map((c, i) => ({ c, i, at: last.get(c) ?? '' })).sort((a, b) => b.at.localeCompare(a.at) || a.i - b.i).map((x) => x.c)
 }
 
 /**
- * Makes a category named `name`: {category} (an existing one when it's the same name but for case, Food's in either
- * language included), or {alert}.
+ * Makes a category named `name`: {category} (an existing one when it's the same name but for case, the Foods' in
+ * either language included), or {alert}.
  */
 export async function addCategory(name) {
   const n = name.trim().replace(/\s+/g, ' ')
   if (!n) return { alert: t('Name the category.') }
   const same = (x) => x.toLocaleLowerCase() === n.toLocaleLowerCase()
-  if (same('Food') || same(t('Food'))) return { category: FOOD }
-  const known = (await loadCategories()).find((c) => c !== FOOD && same(c))
+  for (const c of [FOOD_OUT, FOOD_HOME]) if (same(categoryName(c)) || same(c)) return { category: c }
+  if (same('Food') || same(t('Food'))) return { alert: t('Pick {out} or {home}.', { out: categoryName(FOOD_OUT), home: categoryName(FOOD_HOME) }) }
+  const known = (await loadCategories()).find((c) => !isFood(c) && same(c))
   if (known) return { category: known }
   const made = (await db.config.get(CATEGORIES))?.value ?? []
   await db.config.put({ key: CATEGORIES, value: [...made, n] })
@@ -354,6 +374,13 @@ export function boughtText(e) {
   const p = e.product
   const qty = p?.amount ? `${money(p.amount)}${p.unit ? ` ${p.unit}` : ''}` : ''
   return [`${categoryName(c)}${p?.label ? `: ${p.label}` : ''}`, qty].filter(Boolean).join(' · ')
+}
+
+/** "Retacería · 2 m": what an entry went on (its item and quantity), or null; the Spending card's details. */
+export function whatText(e) {
+  const p = e.product
+  const qty = p?.amount ? `${money(p.amount)}${p.unit ? ` ${p.unit}` : ''}` : ''
+  return [p?.label, qty].filter(Boolean).join(' · ') || null
 }
 
 /** "per kg: 20.000 ARS": what something bought cost per unit (a − entry with a quantity). */
@@ -633,7 +660,7 @@ export function periodSpan(period, now = Date.now()) {
 
 /**
  * What the user spent per category between `from` and `to` (ms), in the base currency: {total, rows: [{category
- * (null: none), amount, n}] (the most first), missing: [currencies spent in with no rate]}. As budgets count it: −
+ * (null: none), amount, n, entries: [{entry, amount (counted, in the base currency)}] (newest first)}] (the most first), missing: [currencies spent in with no rate]}. As budgets count it: −
  * entries, the user's share in a bucket of several, not moves, opening balances or cancelled ones.
  */
 export function spendingByCategory(entries, userId, conv, from, to) {
@@ -647,12 +674,14 @@ export function spendingByCategory(entries, userId, conv, from, to) {
     const r = conv.rateOf(e.currency)
     if (r == null) { missing.add(e.currency); continue }
     const c = categoryOf(e)
-    const row = by.get(c) ?? { category: c, amount: 0, n: 0 }
+    const row = by.get(c) ?? { category: c, amount: 0, n: 0, entries: [] }
     row.amount += v * r
     row.n++
+    row.entries.push({ entry: e, amount: v * r })
     by.set(c, row)
     total += v * r
   }
+  for (const row of by.values()) row.entries.sort((a, b) => b.entry.datetime.localeCompare(a.entry.datetime))
   return { total, rows: [...by.values()].sort((a, b) => b.amount - a.amount), missing: [...missing] }
 }
 

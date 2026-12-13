@@ -5,8 +5,9 @@ import { consumptionNutrients, loadContext, resolve } from '../calc'
 import { addDays, dayBounds, prettyDay, toLocalInput, today } from '../time'
 import { amountText, fmt, pmText } from '../nutrients'
 import { DEFAULT_ENTRY_ERROR } from '../errors'
-import { componentUnits, deleteQuestion, detailRows, dropStash, editorState, emptyComponent, initialForm, newConsumption as newConsumptionAt, pickComponent, pickItem, restoredForm, save as saveForm, saveProblem, setComponent, stashForNewFood, stashHere, takeMax, toggleConcoction, unitsOf } from '../consumptionForm'
-import { AttributesEditor, Chevron, DateTimeInput, MadeTag, DeltaInput, EntryErrorButton, Field, enterSaves, ItemPicker, MacroLine, Screen, TrashButton, UnitCombo, go, pressable, replace, useToday } from '../components'
+import { componentUnits, deleteQuestion, detailRows, dropStash, editorState, emptyComponent, initialForm, newConsumption as newConsumptionAt, pickComponent, pickItem, restoredForm, save as saveForm, saveProblem, setBox, setComponent, stashForNewFood, stashHere, takeMax, toggleConcoction, unitsOf } from '../consumptionForm'
+import { AttributesEditor, Chevron, DateTimeInput, MadeTag, DeltaInput, EntryErrorButton, Field, enterSaves, ItemPicker, MacroLine, Screen, Select, TrashButton, UnitCombo, go, pressable, replace, useToday } from '../components'
+import { spendCategoryOptions } from '../money'
 import { t } from '../i18n'
 
 export default function Consumptions({ day: dayParam, add }) {
@@ -115,8 +116,15 @@ export function ConsumptionEditor({ ctx: savedCtx, dayStart, consumption, restor
     go(`/foods/new?for=consumption${text ? `&name=${encodeURIComponent(text)}` : ''}`)
   }
   const { oldBefore, show, rest, maxText, ctx, itemId, unit, ownFood, preview } = st
-  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }))
+  const set = (k) => (v) => setForm((f) => setBox(f, k, v))
   const setC = (i, patch) => setForm((f) => setComponent(f, i, patch))
+  // A box still holding the last consumption's value (pickItem): tapped, it's blanked; reached from the keyboard
+  // (Enter after the food), selected, so typing replaces it and Enter keeps it. In italics meanwhile.
+  const prefill = (k) => (form.prefilled?.[k] ? {
+    className: 'prefilled',
+    onPointerDown: () => setForm((f) => setBox(f, k)),
+    onFocus: (e) => e.target.select(),
+  } : {})
 
   async function save(confirmed = false) {
     const problem = saveProblem(st, confirmed)
@@ -179,20 +187,24 @@ export function ConsumptionEditor({ ctx: savedCtx, dayStart, consumption, restor
         )}
         <div className="row amount-row">
           <Field label={form.concoction ? t('Amount eaten') : t('Amount')}>
-            <input inputMode="decimal" value={form.amount} placeholder={form.concoction ? t('all') : undefined} onChange={(e) => set('amount')(e.target.value)} />
+            <input inputMode="decimal" value={form.amount} placeholder={form.concoction ? t('all') : undefined} onChange={(e) => set('amount')(e.target.value)} {...prefill('amount')} />
           </Field>
           <Field label="± Δ">
-            <DeltaInput value={form.amountDelta} amount={form.amount} unit={unit} onChange={set('amountDelta')} />
+            <DeltaInput value={form.amountDelta} amount={form.amount} unit={unit} onChange={set('amountDelta')} inputProps={prefill('amountDelta')} />
           </Field>
           <Field label={t('Unit')}>
-            <UnitCombo units={unitsOf(st)} value={form.unit} onChange={set('unit')} enterNext />
+            <UnitCombo units={unitsOf(st)} value={form.unit} onChange={set('unit')} enterNext inputProps={prefill('unit')} />
           </Field>
         </div>
         {ownFood && (
           <Field label={t("Entry error, % (how far the food may be from what's eaten; 0 if it's the product on the label)")}>
-            <input inputMode="decimal" value={form.entryError} placeholder={fmt(DEFAULT_ENTRY_ERROR * 100)} onChange={(e) => set('entryError')(e.target.value)} />
+            <input inputMode="decimal" value={form.entryError} placeholder={fmt(DEFAULT_ENTRY_ERROR * 100)} onChange={(e) => set('entryError')(e.target.value)} {...prefill('entryError')} />
           </Field>
         )}
+        {/* Where it was made: the food's own by default (its editor), this meal's to change. */}
+        <Field label={t('Spend category')}>
+          <Select value={form.spendCategory} options={spendCategoryOptions()} onChange={set('spendCategory')} aria-label={t('Spend category')} enterNext />
+        </Field>
         {form.concoction && (
           <Field label={t('Expires after (days)')}>
             <input inputMode="decimal" value={form.expiresAfterDays} placeholder={String(DEFAULT_EXPIRY_DAYS)} onChange={(e) => set('expiresAfterDays')(e.target.value)} />

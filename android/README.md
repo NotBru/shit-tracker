@@ -59,6 +59,9 @@ Ported up to 0.2.24. Since (web):
   warm-up, their first letter still waits for all ~11.6k foods to be made.
 - A note's new picture no longer deleted by a sync's clean-up (db.js `dropUnusedFiles` in one transaction): comes with
   the next build as is (shared JS); until then the phone can still lose a picture saved mid-sync.
+- Food (outside) / Food (homemade) instead of Food in the money sheet (keeping the food across the two), "What" under
+  the category, then Note; Spending's categories tap open their entries; consumption form pre-filled from the food's
+  last consumption (blank when tapped) and a spend category; the food editor's default spend category.
 
 ## Build, install, update
 

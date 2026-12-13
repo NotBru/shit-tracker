@@ -6,6 +6,7 @@ import { addDays, dayBounds, toLocalInput, today } from './time'
 import { NUTRIENTS, amountText, deltaText, emptyNutrients, measure, normalizeNumber } from './nutrients'
 import { DEFAULT_ENTRY_ERROR } from './errors'
 import { t } from './i18n'
+import { spendCategory } from './money'
 
 // --- New concoction from the consumption sheet --------------------------------------------------------------
 // Ticking "New concoction" on a new consumption swaps the food picker for a name and components. Saving adds the
@@ -33,6 +34,10 @@ export function initialForm(consumption) {
     // In %; blank = the default.
     entryError: pctText(Number.isFinite(consumption.entryError) ? consumption.entryError : DEFAULT_ENTRY_ERROR),
     concoction: false, name: '', brand: '', attributes: [], expiresAfterDays: '', components: [emptyComponent()],
+    // Food (outside) or Food (homemade) (money.js), or '' for none.
+    spendCategory: consumption.spendCategory ?? '',
+    // The boxes filled from the food's last consumption (pickItem), until they're typed in or tapped (blanked).
+    prefilled: {},
   }
 }
 
@@ -119,10 +124,36 @@ export function editorState(savedCtx, logs, consumption, form, dayStart) {
   }
 }
 
-/** The form with food `itemId` picked: a unit that fits it, and the entry error it was last logged with. */
-export const pickItem = (st, itemId) => ({
-  ...st.form, itemId, unit: keepUnit(st.ctx, itemId, st.form.unit), entryError: pctText(lastEntryError(st.savedCtx, st.logs, itemId)),
-})
+/**
+ * The form with food `itemId` picked: a unit that fits it, the entry error it was last logged with, and its spend
+ * category; on a new consumption, the amount, ± and unit of the user's last consumption of it too (`prefilled`).
+ */
+export function pickItem(st, itemId) {
+  const last = lastConsumption(st.logs, itemId, st.consumption.userId)
+  const form = {
+    ...st.form, itemId, unit: keepUnit(st.ctx, itemId, st.form.unit), entryError: pctText(lastEntryError(st.savedCtx, st.logs, itemId)),
+    // The food's own spend category, else the one it was last eaten with.
+    spendCategory: spendCategory(st.savedCtx.items.get(itemId)?.spendCategory) ?? spendCategory(last?.spendCategory) ?? '',
+    prefilled: {},
+  }
+  // A new consumption: how much of it was eaten last time, in the same unit (the boxes blank when tapped).
+  if (st.consumption.id || !last) return form
+  Object.assign(form, { amount: amountText(last.amount, last.amountText), amountDelta: deltaText(last.amountDelta, last.amountDeltaAuto), unit: last.unit })
+  form.prefilled = Object.fromEntries(PREFILLED.filter((k) => form[k] !== '').map((k) => [k, true]))
+  return form
+}
+
+const PREFILLED = ['amount', 'amountDelta', 'unit', 'entryError']
+
+/** The user's last consumption of a food, or null. */
+function lastConsumption(logs, itemId, userId) {
+  let last = null
+  for (const l of logs ?? []) if (l.itemId === itemId && l.userId === userId && !(last && last.datetime >= l.datetime)) last = l
+  return last
+}
+
+/** The form with box `key` typed in (`value`), or tapped while it still had the last consumption's value (blanked). */
+export const setBox = (form, key, value = '') => ({ ...form, [key]: value, prefilled: { ...form.prefilled, [key]: false } })
 
 /** Component `i` set to food `id`. */
 export const pickComponent = (st, i, id) => setComponent(st.form, i, {
@@ -173,7 +204,8 @@ export async function save(st) {
   if (form.concoction) {
     const { sum, id, ...rec } = draft
     const log = { datetime: new Date(form.datetime).toISOString(), userId: consumption.userId,
-      amount, amountText: m.text, amountDelta: m.delta, amountDeltaAuto: m.auto, unit: unit.trim() }
+      amount, amountText: m.text, amountDelta: m.delta, amountDeltaAuto: m.auto, unit: unit.trim(),
+      spendCategory: spendCategory(form.spendCategory) }
     await db.transaction('rw', db.items, db.logs, async () => {
       await db.logs.add({ ...log, itemId: await db.items.add(rec) })
     })
@@ -182,7 +214,7 @@ export async function save(st) {
   const rec = {
     datetime: new Date(form.datetime).toISOString(), userId: consumption.userId, itemId: form.itemId,
     amount, amountText: m.text, amountDelta: m.delta, amountDeltaAuto: m.auto, unit: form.unit.trim(),
-    entryError: logError,
+    entryError: logError, spendCategory: spendCategory(form.spendCategory),
   }
   if (consumption.id) await db.logs.update(consumption.id, rec)
   else await db.logs.add(rec)

@@ -191,12 +191,13 @@ export function UnitInput({ value, onChange, placeholder = t('unit') }) {
 }
 
 /** Error of an amount ("± Δ"). Blank = from the digits of `amount` (shown as the placeholder), or `auto` if given. */
-export function DeltaInput({ value, onChange, amount, unit, auto: given }) {
+/** `inputProps`: more for its box (the consumption form's prefilled boxes: Consumptions.jsx `prefill`). */
+export function DeltaInput({ value, onChange, amount, unit, auto: given, inputProps }) {
   const auto = given !== undefined ? given : autoAmountDelta(amount ?? '', unit)
   return (
     <div className="delta">
       <span aria-hidden="true">±</span>
-      <input inputMode="decimal" value={value ?? ''} placeholder={Number.isFinite(auto) ? String(auto) : t('auto')} aria-label="± Δ" onChange={(e) => onChange(e.target.value)} />
+      <input inputMode="decimal" value={value ?? ''} placeholder={Number.isFinite(auto) ? String(auto) : t('auto')} aria-label="± Δ" onChange={(e) => onChange(e.target.value)} {...inputProps} />
     </div>
   )
 }
@@ -226,9 +227,9 @@ export function EntryErrorButton({ value, onChange }) {
 /**
  * Unit for a consumption: free text with autocomplete over the units the food converts to (`units`, own unit
  * first). Disabled until a food is picked. Typing filters the list; ↑/↓/Enter pick, Esc closes. `enterNext`: Enter
- * moves on to the next field.
+ * moves on to the next field. `inputProps`: more for its box.
  */
-export function UnitCombo({ units, value, onChange, enterNext }) {
+export function UnitCombo({ units, value, onChange, enterNext, inputProps }) {
   const [open, setOpen] = useState(false)
   const inputRef = useRef(null)
   const q = (value ?? '').trim().toLowerCase()
@@ -244,7 +245,8 @@ export function UnitCombo({ units, value, onChange, enterNext }) {
   return (
     <div className="picker">
       <input ref={inputRef} value={value ?? ''} placeholder={units[0] ?? t('unit')} autoCapitalize="none" autoComplete="off"
-        onFocus={(e) => { setOpen(true); nav.reset(); e.target.select() }}
+        {...inputProps}
+        onFocus={(e) => { setOpen(true); nav.reset(); e.target.select(); inputProps?.onFocus?.(e) }}
         onBlur={() => setOpen(false)}
         onChange={(e) => { onChange(e.target.value); setOpen(true); nav.reset() }}
         {...nav.inputProps} />

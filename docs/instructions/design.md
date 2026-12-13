@@ -47,7 +47,7 @@ Trackers: exercise, body, food, money.
   sets outside any. First, a Sessions card: rated sessions (with or without sets), effort, duration and load, one value each. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
 - Money: every amount hidden at first, behind an eye: one for all of them (top right), one per bucket (on its card
   and its screen); hidden again when Money is left. Spending first: per category (no category apart), the most
-  first, a bar each with its share, over this month, the last 30 days, this year or all time. Then the runway: until
+  first, a bar each with its share (tapped: its entries, newest first, each its what, else its note), over this month, the last 30 days, this year or all time. Then the runway: until
   when everything in the user's buckets lasts at their spending pace of the last 30 days. Both in one currency (ARS
   by default), every other at a rate: the one set, else the last exchange or move between them (USDC, USDT = USD);
   one without a rate is left out, and named. Then budgets: a limit on money out (spending, not moves) in one
@@ -59,8 +59,8 @@ Trackers: exercise, body, food, money.
   green, below red); + add bucket; archived ones, folded. People you share with; set or change the password. With a password, Money and its screens
   ask for it before showing, every time (after another tracker, the app in the background or reloaded), and so do
   Export and Import; only the screens are blocked, the data is as without it. Bottom right: +/− (money in or
-  out of a bucket, or an opening balance: what it held before, neither income nor spending; out, maybe a category and an item with how much of it: Food built in, its item a food; others
-  made by the user, their item free text, the unit optional, "1 month" of gym) above ⇄ (moving money between buckets, or within one to exchange currencies, maybe changing
+  out of a bucket, or an opening balance: what it held before, neither income nor spending; out, maybe a category and what in it with how much of it: Food (outside) and Food (homemade) built in, their
+  what a food; others made by the user, their what free text, the unit optional, "1 month" of gym; then a note) above ⇄ (moving money between buckets, or within one to exchange currencies, maybe changing
   currency: both amounts, or one and a price, "1 USD = 1200 ARS", either way round).
 - Food:
 - Dashboard first, showing in colorful plain text how much has been eaten in the selected time window. Time windows are changed by swiping left/right on a header for the dashboard, which shows the selected time window. Options: daily, last 7 days, last 30 days. Daily has day arrows and a "Today" button, up to tomorrow. Longer windows show per-day averages. If set up, show whether the target is being reached: a gauge or progress bar per nutrient, tinted below min, within range and above max. The error range is a hatched band, and a target only counts as reached if the whole range is within it. Hovering a bar shows the amount under the cursor. Bars: slim rows; every number is a note at its place on the bar: the value and its range's ends above, the target's min and max below, each lane on one line, the notes a minimum distance apart (never overlapping); without a target, a grey bar on the same scale.
@@ -99,6 +99,8 @@ Clicking on a consumption shows its info (amount, food, energy donut by macro, n
 - Amount, with Δ ("Max" for a concoction's leftover)
 - Unit (text, only editable once the food is set; autocompletes the units available for that food)
 - Entry error (%, from the food's last consumption, else 10%)
+- Picking a food on a new one fills amount, Δ, unit and entry error from the user's last consumption of it (in italics); tapping a filled box blanks it
+- Spend category: none, Food (outside), Food (homemade); the food's default, else its last consumption's
 
 Every consumption should also list the macros and calories: prot., carbs., fat, cals
 
@@ -136,6 +138,7 @@ Fields:
 - Components
 - Made at (optional)
 - Category (for the error model; foods without components)
+- Spend category (default): its consumptions' (Food (outside), Food (homemade))
 - Nutrients
 
 Clicking on any lets you edit them (Edit | Info tabs). Info: a printer button makes a standard nutrition label image (dark; energy by macro, then the
