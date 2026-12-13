@@ -57,6 +57,8 @@ Ported up to 0.2.24. Since (web):
 - Food searches' warm-up (search.js `warmSearch`): CIQUAL's and USDA's foods made in idle time. The faster ranking
   itself comes with the next build (core.js uses search.js); until the native food picker and Foods list start the
   warm-up, their first letter still waits for all ~11.6k foods to be made.
+- A note's new picture no longer deleted by a sync's clean-up (db.js `dropUnusedFiles` in one transaction): comes with
+  the next build as is (shared JS); until then the phone can still lose a picture saved mid-sync.
 
 ## Build, install, update
 

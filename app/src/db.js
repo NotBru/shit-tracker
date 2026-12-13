@@ -791,9 +791,15 @@ export async function expireNotes() {
   await dropUnusedFiles()
 }
 
-/** Pictures on this device that no note uses (deleted, expired, or taken out of one). */
+/**
+ * Pictures on this device that no note uses (deleted, expired, or taken out of one). In one transaction: a note saved
+ * with a new picture between reading the notes and the pictures (a sync's clean-up, every few seconds) had that
+ * picture taken for unused and deleted, the note left naming a picture no device had (2026-12-12).
+ */
 export async function dropUnusedFiles() {
-  const used = new Set((await db.notes.toArray()).flatMap((n) => n.pictures ?? []))
-  const unused = (await db.files.toCollection().primaryKeys()).filter((id) => !used.has(id))
-  if (unused.length) await db.files.bulkDelete(unused)
+  await db.transaction('rw', db.notes, db.files, async () => {
+    const used = new Set((await db.notes.toArray()).flatMap((n) => n.pictures ?? []))
+    const unused = (await db.files.toCollection().primaryKeys()).filter((id) => !used.has(id))
+    if (unused.length) await db.files.bulkDelete(unused)
+  })
 }

@@ -19,3 +19,4 @@
 11. Make everything hidden by default, with an eye to show all, and individual eyes per bucket.
 12. Improve dashboard for guilt in money.
 13. Money tracker's food selector is broken in the Android app. You select something and it gets selected but it doesn't show what you've selected in the dropdown UI
+14. Claude yo, this picture didn't upload fix this shit
