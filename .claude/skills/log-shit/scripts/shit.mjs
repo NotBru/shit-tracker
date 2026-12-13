@@ -575,7 +575,16 @@ function amountFields(v, delta, unit) {
 }
 // --- Money and exercise helpers (app/src/money.js, exercise.js, exerciseDbs.js) -----------------------------------
 
-const FOOD_CATEGORY = 'food' // money.js FOOD
+const FOOD_CATEGORY = 'food' // money.js FOOD: the old one, shown, never offered
+const FOOD_OUT = 'food:out', FOOD_HOME = 'food:home' // money.js FOOD_OUT, FOOD_HOME
+const isFoodCategory = (c) => c === FOOD_CATEGORY || c === FOOD_OUT || c === FOOD_HOME // money.js isFood
+/** A spend category as a batch names it ("food:out", "outside", "Comida (casera)"…): money.js FOOD_OUT or FOOD_HOME, else null. */
+function foodCategoryOf(name) {
+  const f = fold(String(name)).replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (['food:out', 'food out', 'food outside', 'outside', 'comida afuera', 'afuera'].includes(f)) return FOOD_OUT
+  if (['food:home', 'food home', 'food homemade', 'homemade', 'comida casera', 'casera'].includes(f)) return FOOD_HOME
+  return null
+}
 /** money.js memberIds: a bucket's people (more than one: shared). */
 const memberIds = (b) => [...new Set([...(b.owners ?? []), ...(b.shared?.members ?? []).map((m) => m.userId ?? m.key)])]
 /** The label the app's money sheet gives a food bought (db.js itemLabel, in English). */
@@ -748,6 +757,13 @@ async function applyBatch(batch, data) {
       if (f.category) it.category = f.category
       else delete it.category
     }
+    // Its default spend category (foodForm.js spendCategory): "food:out" or "food:home"; null takes it off.
+    if (f.spendCategory !== undefined) {
+      const sc = f.spendCategory === null ? null : foodCategoryOf(f.spendCategory)
+      if (f.spendCategory !== null && !sc) errors.push(`${where}: "spendCategory" is "food:out", "food:home" or null`)
+      if (sc) it.spendCategory = sc
+      else delete it.spendCategory
+    }
     touched.push([it, !f.id, f])
   }
   // After every food is in: a new recipe's amount ("per"), when not given, is its components' sum (the food editor's
@@ -836,6 +852,18 @@ async function applyBatch(batch, data) {
     else if (c.entryError !== undefined) {
       log.entryError = c.entryError
       if (!(c.entryError >= 0 && c.entryError <= 1)) errors.push(`${where}: entryError is a fraction (0.1 = 10%)`)
+    }
+    // Spend category (consumptionForm.js): "food:out" or "food:home", null none; a new one left out takes its food's,
+    // else the last consumption of it's, as the form's pick.
+    if (c.spendCategory !== undefined) {
+      const sc = c.spendCategory === null ? null : foodCategoryOf(c.spendCategory)
+      if (c.spendCategory !== null && !sc) errors.push(`${where}: "spendCategory" is "food:out", "food:home" or null`)
+      if (sc) log.spendCategory = sc
+      else delete log.spendCategory
+    } else if (!c.id && log.itemId) {
+      const own = t.items.find((i) => i.id === log.itemId)?.spendCategory
+      const last = t.logs.filter((l) => l !== log && l.itemId === log.itemId && l.userId === log.userId).sort((a, b) => b.datetime.localeCompare(a.datetime))[0]?.spendCategory
+      if (own ?? last) log.spendCategory = own ?? last
     }
     if (c.group === null) {
       delete log.groupId
@@ -1070,11 +1098,15 @@ async function applyBatch(batch, data) {
   function boughtOf(m, amount, where) {
     if (m.category == null && m.item == null) return { category: null, product: null }
     if (amount > 0) errors.push(`${where}: only money out (−) has a category and an item`)
-    const category = m.category == null || fold(m.category) === 'food' || fold(m.category) === 'alimento' ? FOOD_CATEGORY : String(m.category).trim()
+    // Food is two built-in categories now (money.js FOOD_OUT, FOOD_HOME): plain "food" is the old one, kept on old
+    // entries only, so a batch says which.
+    const plain = m.category == null || ['food', 'alimento', 'comida'].includes(fold(m.category))
+    if (plain) errors.push(`${where}: "category" is "food:out" (eaten outside) or "food:home" (homemade, groceries), or one of the user's`)
+    const category = plain ? FOOD_OUT : foodCategoryOf(m.category) ?? String(m.category).trim()
     const it = m.item ?? {}
     const q = it.amount == null ? null : Number(it.amount)
     if (q != null && !(q > 0)) errors.push(`${where}: the item's "amount" is a number above 0`)
-    if (category === FOOD_CATEGORY) {
+    if (isFoodCategory(category)) {
       const itemId = it.food != null ? itemIdOf(it.food) : null
       if (it.food != null && !itemId) errors.push(`${where}: no food "${it.food}"`)
       const label = itemId ? moneyLabel(itemId, data) : String(it.label ?? '').trim()

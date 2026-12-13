@@ -73,6 +73,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -398,10 +399,11 @@ fun TextBox(
 
 /** components.jsx DeltaInput: "± Δ", blank meaning the error from the digits (the placeholder). */
 @Composable
-fun DeltaBox(value: String, placeholder: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, bg: Color = C.panel, small: Boolean = false) =
-    TextBox(value, onChange, modifier, placeholder = placeholder, decimal = true, leading = "±", bg = bg,
+fun DeltaBox(value: String, placeholder: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, bg: Color = C.panel, small: Boolean = false,
+             onFocus: (Boolean) -> Unit = {}, italic: Boolean = false) =
+    TextBox(value, onChange, modifier, placeholder = placeholder, decimal = true, leading = "±", bg = bg, onFocus = onFocus,
         contentPadding = if (small) PaddingValues(start = 10.dp, end = 8.dp, top = 9.dp, bottom = 9.dp) else PaddingValues(start = 12.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-        textStyle = TextStyle(color = C.text, fontSize = if (small) 14.sp else 16.sp))
+        textStyle = TextStyle(color = C.text, fontSize = if (small) 14.sp else 16.sp, fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal))
 
 /** `.check`: a tick box and its muted label. */
 @Composable
@@ -493,7 +495,8 @@ fun FoodPicker(
  * food is picked.
  */
 @Composable
-fun UnitCombo(units: List<String>?, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, bg: Color = C.panel) {
+fun UnitCombo(units: List<String>?, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, bg: Color = C.panel,
+              onFocus: (Boolean) -> Unit = {}, italic: Boolean = false) {
     if (units == null) return TextBox("", {}, modifier, placeholder = tr("pick a food first"), enabled = false, bg = bg)
     var open by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -502,7 +505,8 @@ fun UnitCombo(units: List<String>?, value: String, onChange: (String) -> Unit, m
     val view = remember { BringIntoViewRequester() }
     LaunchedEffect(open) { if (open) { delay(150); view.bringIntoView() } }
     Column(modifier.bringIntoViewRequester(view)) {
-        TextBox(value, onChange, placeholder = units.firstOrNull() ?: tr("unit"), bg = bg, capitalize = false, onFocus = { open = it },
+        TextBox(value, onChange, placeholder = units.firstOrNull() ?: tr("unit"), bg = bg, capitalize = false, onFocus = { open = it; onFocus(it) },
+            textStyle = TextStyle(color = C.text, fontSize = 16.sp, fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal),
             onDone = { matches.firstOrNull()?.let(onChange); focus.clearFocus() })
         if (open) PickerList(matches.size, tr("No conversion to “{unit}” for this food", "unit" to value)) { i ->
             PickerRow(i == 0, { onChange(matches[i]); focus.clearFocus() }) { Text(matches[i], color = C.text) }

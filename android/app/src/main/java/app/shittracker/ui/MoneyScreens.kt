@@ -156,7 +156,7 @@ fun MoneyHome(view: MoneyHomeView?, core: Core?, go: (String) -> Unit, open: (St
 
 // --- Spending and runway (money.js spendingByCategory, runway; core.js spendingCard, runwayCard) --------------------
 
-/** Money.jsx CategoriesCard: the period's dropdown, the total, a line and bar per category; a currency without a rate, tapping to the rates. */
+/** Money.jsx CategoriesCard: the period's dropdown, the total, a line and bar per category (tapped: its entries); a currency without a rate, tapping to the rates. */
 @Composable
 private fun SpendingCard(v: SpendingView, onPeriod: (String) -> Unit, onRates: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).padding(horizontal = 18.dp, vertical = 14.dp),
@@ -166,9 +166,12 @@ private fun SpendingCard(v: SpendingView, onPeriod: (String) -> Unit, onRates: (
             Box(Modifier.width(170.dp)) { SelectBox(v.periodLabel, v.periods, v.period, onPeriod, searchable = false) }
         }
         Text(amountText(v.total, 22), color = C.muted, fontSize = 15.sp)
-        for (r in v.rows) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        var open by remember { mutableStateOf<String?>(null) } // the category whose entries show
+        for (r in v.rows) Column(Modifier.clickable { open = if (open == r.name) null else r.name }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            val opened = open == r.name
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(buildAnnotatedString {
+                    append(if (opened) "▾ " else "▸ ")
                     append(r.name)
                     withStyle(SpanStyle(color = C.muted, fontSize = 12.sp)) { append(" · ${r.n}") }
                 }, Modifier.weight(1f), color = C.text, fontSize = 15.sp)
@@ -179,6 +182,14 @@ private fun SpendingCard(v: SpendingView, onPeriod: (String) -> Unit, onRates: (
             }
             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(C.bg)) {
                 Box(Modifier.fillMaxWidth(r.bar.toFloat().coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(C.accent))
+            }
+            // Open: what was spent on, entry by entry (its what, else its note, muted).
+            if (opened) Column(Modifier.padding(start = 16.dp, top = 2.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (e in r.entries) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                    Text(e.`when`, color = C.muted, fontSize = 14.sp)
+                    Text(e.what ?: e.note, Modifier.weight(1f), color = if (e.what != null) C.text else C.muted, fontSize = 14.sp)
+                    Text(e.amount, color = C.text, fontSize = 14.sp)
+                }
             }
         }
         v.empty?.let { Muted(it, size = 13.sp) }
@@ -547,11 +558,12 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, entryId: Stri
             }
         }
         Field(tr("Date and time")) { DateTimeBox(f.str("datetime")) { set("datetime" to it) } }
-        Field(tr("Note")) { TextBox(f.str("note"), { set("note" to it) }, placeholder = tr("What for…")) }
         val opening = f.bool("opening")
+        // What it went on first (a category and what in it), then the note.
+        if (!opening && sign < 0) BoughtFields(core, s, f, picked, lastHits, { picked = it }, { lastHits = it }) { p -> set(*p) }
+        Field(tr("Note")) { TextBox(f.str("note"), { set("note" to it) }, placeholder = tr("What for…")) }
         SwitchRow(tr("Opening balance"), tr("what it held before you tracked it: not income or spending"), opening, onChange = { set("opening" to it) })
         if (!opening && sign > 0 && bucket?.several == true) PooledSwitch(f.bool("pooled")) { set("pooled" to it) }
-        if (!opening && sign < 0) BoughtFields(core, s, f, picked, lastHits, { picked = it }, { lastHits = it }) { p -> set(*p) }
         SheetActions(tr("Save"), { save() }, onClose)
     }
     // A food unlinked or changed elsewhere: its name no longer the picked one's.
@@ -565,9 +577,9 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, entryId: Stri
 private const val NEW_CATEGORY = "\u0000new" // the category dropdown's "+ new category…"
 
 /**
- * Money.jsx BoughtFields: what money went out on: a category (None, Food, those made, "+ new category…" to make one)
- * and its item with how much of it: Food's a food (its unit g by default), another's free text with what it had
- * before as suggestions, and a unit that may stay empty ("1 month"). Changing the category clears the item.
+ * Money.jsx BoughtFields: what money went out on: a category (None, Food (outside), Food (homemade), those made,
+ * "+ new category…" to make one) and what in it with how much of it: the Foods' a food (its unit g by default),
+ * another's free text with what it had before as suggestions, and a unit that may stay empty ("1 month"). Changing the category clears the item (but between the two Foods).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -583,21 +595,28 @@ private fun BoughtFields(
     val product = f.obj("product")
     var past by remember(category) { mutableStateOf(CategoryItems()) }
     LaunchedEffect(category) {
-        if (category.isNotEmpty() && category != "food") runCatching { core.get(CategoryItems.serializer(), "moneyCategoryItems", JsonPrimitive(category)) }.onSuccess { past = it }
+        if (category.isNotEmpty() && !isFood(category)) runCatching { core.get(CategoryItems.serializer(), "moneyCategoryItems", JsonPrimitive(category)) }.onSuccess { past = it }
     }
-    val categories = s.categories + made.filter { m -> s.categories.none { it.value == m.value } }
+    // An old entry's Food, until it's changed to one of the two.
+    val old = if (category.isNotEmpty() && s.categories.none { it.value == category } && made.none { it.value == category }) listOf(app.shittracker.SelectOption(category, categoryName(category))) else emptyList()
+    val categories = old + s.categories + made.filter { m -> s.categories.none { it.value == m.value } }
     val options = listOf(app.shittracker.SelectOption("", tr("None"))) + categories + app.shittracker.SelectOption(NEW_CATEGORY, tr("+ new category…"))
-    fun pick(c: String) { if (c == NEW_CATEGORY) naming = "" else { set(arrayOf("category" to c, "product" to null)); setPicked(null) } }
+    // Between the two Foods the food picked stays; another category starts its item afresh.
+    fun pick(c: String) {
+        if (c == NEW_CATEGORY) naming = ""
+        else if (isFood(c) && isFood(category)) set(arrayOf("category" to c))
+        else { set(arrayOf("category" to c, "product" to null)); setPicked(null) }
+    }
     fun make() = scope.launch {
         val r = runCatching { core.get(CategoryReply.serializer(), "moneyCategoryAdd", JsonPrimitive(naming ?: "")) }.getOrElse { CategoryReply(alert = it.message) }
         val c = r.category
         if (r.alert != null || c == null) { ask = Asking(r.alert ?: ""); return@launch }
-        if (categories.none { it.value == c }) made = made + app.shittracker.SelectOption(c, if (c == "food") tr("Food") else c)
+        if (categories.none { it.value == c }) made = made + app.shittracker.SelectOption(c, categoryName(c))
         naming = null
         set(arrayOf("category" to c, "product" to null))
     }
     fun setProduct(vararg p: Pair<String, String>) {
-        val base = product ?: js("itemId" to null, "label" to "", "amount" to "", "unit" to if (category == "food") "g" else "")
+        val base = product ?: js("itemId" to null, "label" to "", "amount" to "", "unit" to if (isFood(category)) "g" else "")
         set(arrayOf("product" to p.fold(base) { o, (k, v) -> o.with(k, v) }))
     }
     Field(tr("Category")) {
@@ -613,8 +632,8 @@ private fun BoughtFields(
         ask?.Show { ask = null }
         return
     }
-    Field(if (category == "food") tr("Food bought (optional)") else tr("Item (optional)")) {
-        if (category == "food") FoodPicker(picked, { q ->
+    Field(tr("What")) {
+        if (isFood(category)) FoodPicker(picked, { q ->
             core.get(ListSerializer(FoodLabel.serializer()), "foodSearch", JsonPrimitive(q), js()).also(setHits)
         }, { id ->
             val hit = lastHits.firstOrNull { it.id == id }
@@ -628,19 +647,23 @@ private fun BoughtFields(
                 for (h in hints) Chip(h) { setProduct("label" to h) }
             }
         }
-        val shown = if (category == "food") product?.str("itemId")?.isNotEmpty() == true else true
+        val shown = if (isFood(category)) product?.str("itemId")?.isNotEmpty() == true else true
         if (shown) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextBox(product?.str("amount") ?: "", { setProduct("amount" to it) }, Modifier.weight(1f), placeholder = tr("quantity"), decimal = true)
-            TextBox(product?.str("unit") ?: if (category == "food") "g" else "", { setProduct("unit" to it) }, Modifier.width(120.dp), placeholder = tr("unit"), capitalize = false)
-            if (category == "food") PillButton(tr("Unlink"), { set(arrayOf("product" to null)); setPicked(null) }, bg = C.panel, fg = C.text, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp))
+            TextBox(product?.str("unit") ?: if (isFood(category)) "g" else "", { setProduct("unit" to it) }, Modifier.width(120.dp), placeholder = tr("unit"), capitalize = false)
+            if (isFood(category)) PillButton(tr("Unlink"), { set(arrayOf("product" to null)); setPicked(null) }, bg = C.panel, fg = C.text, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp))
         }
-        if (category != "food" && past.units.isNotEmpty() && (product?.str("unit") ?: "").isEmpty())
+        if (!isFood(category) && past.units.isNotEmpty() && (product?.str("unit") ?: "").isEmpty())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (u in past.units.take(6)) Chip(u) { setProduct("unit" to u) }
             }
     }
     ask?.Show { ask = null }
 }
+
+/** money.js isFood, categoryName: the built-in categories whose what is a food (the old Food, outside, homemade). */
+private fun isFood(c: String) = c == "food" || c == "food:out" || c == "food:home"
+private fun categoryName(c: String) = when (c) { "food" -> tr("Food"); "food:out" -> tr("Food (outside)"); "food:home" -> tr("Food (homemade)"); else -> c }
 
 /** A past item or unit to tap (the web's datalist suggestions). */
 @Composable

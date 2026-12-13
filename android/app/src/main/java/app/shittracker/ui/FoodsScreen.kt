@@ -351,6 +351,11 @@ fun FoodScreen(core: Core, id: String, route: String, info: Boolean, nutrient: S
                 }
                 Field(tr("Category (how much its values vary)")) { SelectBox(v.category, options, f.str("category"), { set("category", it) }) }
             }
+            // Where it's usually made: its consumptions start with it (changed there per meal).
+            if (v.spendOptions.isNotEmpty()) Field(tr("Spend category (default)")) {
+                val sc = f.str("spendCategory")
+                SelectBox(v.spendOptions.firstOrNull { it.value == sc }?.label ?: "", v.spendOptions, sc, { set("spendCategory", it) }, searchable = false)
+            }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (v.canDelete) PillButton(tr("Delete"), {

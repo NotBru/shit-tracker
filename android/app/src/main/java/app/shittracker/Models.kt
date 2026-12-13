@@ -215,6 +215,7 @@ data class ConsumptionEditorView(
     val ownFood: Boolean,
     val entryErrorPlaceholder: String,
     val expiryPlaceholder: String,
+    val spendOptions: List<SelectOption> = emptyList(),
     val max: String? = null,
     val preview: MacroLine? = null,
     val details: List<DetailRow>? = null,
@@ -360,6 +361,7 @@ data class FoodEditorView(
     val nutrients: List<NutrientField> = emptyList(),
     val adder: List<NutrientOption> = emptyList(),
     val category: String = "",
+    val spendOptions: List<SelectOption> = emptyList(),
     val sameId: List<String>? = null,
     val canDelete: Boolean = false,
     val search: JsonObject = JsonObject(emptyMap()),
@@ -828,7 +830,9 @@ data class SpendingView(
 )
 
 /** A category's line: its name, how many entries, the amount, its share of the total, its bar (0–1 of the biggest). */
-@Serializable data class SpendRow(val name: String, val n: Int = 0, val amount: String, val share: String, val bar: Double = 0.0)
+@Serializable data class SpendRow(val name: String, val n: Int = 0, val amount: String, val share: String, val bar: Double = 0.0, val entries: List<SpendEntry> = emptyList())
+/** One entry of a category's: when ("12-12 15:11"), its what (null: none, the note shows), the amount counted. */
+@Serializable data class SpendEntry(val id: String, val `when`: String, val what: String? = null, val note: String = "", val amount: String)
 
 /** Money.jsx RunwayCard: until when the money lasts ("until …", "n days"; `none`: no spending yet), the sums behind it. */
 @Serializable

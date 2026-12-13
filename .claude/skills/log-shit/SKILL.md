@@ -78,11 +78,13 @@ pictures): when the user says there is one, run `notes` again.
 Notes and dumps carry prices too ("24k ARS for the burger", a receipt's photo, "3800 ARS efectivo"). Each purchase is a
 `money` entry, out (−) of a bucket (`money` lists them), with a category and an item:
 
-- **Food bought**: category `food`, its item the food (`own:`, `ciqual:`, `fdc:` or a new food's `ref`) with the quantity
+- **Food bought**: category `food:out` (eaten or made outside: a restaurant, café, bakery, a meal out) or `food:home`
+  (groceries, for cooking or eating at home), its item the food (`own:`, `ciqual:`, `fdc:` or a new food's `ref`) with the quantity
   bought (`1 u`, `500 g`). Something bought and not eaten (a 500 g bag of dry beans) is only money, not a consumption.
   A meal out is its food (a restaurant dish: the recipe made for it), 1 u; what came with it goes in the `note`
   ("con papas").
-- **Anything else**: a category the user made (`money` lists them) or a new name, its item free text.
+- **Anything else**: a category the user made (`money` lists them) or a new name, its item free text: **what** was
+  bought ("Retacería", "Hilo, soga, velcro"), which Spending's details show; the `note` is only for anything more.
 - **Ask for every purchase without a price**, and for the bucket when nothing says it ("efectivo" = the cash bucket,
   "Pagado con MercadoPago" = MercadoPago; a receipt says how it was paid). Its time is the note's or the receipt's.
 - One receipt is one entry per line item, each with its own price.
@@ -285,6 +287,8 @@ Rules:
 - `unit`: grams by default. Reference foods take mass units (`g`, `kg`, `oz`), CIQUAL drinks `ml` too, USDA foods
   their household units as listed (`can or bottle (12 fl oz)`: the unit without the leading amount); own foods their
   own unit and units. Convert anything else to grams yourself (and widen `delta` for it).
+- `spendCategory`: on a consumption, `"food:out"` (eaten outside) or `"food:home"` (homemade), `null` none; left out on a
+  new one, its food's default, else the last consumption of it's (the app's form). On a food, its default (`null` off).
 - `group`: optional, the dish's name; the consumptions with the same group are one dish (a group of that name the
   user has within 12 h is joined). `"group": null` on a change takes it out of its group.
 - New foods: `nutrients` keys are the app's (`energy` in kcal, `proteins`, `fat`, `carbohydrates`, `saturatedFat`,
@@ -309,7 +313,7 @@ Rules:
   `id: "body:…"` changes the values it gives (`null` removes one).
   Other measurements: `"extra": [{ "label": "Neck", "unit": "cm", "value": "38.5" }]` (replaces the entry's list).
 - `money`: entries added to a bucket: `{ "at", "bucket": "<name or bucket:id>", "amount": -24000, "currency": "ARS",
-  "note", "category": "food" | "<name>", "item": { "food": "own:…", "amount": 1, "unit": "u" } | { "label", "amount", "unit" } }`.
+  "note", "category": "food:out" | "food:home" | "<name>", "item": { "food": "own:…", "amount": 1, "unit": "u" } | { "label", "amount", "unit" } }`.
   `amount` is signed (− out, + in); only − takes a category and item (Food's quantity defaults to grams). The bucket
   must hold the currency. An entry repeating one already there is skipped. `"opening": true`: an opening balance (no
   category). `{ "id": "money:…", … }` changes a + or − of an unshared bucket: the fields given (`at`, `bucket`,

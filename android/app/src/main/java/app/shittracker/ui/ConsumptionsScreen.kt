@@ -47,6 +47,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.TextStyle
 
 // Consumptions, native: a port of app/src/screens/Consumptions.jsx. The list and the editor's numbers come from the
 // web app (native/core.js consumptions, consumptionEditor; the editor's logic is app/src/consumptionForm.js).
@@ -141,7 +144,15 @@ fun ConsumptionEditorSheet(core: Core, route: String, open: JsonObject, onClose:
     if (r == null || f == null) return
     val v = r.view
     val args = { js("consumption" to r.consumption, "form" to f) }
-    fun set(key: String, value: Any?) { form = f.with(key, value) }
+    // Boxes still holding the food's last consumption (consumptionForm.js pickItem): in italics; typed in, they're
+    // the user's; tapped (focused), blanked.
+    val prefilled = f["prefilled"] as? JsonObject
+    fun pre(key: String) = (prefilled?.get(key) as? JsonPrimitive)?.booleanOrNull == true
+    fun set(key: String, value: Any?) {
+        form = f.with(key, value).let { if (pre(key)) it.with("prefilled", JsonObject(prefilled!! + (key to JsonPrimitive(false)))) else it }
+    }
+    val blank = { key: String -> { focused: Boolean -> if (focused && pre(key)) set(key, "") } }
+    fun style(key: String) = TextStyle(color = C.text, fontSize = 16.sp, fontStyle = if (pre(key)) FontStyle.Italic else FontStyle.Normal)
     fun event(name: String, arg: Any? = null) = scope.launch {
         runCatching { core.get(ser, "consumptionEditor", js("consumption" to r.consumption, "form" to f, "event" to listOf(name, arg))) }
             .onSuccess { reply = it; form = it.form }
@@ -187,12 +198,20 @@ fun ConsumptionEditorSheet(core: Core, route: String, open: JsonObject, onClose:
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-            Field(v.amountLabel, Modifier.weight(1f)) { TextBox(f.str("amount"), { set("amount", it) }, placeholder = v.amountPlaceholder, decimal = true) }
-            Field("± Δ", Modifier.weight(1f)) { DeltaBox(f.str("amountDelta"), v.deltaPlaceholder, { set("amountDelta", it) }) }
-            Field(tr("Unit"), Modifier.weight(1f)) { UnitCombo(v.units, f.str("unit"), { set("unit", it) }) }
+            Field(v.amountLabel, Modifier.weight(1f)) {
+                TextBox(f.str("amount"), { set("amount", it) }, placeholder = v.amountPlaceholder, decimal = true, onFocus = blank("amount"), textStyle = style("amount"))
+            }
+            Field("± Δ", Modifier.weight(1f)) { DeltaBox(f.str("amountDelta"), v.deltaPlaceholder, { set("amountDelta", it) }, onFocus = blank("amountDelta"), italic = pre("amountDelta")) }
+            Field(tr("Unit"), Modifier.weight(1f)) { UnitCombo(v.units, f.str("unit"), { set("unit", it) }, onFocus = blank("unit"), italic = pre("unit")) }
         }
         if (v.ownFood) Field(tr("Entry error, % (how far the food may be from what's eaten; 0 if it's the product on the label)")) {
-            TextBox(f.str("entryError"), { set("entryError", it) }, placeholder = v.entryErrorPlaceholder, decimal = true, onDone = { save() })
+            TextBox(f.str("entryError"), { set("entryError", it) }, placeholder = v.entryErrorPlaceholder, decimal = true, onDone = { save() },
+                onFocus = blank("entryError"), textStyle = style("entryError"))
+        }
+        // Where it was made: the food's own by default (its editor), this meal's to change.
+        if (v.spendOptions.isNotEmpty()) Field(tr("Spend category")) {
+            val sc = f.str("spendCategory")
+            SelectBox(v.spendOptions.firstOrNull { it.value == sc }?.label ?: "", v.spendOptions, sc, { set("spendCategory", it) }, searchable = false)
         }
         if (concoction) Field(tr("Expires after (days)")) {
             TextBox(f.str("expiresAfterDays"), { set("expiresAfterDays", it) }, placeholder = v.expiryPlaceholder, decimal = true)

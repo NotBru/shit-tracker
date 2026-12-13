@@ -20,3 +20,10 @@
 12. Improve dashboard for guilt in money.
 13. Money tracker's food selector is broken in the Android app. You select something and it gets selected but it doesn't show what you've selected in the dropdown UI
 14. Claude yo, this picture didn't upload fix this shit
+15. Food entries should pre-fill to the last entered values. Clicking a field from that state should blank the field.
+16. Add default spending categories for food:
+  - Food (outside)
+  - Food (homemade)
+  Check if we can actually assign one to each food entry.
+17. For every category, I want a “what” value just like the food category has a bound food that represents “what” has been eaten, in order to later on track what has been eaten.
+18. Ensure clicking on an spending category shows the details of what has been spent specifically

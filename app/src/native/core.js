@@ -10,7 +10,7 @@ import { energySplit } from '../energy'
 import { nutrientRows } from '../screens/FoodInfo'
 import { baseAmount, concoctionsLeft, consumptionNutrients, kcalPer100, loadContext, nutrientsFor, resolve, span, targetBar, unitFactorSpan, unitsFor, usedUp } from '../calc'
 import { DEFAULT_ENTRY_ERROR, categoryName } from '../errors'
-import { foodListMatches, foodMatches } from '../search'
+import { foodListMatches, foodMatches, warmSearch } from '../search'
 import * as cf from '../consumptionForm'
 import { deleteNote as dropNote, leftText, saveNote as putNote, shrink } from '../notes'
 import Dexie from 'dexie'
@@ -252,6 +252,7 @@ export async function foodSearch(query, opts = {}) {
     const atIso = Number.isNaN(at.getTime()) ? new Date().toISOString() : at.toISOString()
     show = (it) => !it.madeAt || (expiresAt(it) > atIso && !usedUp(left.get(it.id)))
   }
+  warmSearch(ctx)
   return foodMatches(ctx, query, { exclude: opts.exclude ?? undefined, oldBefore: opts.oldBefore, show })
     .map(([it]) => ({ ...foodLabel(it), per100: config.searchKcal ? kcalPer100(ctx, it.id) : null }))
 }
@@ -307,6 +308,8 @@ async function editorFor(args) {
   }
   form ??= cf.initialForm(consumption)
   const [ctx, logs] = await Promise.all([ctxNow(), logsNow()])
+  // The food picker's first letter shouldn't wait for the reference foods to be made (search.js).
+  warmSearch(ctx)
   let st = cf.editorState(ctx, logs, consumption, form, config.dayStart)
   if (args.event) {
     const [name, arg] = args.event
@@ -345,6 +348,9 @@ export async function consumptionEditor(args) {
       ownFood: st.ownFood,
       entryErrorPlaceholder: fmt(DEFAULT_ENTRY_ERROR * 100),
       expiryPlaceholder: String(DEFAULT_EXPIRY_DAYS),
+      // Food (outside) / Food (homemade); the form's `spendCategory`, and `prefilled`: the boxes filled from the food's
+      // last consumption (blanked when tapped).
+      spendOptions: mo.spendCategoryOptions(),
       max: st.maxText ? t('Max: {amount} {unit} left', { amount: st.maxText, unit: st.rest.unit }) : null,
       preview: st.preview ? macroLine(st.preview.nutrients, st.preview.ok, true) : null,
       details: detail,
@@ -577,6 +583,8 @@ export const deleteNote = async (note) => dropNote(note)
 /** screens/Foods.jsx FoodList, for what's typed in its search box. */
 export async function foods(query = '') {
   const ctx = await loadContext()
+  // The reference foods made in idle time, before a search needs them (search.js).
+  warmSearch(ctx)
   const conflicts = conflictingFoods(ctx.list)
   return {
     rows: foodListMatches(ctx, query).map(([r, label]) => {
@@ -672,6 +680,8 @@ export async function foodEditor(args) {
       })),
       adder: hidden.map((n) => ({ key: n.key, label: n.label, unit: n.unit })),
       category: ff.CATEGORY_OPTIONS.find((o) => o.value === form.category)?.label ?? t('Unknown'),
+      // Its consumptions' default spend category (the form's `spendCategory`).
+      spendOptions: mo.spendCategoryOptions(),
       sameId: initial ? ff.sameIdAs(ctx, initial) : null,
       canDelete: !!initial,
       search: { oldBefore: st.oldBefore, at: form.isMade ? form.madeAt : null, skipItem: initial?.id ?? null, exclude: initial?.id ?? null },
@@ -1636,6 +1646,11 @@ function spendingCard(entries, userId, conv) {
     rows: s.rows.map((r) => ({
       name: r.category ? mo.categoryName(r.category) : t('No category'), n: r.n,
       amount: shown ? mo.money(Math.round(r.amount)) : HIDDEN, share: `${Math.round((r.amount / (s.total || 1)) * 100)}%`, bar: r.amount / top,
+      // Tapped open: its entries, newest first, each its what, else its note (`what` null).
+      entries: r.entries.map(({ entry: e, amount }) => ({
+        id: e.id, when: toLocalInput(new Date(e.datetime)).slice(5).replace('T', ' '), what: mo.whatText(e), note: e.note || '—',
+        amount: shown ? mo.money(Math.round(amount)) : HIDDEN,
+      })),
     })),
     empty: s.rows.length ? null : t('Nothing spent in this period.'), missing: missingText(s.missing),
   }
