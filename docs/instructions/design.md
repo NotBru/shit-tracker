@@ -42,7 +42,9 @@ Trackers: exercise, body, food, money.
   clear them), each opening its list to their left (one per row) or doing its one thing.
 - Body: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body screen.
 - Exercise: every exercise done in the last 30 days, most recently done first: its last two sessions compared, each
-  attribute's (fields, effort, formulas) average and max, no errors (one session: against itself); its trend, folded
+  attribute's (fields, effort, formulas) average and std, no errors (one session: against itself); then the best set
+  by each field and formula: the max of the vector (it, the other fields by how much they move, std / mean, effort
+  last; a higher RIR, a lower RPE), ↑ ↓ = between the two; its trend, folded
   at first: an attribute's average and max per session, the span on a slider. A session: one of the user's, or a day's
   sets outside any. First, a Sessions card: rated sessions (with or without sets), effort, duration and load, one value each. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
 - Money: every amount hidden at first, behind an eye: one for all of them (top right), one per bucket (on its card

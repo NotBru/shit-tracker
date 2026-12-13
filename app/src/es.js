@@ -474,6 +474,8 @@ export default {
   'min': 'mín',
   'max': 'máx',
   'average': 'promedio',
+  'std': 'desvío',
+  'Best set by': 'Mejor serie por',
   'Trend': 'Tendencia',
   'Attribute': 'Atributo',
   'No exercise in the last 30 days.': 'Ningún ejercicio en los últimos 30 días.',

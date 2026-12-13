@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-13 | [Exercise dashboard: best sets by vector, average and std](2026-12-13-exercise-best-sets.md) | accepted |
 | 2026-12-13 | [Android 0.2.25: spend categories, pre-filled consumptions, spending details](2026-12-13-android-0.2.25.md) | accepted |
 | 2026-12-13 | [Food (outside) / Food (homemade), consumptions pre-filled, a "what", spending details](2026-12-13-food-spend-categories.md) | accepted |
 | 2026-12-13 | [A note's new picture deleted by a sync's clean-up](2026-12-13-note-picture-lost.md) | accepted |

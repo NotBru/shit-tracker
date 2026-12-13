@@ -56,6 +56,8 @@ Ported up to 0.2.25. Since (web):
 
 - CIQUAL/USDA foods' default spend category (external.js, consumptionForm.js): comes with the next build as is
   (shared JS).
+- Exercise dashboard: average and std (no max) in the comparison; "Best set by" each field and formula, a vector's
+  max (exerciseDash.js `vectorsOf`, `bestSets`, `compareVectors`), the previous above the last, ↑ ↓ =.
 
 ## Build, install, update
 

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getConfig, getCurrentUser } from '../db'
-import { loadExerciseDash } from '../exerciseDash'
+import { compareVectors, loadExerciseDash } from '../exerciseDash'
+import { EFFORTS } from '../exercise'
 import { SLIDER_STOPS, stopDays, ticks } from '../graphs'
 import { fmt } from '../nutrients'
 import { prettyDay, today, toLocalInput } from '../time'
@@ -9,8 +10,8 @@ import { Chevron } from '../components'
 import { t } from '../i18n'
 
 // The exercise tracker's dashboard (exerciseDash.js): a card per exercise done in the last 30 days, the most recently
-// done first: its last session against the one before by each attribute's average and max, and its trend (folded at
-// first): one attribute's average and max per session, over a span picked on a slider (Time graphs' stops). The
+// done first: its last session against the one before by each attribute's average and std, and by its best sets (a
+// vector's max, per field and formula), and its trend (folded at first): one attribute's average and max per session, over a span picked on a slider (Time graphs' stops). The
 // sessions' card (`single`) has one value a session: no average and max, one line.
 
 export const DEFAULT_STOP = SLIDER_STOPS.findIndex((s) => s.months === 3)
@@ -37,14 +38,14 @@ function ExerciseCard({ e, dayStart }) {
   const [open, setOpen] = useState(false)
   const { last, prev, attributes } = e
   const rows = attributes.filter((a) => last.stats[a.key] || prev.stats[a.key])
-  const cols = e.single ? ['avg'] : ['avg', 'max']
+  const cols = e.single ? ['avg'] : ['avg', 'std']
   return (
     <section className="ex-card">
       <h3>{e.label}</h3>
       <p className="muted small ex-when">{prev === last ? when(last) : `${when(prev)} → ${when(last)}`}</p>
       {rows.length > 0 && (
         <table className="ex-compare">
-          <thead><tr><th />{e.single ? <th>{t('value')}</th> : <><th>{t('average')}</th><th>{t('max')}</th></>}</tr></thead>
+          <thead><tr><th />{e.single ? <th>{t('value')}</th> : <><th>{t('average')}</th><th>{t('std')}</th></>}</tr></thead>
           <tbody>
             {rows.map((a) => (
               <tr key={a.key}>
@@ -63,11 +64,53 @@ function ExerciseCard({ e, dayStart }) {
           </tbody>
         </table>
       )}
+      {!e.single && <BestSets e={e} />}
       <button className={`ex-trend-toggle${open ? ' open' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
         <Chevron dir="right" /> {t('Trend')}
       </button>
       {open && <Trend e={e} dayStart={dayStart} />}
     </section>
+  )
+}
+
+/**
+ * Per field and formula, each session's max set by its vector (exerciseDash.js vectorsOf): that attribute first, then
+ * the fields that move most, effort last; previous above, last below, ↑ ↓ = by the same order.
+ */
+function BestSets({ e }) {
+  const { last, prev, vectors, exercise } = e
+  const shown = vectors.filter((v) => last.best[v.key] || prev.best[v.key])
+  if (!shown.length) return null
+  const label = (k) => k === 'effort' ? EFFORTS[exercise.effort] : (exercise.fields.find((f) => f.key === k) ?? exercise.formulas.find((f) => f.key === k))
+  const part = (k, values) => {
+    const v = values?.[k]
+    if (!Number.isFinite(v?.value)) return null
+    const a = label(k)
+    if (k === 'effort') return `${a} ${fmt(v.value, 2)}`
+    return `${fmt(v.value, 2)} ${a.unit || a.name}`.trim()
+  }
+  // The head always shows ("–" when that set has none: no set had it); the rest only when there.
+  const vector = (keys, values) => keys.map((k, i) => {
+    const text = part(k, values) ?? (i ? null : '–')
+    return text && <span key={k} className={i ? '' : 'ex-head'}>{text}</span>
+  }).filter(Boolean)
+  return (
+    <div className="ex-best">
+      <p className="muted small">{t('Best set by')}</p>
+      {shown.map(({ key, keys }) => {
+        const a = label(key)
+        const c = compareVectors(last.best[key], prev.best[key], keys, exercise.effort, true)
+        return (
+          <div key={key} className="ex-best-row">
+            <span className="ex-best-label">{a.name}</span>
+            <span className="ex-best-sets">
+              {prev !== last && <span className="ex-vec muted">{vector(keys, prev.best[key])}</span>}
+              <span className="ex-vec">{vector(keys, last.best[key])}{prev !== last && <small className={`ex-cmp ex-cmp-${c > 0 ? 'up' : c < 0 ? 'down' : 'same'}`}>{c > 0 ? '↑' : c < 0 ? '↓' : '='}</small>}</span>
+            </span>
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
