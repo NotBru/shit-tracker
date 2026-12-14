@@ -61,7 +61,7 @@ Trackers: exercise, body, food, money.
   green, below red); + add bucket; archived ones, folded. People you share with; set or change the password. With a password, Money and its screens
   ask for it before showing, every time (after another tracker, the app in the background or reloaded), and so do
   Export and Import; only the screens are blocked, the data is as without it. Bottom right: +/− (money in or
-  out of a bucket, or an opening balance: what it held before, neither income nor spending; in (one person's bucket), maybe the category it pays back, counted off its spending; out, maybe a category and what in it with how much of it: Food (outside) and Food (homemade) built in, their
+  out of a bucket, or an opening balance: what it held before, neither income nor spending; in (one person's bucket), maybe the category it pays back, counted off its spending; out, maybe a category and what in it with how much of it: Food (outside) and Food (homemade) built in, and any made named "Food (…)" (Food (luxuroid)), their
   what a food (concoctions listed last); others made by the user, their what free text, the unit optional, "1 month" of gym; then a note) above ⇄ (moving money between buckets, or within one to exchange currencies, maybe changing
   currency: both amounts, or one and a price, "1 USD = 1200 ARS", either way round).
 - Food:
@@ -102,7 +102,7 @@ Clicking on a consumption shows its info (amount, food, energy donut by macro, n
 - Unit (text, only editable once the food is set; autocompletes the units available for that food)
 - Entry error (%, from the food's last consumption, else 10%)
 - Picking a food on a new one fills amount, Δ, unit and entry error from the user's last consumption of it (in italics); tapping a filled box blanks it
-- Spend category: none, Food (outside), Food (homemade); an own food's default, else its last consumption's, else
+- Spend category: none, Food (outside), Food (homemade), the Foods made; an own food's default, else its last consumption's, else
   a CIQUAL/USDA food's (homemade; none for dishes, sandwiches, pizzas, savoury and bakery pastries, cakes, ice cream)
 
 Every consumption should also list the macros and calories: prot., carbs., fat, cals
@@ -141,7 +141,7 @@ Fields:
 - Components
 - Made at (optional)
 - Category (for the error model; foods without components)
-- Spend category (default): its consumptions' (Food (outside), Food (homemade))
+- Spend category (default): its consumptions' (Food (outside), Food (homemade), the Foods made)
 - Nutrients
 
 Clicking on any lets you edit them (Edit | Info tabs). Info: a printer button makes a standard nutrition label image (dark; energy by macro, then the

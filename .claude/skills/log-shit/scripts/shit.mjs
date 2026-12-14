@@ -577,13 +577,17 @@ function amountFields(v, delta, unit) {
 
 const FOOD_CATEGORY = 'food' // money.js FOOD: the old one, shown, never offered
 const FOOD_OUT = 'food:out', FOOD_HOME = 'food:home' // money.js FOOD_OUT, FOOD_HOME
-const isFoodCategory = (c) => c === FOOD_CATEGORY || c === FOOD_OUT || c === FOOD_HOME // money.js isFood
-/** A spend category as a batch names it ("food:out", "outside", "Comida (casera)"…): money.js FOOD_OUT or FOOD_HOME, else null. */
+const isFoodCategory = (c) => c === FOOD_CATEGORY || String(c).startsWith(`${FOOD_CATEGORY}:`) // money.js isFood
+/**
+ * A spend category as a batch names it ("food:out", "outside", "Comida (casera)", "Food (luxuroid)", "food:luxuroid"…):
+ * money.js FOOD_OUT, FOOD_HOME or another Food (`food:<kind>`, money.js addCategory), else null.
+ */
 function foodCategoryOf(name) {
   const f = fold(String(name)).replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()
   if (['food:out', 'food out', 'food outside', 'outside', 'comida afuera', 'afuera'].includes(f)) return FOOD_OUT
   if (['food:home', 'food home', 'food homemade', 'homemade', 'comida casera', 'casera'].includes(f)) return FOOD_HOME
-  return null
+  const kind = String(name).trim().match(/^(?:food|comida)\s*(?::|\()\s*([^()]+?)\s*\)?$/i)?.[1]
+  return kind ? `${FOOD_CATEGORY}:${kind}` : null
 }
 /** money.js memberIds: a bucket's people (more than one: shared). */
 const memberIds = (b) => [...new Set([...(b.owners ?? []), ...(b.shared?.members ?? []).map((m) => m.userId ?? m.key)])]
@@ -760,7 +764,7 @@ async function applyBatch(batch, data) {
     // Its default spend category (foodForm.js spendCategory): "food:out" or "food:home"; null takes it off.
     if (f.spendCategory !== undefined) {
       const sc = f.spendCategory === null ? null : foodCategoryOf(f.spendCategory)
-      if (f.spendCategory !== null && !sc) errors.push(`${where}: "spendCategory" is "food:out", "food:home" or null`)
+      if (f.spendCategory !== null && !sc) errors.push(`${where}: "spendCategory" is "food:out", "food:home", another Food ("food:luxuroid") or null`)
       if (sc) it.spendCategory = sc
       else delete it.spendCategory
     }
@@ -857,7 +861,7 @@ async function applyBatch(batch, data) {
     // else the last consumption of it's, else a reference food's, as the form's pick.
     if (c.spendCategory !== undefined) {
       const sc = c.spendCategory === null ? null : foodCategoryOf(c.spendCategory)
-      if (c.spendCategory !== null && !sc) errors.push(`${where}: "spendCategory" is "food:out", "food:home" or null`)
+      if (c.spendCategory !== null && !sc) errors.push(`${where}: "spendCategory" is "food:out", "food:home", another Food ("food:luxuroid") or null`)
       if (sc) log.spendCategory = sc
       else delete log.spendCategory
     } else if (!c.id && log.itemId) {
@@ -1153,6 +1157,9 @@ async function applyBatch(batch, data) {
       delete row.category
       row.product = null
       if (m.category !== null) Object.assign(row, Object.fromEntries(Object.entries(boughtOf(m, row.amount, where)).filter(([k, v]) => k === 'product' || v)))
+      // Between two Foods the food stays, as the app's sheet keeps it, unless the batch gives another.
+      const was = e.category ?? (e.product ? FOOD_CATEGORY : null)
+      if (!('item' in m) && row.category && isFoodCategory(row.category) && was && isFoodCategory(was)) row.product = e.product
     }
     if (row.opening) { delete row.category; row.product = null; delete row.among }
     if (row.amount > 0) delete row.among
@@ -1177,6 +1184,20 @@ async function applyBatch(batch, data) {
     if (u && datetime && b && Number.isFinite(amount)) {
       addMoney({ id: makeId(), bucketId: b.id, datetime, currency, amount, note: String(m.note ?? '').trim(),
         by: u.id, ...(category && { category }), product, ...(opening && { opening }) }, where)
+    }
+  }
+  // A Food made by a batch ("food:luxuroid") is kept with the categories made (config row moneyCategories, money.js
+  // addCategory), so the app's pickers offer it.
+  {
+    const used = new Set([...t.money.map((e) => e.category), ...t.logs.map((l) => l.spendCategory), ...t.items.map((i) => i.spendCategory)]
+      .filter((c) => c && isFoodCategory(c) && ![FOOD_CATEGORY, FOOD_OUT, FOOD_HOME].includes(c)))
+    let row = t.config.find((r) => r.key === 'moneyCategories')
+    const made = row?.value ?? []
+    const add = [...used].filter((c) => !made.some((x) => x.toLowerCase() === c.toLowerCase()))
+    if (add.length) {
+      if (!row) t.config.push((row = { key: 'moneyCategories', value: [] }))
+      row.value = [...made, ...add]
+      lines.push(`categories made: ${add.join(', ')}`)
     }
   }
   // Moves (`moves`): out of one bucket, into another or the same one (an exchange), as the app's move sheet.

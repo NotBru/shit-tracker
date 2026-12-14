@@ -7,7 +7,7 @@ import { amountText } from '../nutrients'
 import { DEFAULT_ENTRY_ERROR } from '../errors'
 import { CATEGORY_OPTIONS, CORE, deleteQuestion, autoAmount as fillAuto, componentUnits, editorState, initialForm, newComponent, newUnit, nutrientDeltaPlaceholder, nutrientRowsShown, pickComponent, round, sameIdAs, save as saveFood, saveProblem, withCreated } from '../foodForm'
 import { clearPendingDraft, peekPendingDraft, sourceLabel } from '../external'
-import { spendCategoryOptions } from '../money'
+import { loadSpendCategoryOptions, spendCategoryOptions } from '../money'
 import { newFoodSaved } from '../consumptionForm'
 import { AttributesEditor, DateTimeInput, DeltaInput, EntryErrorButton, Field, ItemPicker, MacroLine, MadeTag, NutrientAdder, PrinterIcon, Screen, Select, TrashButton, UnitCombo, UnitInput, enterSaves, enterTo, go, pressable, replace } from '../components'
 import FoodInfo from './FoodInfo'
@@ -144,6 +144,7 @@ function FoodForm({ ctx, dayStart, initial, prefill, copy, nested, name, forLog 
   // A component picked starts with the entry error its food last had in a concoction, else was last logged with
   // (calc.js lastEntryError).
   const logs = useLiveQuery(() => db.logs.toArray(), [])
+  const spendOptions = useLiveQuery(loadSpendCategoryOptions) // with the Foods made ("Food (luxuroid)")
   const st = editorState(ctx, logs ?? [], form, initial, dayStart)
   const { oldBefore, show, hasComponents, amt, unit, preview, totalUnit, total } = st
   // Extra (non-core) nutrients shown even while empty, because the user just added them.
@@ -342,7 +343,7 @@ function FoodForm({ ctx, dayStart, initial, prefill, copy, nested, name, forLog 
         )}
         {/* Where it's usually made: its consumptions start with it (changed there per meal). */}
         <Field label={t('Spend category (default)')}>
-          <Select value={form.spendCategory} options={spendCategoryOptions()} onChange={set('spendCategory')} aria-label={t('Spend category (default)')} enterNext />
+          <Select value={form.spendCategory} options={spendOptions ?? spendCategoryOptions()} onChange={set('spendCategory')} aria-label={t('Spend category (default)')} enterNext />
         </Field>
 
         <div className="row actions">

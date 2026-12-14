@@ -798,6 +798,7 @@ export default {
   'What': 'Qué',
   'Food (outside)': 'Comida (afuera)',
   'Food (homemade)': 'Comida (casera)',
+  'Food ({kind})': 'Comida ({kind})',
   'Pick {out} or {home}.': 'Elegí {out} o {home}.',
   'Spend category': 'Categoría de gasto',
   'Spend category (default)': 'Categoría de gasto (por defecto)',

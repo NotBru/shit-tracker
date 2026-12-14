@@ -7,7 +7,7 @@ import { amountText, fmt, pmText } from '../nutrients'
 import { DEFAULT_ENTRY_ERROR } from '../errors'
 import { componentUnits, deleteQuestion, detailRows, dropStash, editorState, emptyComponent, initialForm, newConsumption as newConsumptionAt, pickComponent, pickItem, restoredForm, save as saveForm, saveProblem, setBox, setComponent, stashForNewFood, stashHere, takeMax, toggleConcoction, unitsOf } from '../consumptionForm'
 import { AttributesEditor, Chevron, DateTimeInput, MadeTag, DeltaInput, EntryErrorButton, Field, enterSaves, ItemPicker, MacroLine, Screen, Select, TrashButton, UnitCombo, go, pressable, replace, useToday } from '../components'
-import { spendCategoryOptions } from '../money'
+import { loadSpendCategoryOptions, spendCategoryOptions } from '../money'
 import { t } from '../i18n'
 
 export default function Consumptions({ day: dayParam, add }) {
@@ -102,6 +102,7 @@ export function ConsumptionEditor({ ctx: savedCtx, dayStart, consumption, restor
   const addComponentRef = useRef(null)
   const [form, setForm] = useState(() => restored?.form ?? initialForm(consumption))
   const logs = useLiveQuery(() => db.logs.toArray(), [])
+  const spendOptions = useLiveQuery(loadSpendCategoryOptions) // with the Foods made ("Food (luxuroid)")
   const st = editorState(savedCtx, logs ?? [], consumption, form, dayStart)
   // Back with the new food: picked once the logs are in (its unit and entry error come from them).
   const picked = useRef(false)
@@ -203,7 +204,7 @@ export function ConsumptionEditor({ ctx: savedCtx, dayStart, consumption, restor
         )}
         {/* Where it was made: the food's own by default (its editor), this meal's to change. */}
         <Field label={t('Spend category')}>
-          <Select value={form.spendCategory} options={spendCategoryOptions()} onChange={set('spendCategory')} aria-label={t('Spend category')} enterNext />
+          <Select value={form.spendCategory} options={spendOptions ?? spendCategoryOptions()} onChange={set('spendCategory')} aria-label={t('Spend category')} enterNext />
         </Field>
         {form.concoction && (
           <Field label={t('Expires after (days)')}>

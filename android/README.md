@@ -61,6 +61,8 @@ Ported up to 0.2.25. Since (web):
   (Money.jsx `CONCOCTIONS_LAST`: MoneyScreens.kt to pass `oldBefore` to foodSearch).
 - Money in paid back: counted off spending, budgets and the runway, a category's entries of one what merged (shared
   JS); the + sheet's category and what (Money.jsx EntrySheet: BoughtFields for + in a bucket of one person's) to add.
+- Foods made ("Food (luxuroid)", `food:<kind>`, money.js addCategory, isFood): the spend pickers come with the next build
+  (core.js); MoneyScreens.kt `isFood`, `categoryName` to take any `food:` (its what a food, "Food (kind)").
 - Exercise dashboard: average and std (no max) in the comparison; "Best set by" each field and formula, a vector's
   max (exerciseDash.js `vectorsOf`, `bestSets`, `compareVectors`), the previous above the last, ↑ ↓ =.
 

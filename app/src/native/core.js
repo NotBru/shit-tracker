@@ -350,7 +350,7 @@ export async function consumptionEditor(args) {
       expiryPlaceholder: String(DEFAULT_EXPIRY_DAYS),
       // Food (outside) / Food (homemade); the form's `spendCategory`, and `prefilled`: the boxes filled from the food's
       // last consumption (blanked when tapped).
-      spendOptions: mo.spendCategoryOptions(),
+      spendOptions: await mo.loadSpendCategoryOptions(),
       max: st.maxText ? t('Max: {amount} {unit} left', { amount: st.maxText, unit: st.rest.unit }) : null,
       preview: st.preview ? macroLine(st.preview.nutrients, st.preview.ok, true) : null,
       details: detail,
@@ -681,7 +681,7 @@ export async function foodEditor(args) {
       adder: hidden.map((n) => ({ key: n.key, label: n.label, unit: n.unit })),
       category: ff.CATEGORY_OPTIONS.find((o) => o.value === form.category)?.label ?? t('Unknown'),
       // Its consumptions' default spend category (the form's `spendCategory`).
-      spendOptions: mo.spendCategoryOptions(),
+      spendOptions: await mo.loadSpendCategoryOptions(),
       sameId: initial ? ff.sameIdAs(ctx, initial) : null,
       canDelete: !!initial,
       search: { oldBefore: st.oldBefore, at: form.isMade ? form.madeAt : null, skipItem: initial?.id ?? null, exclude: initial?.id ?? null },

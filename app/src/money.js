@@ -308,28 +308,30 @@ export async function cancelEntry(entry, question = t('Cancel this entry?')) {
 /**
  * The built-in categories, their item a food (the food database's): food eaten out, and food for home (groceries,
  * homemade). `FOOD`, the one Food from before them, stays only on old entries (and those of a shared bucket): shown,
- * never offered. Others are named by the user. Consumptions and foods use the two too (`spendCategory`: where a meal
- * was made; a food's the default of its consumptions).
+ * never offered. Others are named by the user; one named "Food (…)" ("Comida (…)") is a Food too, `food:<its kind>`
+ * ("food:luxuroid"). Consumptions and foods use the Foods too (`spendCategory`: where a meal was made, or what kind of
+ * food it was; a food's the default of its consumptions).
  */
 export const FOOD = 'food'
 export const FOOD_OUT = 'food:out'
 export const FOOD_HOME = 'food:home'
-const FOODS = [FOOD, FOOD_OUT, FOOD_HOME]
 /** Whether a category's item is a food. */
-export const isFood = (c) => FOODS.includes(c)
+export const isFood = (c) => c === FOOD || (typeof c === 'string' && c.startsWith(`${FOOD}:`))
 const CATEGORIES = 'moneyCategories' // config row: the names of those made, synced
 
 /** A category as shown. */
-export const categoryName = (c) => (c === FOOD ? t('Food') : c === FOOD_OUT ? t('Food (outside)') : c === FOOD_HOME ? t('Food (homemade)') : c)
+export const categoryName = (c) => (c === FOOD ? t('Food') : c === FOOD_OUT ? t('Food (outside)') : c === FOOD_HOME ? t('Food (homemade)')
+  : isFood(c) ? t('Food ({kind})', { kind: c.slice(FOOD.length + 1) }) : c)
 
-/** A consumption's or food's spend category picker: none, outside, homemade. */
-export const spendCategoryOptions = () => [
+/** A consumption's or food's spend category picker: none, outside, homemade, then the Foods made (`made`: their keys). */
+export const spendCategoryOptions = (made = []) => [
   { value: '', label: t('None') },
-  { value: FOOD_OUT, label: categoryName(FOOD_OUT) },
-  { value: FOOD_HOME, label: categoryName(FOOD_HOME) },
+  ...[...new Set([FOOD_OUT, FOOD_HOME, ...made.filter((c) => c !== FOOD && isFood(c))])].map((c) => ({ value: c, label: categoryName(c) })),
 ]
-/** A stored spend category, or undefined (none, or not one of the two). */
-export const spendCategory = (c) => ([FOOD_OUT, FOOD_HOME].includes(c) ? c : undefined)
+/** spendCategoryOptions with the Foods made or used (loadCategories). */
+export const loadSpendCategoryOptions = async () => spendCategoryOptions(await loadCategories())
+/** A stored spend category, or undefined (none, the old Food, or not a Food). */
+export const spendCategory = (c) => (c !== FOOD && isFood(c) ? c : undefined)
 
 /** An entry's category: a food bought before there were categories is Food's. */
 export const categoryOf = (e) => e.category ?? (e.product ? FOOD : null)
@@ -348,19 +350,24 @@ export async function loadCategories() {
 
 /**
  * Makes a category named `name`: {category} (an existing one when it's the same name but for case, the Foods' in
- * either language included), or {alert}.
+ * either language included), or {alert}. "Food (…)" or "Comida (…)" makes a Food: its item a food, and consumptions
+ * and foods can take it.
  */
 export async function addCategory(name) {
   const n = name.trim().replace(/\s+/g, ' ')
   if (!n) return { alert: t('Name the category.') }
   const same = (x) => x.toLocaleLowerCase() === n.toLocaleLowerCase()
-  for (const c of [FOOD_OUT, FOOD_HOME]) if (same(categoryName(c)) || same(c)) return { category: c }
   if (same('Food') || same(t('Food'))) return { alert: t('Pick {out} or {home}.', { out: categoryName(FOOD_OUT), home: categoryName(FOOD_HOME) }) }
-  const known = (await loadCategories()).find((c) => !isFood(c) && same(c))
+  const kind = n.match(/^(?:food|comida)\s*\((.+)\)$/i)?.[1].trim()
+  const k = kind?.toLocaleLowerCase()
+  if (['out', 'outside', 'afuera'].includes(k)) return { category: FOOD_OUT }
+  if (['home', 'homemade', 'casera'].includes(k)) return { category: FOOD_HOME }
+  const key = kind ? `${FOOD}:${kind}` : n
+  const known = (await loadCategories()).find((c) => same(categoryName(c)) || c.toLocaleLowerCase() === key.toLocaleLowerCase())
   if (known) return { category: known }
   const made = (await db.config.get(CATEGORIES))?.value ?? []
-  await db.config.put({ key: CATEGORIES, value: [...made, n] })
-  return { category: n }
+  await db.config.put({ key: CATEGORIES, value: [...made, key] })
+  return { category: key }
 }
 
 /** What's been bought under a category other than Food: its items and units, the last used first (suggestions). */

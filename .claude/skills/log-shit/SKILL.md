@@ -83,6 +83,7 @@ Notes and dumps carry prices too ("24k ARS for the burger", a receipt's photo, "
   bought (`1 u`, `500 g`). Something bought and not eaten (a 500 g bag of dry beans) is only money, not a consumption.
   A meal out is its food (a restaurant dish: the recipe made for it), 1 u; what came with it goes in the `note`
   ("con papas").
+  The user's own Foods (`money` lists them: `food:luxuroid`, "Food (luxuroid)") work the same, in `spendCategory` too.
 - **Anything else**: a category the user made (`money` lists them) or a new name, its item free text: **what** was
   bought ("Retacería", "Hilo, soga, velcro"), which Spending's details show; the `note` is only for anything more.
 - **Paid back** (someone's share of a meal, a refund): a + with the category (and item) of what it paid back, so
