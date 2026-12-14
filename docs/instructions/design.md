@@ -49,7 +49,7 @@ Trackers: exercise, body, food, money.
   sets outside any. First, a Sessions card: rated sessions (with or without sets), effort, duration and load, one value each. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
 - Money: every amount hidden at first, behind an eye: one for all of them (top right), one per bucket (on its card
   and its screen), one for spending; hidden again when Money is left. Spending first: per category (no category apart), the most
-  first, a bar each with its share (tapped: its entries, the most first, each its what, else its note), over this month, the last 30 days, this year or all time. Then the runway: until
+  first, a bar each with its share (tapped: its entries, those of one what merged, the most first, each its what, else its note), over this month, the last 30 days, this year or all time. Then the runway: until
   when everything in the user's buckets lasts at their spending pace of the last 30 days. Both in one currency (ARS
   by default), every other at a rate: the one set, else the last exchange or move between them (USDC, USDT = USD);
   one without a rate is left out, and named. Then budgets: a limit on money out (spending, not moves) in one
@@ -61,7 +61,7 @@ Trackers: exercise, body, food, money.
   green, below red); + add bucket; archived ones, folded. People you share with; set or change the password. With a password, Money and its screens
   ask for it before showing, every time (after another tracker, the app in the background or reloaded), and so do
   Export and Import; only the screens are blocked, the data is as without it. Bottom right: +/− (money in or
-  out of a bucket, or an opening balance: what it held before, neither income nor spending; out, maybe a category and what in it with how much of it: Food (outside) and Food (homemade) built in, their
+  out of a bucket, or an opening balance: what it held before, neither income nor spending; in (one person's bucket), maybe the category it pays back, counted off its spending; out, maybe a category and what in it with how much of it: Food (outside) and Food (homemade) built in, their
   what a food (concoctions listed last); others made by the user, their what free text, the unit optional, "1 month" of gym; then a note) above ⇄ (moving money between buckets, or within one to exchange currencies, maybe changing
   currency: both amounts, or one and a price, "1 USD = 1200 ARS", either way round).
 - Food:

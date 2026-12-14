@@ -1098,10 +1098,10 @@ async function applyBatch(batch, data) {
     lines.push(`new money:${row.id}  ${row.datetime}  ${moneyLine(row)}`)
     return true
   }
-  // What money went out on (`category`, `item`): {category, product}, as the app's sheet makes them.
+  // What money went out on (`category`, `item`), or money in paid back (counted off that category's spending):
+  // {category, product}, as the app's sheet makes them.
   function boughtOf(m, amount, where) {
     if (m.category == null && m.item == null) return { category: null, product: null }
-    if (amount > 0) errors.push(`${where}: only money out (−) has a category and an item`)
     // Food is two built-in categories now (money.js FOOD_OUT, FOOD_HOME): plain "food" is the old one, kept on old
     // entries only, so a batch says which.
     const plain = m.category == null || ['food', 'alimento', 'comida'].includes(fold(m.category))
@@ -1154,7 +1154,8 @@ async function applyBatch(batch, data) {
       row.product = null
       if (m.category !== null) Object.assign(row, Object.fromEntries(Object.entries(boughtOf(m, row.amount, where)).filter(([k, v]) => k === 'product' || v)))
     }
-    if (row.amount > 0 || row.opening) { delete row.category; row.product = null; delete row.among }
+    if (row.opening) { delete row.category; row.product = null; delete row.among }
+    if (row.amount > 0) delete row.among
     if (row.opening && ('category' in m || 'item' in m) && m.category !== null) errors.push(`${where}: an opening balance has no category or item`)
     t.money[t.money.indexOf(e)] = row
     lines.push(`changed money:${e.id}  ${moneyLine(e)}  ->  ${moneyLine(row)}`)

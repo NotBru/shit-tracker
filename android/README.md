@@ -59,6 +59,8 @@ Ported up to 0.2.25. Since (web):
 - Money: the spending card's own eye (moneyLock.js `isSpendingShown`, `toggleSpending`: core.js uses it already, the
   button is to add); a category's entries the most first (shared JS); the money food picker's concoctions last
   (Money.jsx `CONCOCTIONS_LAST`: MoneyScreens.kt to pass `oldBefore` to foodSearch).
+- Money in paid back: counted off spending, budgets and the runway, a category's entries of one what merged (shared
+  JS); the + sheet's category and what (Money.jsx EntrySheet: BoughtFields for + in a bucket of one person's) to add.
 - Exercise dashboard: average and std (no max) in the comparison; "Best set by" each field and formula, a vector's
   max (exerciseDash.js `vectorsOf`, `bestSets`, `compareVectors`), the previous above the last, ↑ ↓ =.
 

@@ -4,7 +4,7 @@ import { db, getCurrentUser, itemLabel } from '../db'
 import { loadContext } from '../calc'
 import {
   addCategory, addEntry, addGift, addPayment, addPerson, addTransfer, askToDelete, boughtText, bucketForm, budgetStatus,
-  byWeeklyUse, canEdit, cancelEntry, categoryItems, categoryName, confirmPayment, converter, deleteAsks, entryForm, isFood, live, whatText,
+  byWeeklyUse, canEdit, cancelEntry, categoryItems, categoryName, confirmPayment, converter, deleteAsks, entryForm, isFood, live,
   loadBucket, loadBuckets, loadBudgets, loadCategories, loadView, memberIds, money, parseAmount, periodSpan, typedNumber,
   removeBucket, removeBudget, removePerson, runway, saveBucket, saveBudget, saveView, setArchived, settlement,
   shownBalances, signedMoney, spendingByCategory, standings, unitPrice,
@@ -288,24 +288,21 @@ function CategoriesCard({ entries, user, conv, period, onPeriod, onRates }) {
         const opened = open === key
         return (
           <div key={key}>
-            {/* Tapped: what was spent on, entry by entry (its what, else its note). */}
+            {/* Tapped: what was spent on, those of one what merged (its what, else its note). */}
             <button className="spend-row" aria-expanded={opened} onClick={() => setOpen(opened ? null : key)}>
               <span className="spend-name">{opened ? '▾' : '▸'} {r.category ? categoryName(r.category) : t('No category')}<small className="muted"> · {r.n}</small></span>
               <span className="spend-amount">{shownMoney(Math.round(r.amount), shown)}<small className="muted"> {Math.round((r.amount / (s.total || 1)) * 100)}%</small></span>
-              <span className="spend-bar"><span style={{ width: `${(r.amount / top) * 100}%` }} /></span>
+              <span className="spend-bar"><span style={{ width: `${Math.max(0, r.amount / top) * 100}%` }} /></span>
             </button>
             {opened && (
               <ul className="spend-details">
-                {r.entries.map(({ entry: e, amount }) => {
-                  const what = whatText(e)
-                  return (
-                    <li key={e.id}>
-                      <span className="muted">{toLocalInput(new Date(e.datetime)).slice(5).replace('T', ' ')}</span>
-                      <span className="spend-what">{what ?? <span className="muted">{e.note || '—'}</span>}</span>
-                      <span className="spend-amount">{shownMoney(Math.round(amount), shown)}</span>
-                    </li>
-                  )
-                })}
+                {r.items.map((m) => (
+                  <li key={m.id}>
+                    <span className="muted">{toLocalInput(new Date(m.datetime)).slice(5).replace('T', ' ')}</span>
+                    <span className="spend-what">{m.what ?? <span className="muted">{m.note || '—'}</span>}</span>
+                    <span className="spend-amount">{shownMoney(Math.round(m.amount), shown)}</span>
+                  </li>
+                ))}
               </ul>
             )}
           </div>
@@ -633,7 +630,7 @@ function BoughtFields({ ctx, category, product, onChange }) {
   )
 }
 
-/** + / −: money in or out of a bucket; out, maybe what on (a category, an item, how much of it). */
+/** + / −: money in or out of a bucket; out, maybe what on (a category, an item, how much of it); in, maybe what it pays back. */
 export function EntrySheet({ onClose, bucketId, sign = -1, entry = null }) {
   const buckets = useBuckets()
   const ctx = useLiveQuery(loadContext)
@@ -674,6 +671,13 @@ export function EntrySheet({ onClose, bucketId, sign = -1, entry = null }) {
         <Field label={t('Date and time')}><DateTimeInput value={form.datetime} onChange={(datetime) => set({ datetime })} /></Field>
         {/* What it went on first (a category and what in it), then the note. */}
         {!form.opening && form.sign < 0 && <BoughtFields ctx={ctx} category={form.category} product={form.product} onChange={set} />}
+        {/* Money in, in a bucket of one person's: maybe what it pays back (counted off that category's spending). */}
+        {!form.opening && form.sign > 0 && !severalIn(buckets, form.bucketId) && (
+          <>
+            <BoughtFields ctx={ctx} category={form.category} product={form.product} onChange={set} />
+            {form.category && <p className="small muted">{t('Paid back: counted off this category’s spending.')}</p>}
+          </>
+        )}
         <Field label={t('Note')}><input value={form.note} placeholder={t('What for…')} onChange={(e) => set({ note: e.target.value })} /></Field>
         <label className="switch-row">
           <input type="checkbox" role="switch" className="switch" checked={!!form.opening} onChange={(e) => set({ opening: e.target.checked })} />

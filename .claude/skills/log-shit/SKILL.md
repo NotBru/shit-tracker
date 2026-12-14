@@ -85,6 +85,8 @@ Notes and dumps carry prices too ("24k ARS for the burger", a receipt's photo, "
   ("con papas").
 - **Anything else**: a category the user made (`money` lists them) or a new name, its item free text: **what** was
   bought ("Retacería", "Hilo, soga, velcro"), which Spending's details show; the `note` is only for anything more.
+- **Paid back** (someone's share of a meal, a refund): a + with the category (and item) of what it paid back, so
+  spending counts it off.
 - **Ask for every purchase without a price**, and for the bucket when nothing says it ("efectivo" = the cash bucket,
   "Pagado con MercadoPago" = MercadoPago; a receipt says how it was paid). Its time is the note's or the receipt's.
 - One receipt is one entry per line item, each with its own price.
@@ -315,7 +317,8 @@ Rules:
   Other measurements: `"extra": [{ "label": "Neck", "unit": "cm", "value": "38.5" }]` (replaces the entry's list).
 - `money`: entries added to a bucket: `{ "at", "bucket": "<name or bucket:id>", "amount": -24000, "currency": "ARS",
   "note", "category": "food:out" | "food:home" | "<name>", "item": { "food": "own:…", "amount": 1, "unit": "u" } | { "label", "amount", "unit" } }`.
-  `amount` is signed (− out, + in); only − takes a category and item (Food's quantity defaults to grams). The bucket
+  `amount` is signed (− out, + in); − takes a category and item (Food's quantity defaults to grams), + one when it pays
+  back what went out on it (a friend's share of the pizza: counted off that category's spending). The bucket
   must hold the currency. An entry repeating one already there is skipped. `"opening": true`: an opening balance (no
   category). `{ "id": "money:…", … }` changes a + or − of an unshared bucket: the fields given (`at`, `bucket`,
   `amount`, `currency`, `note`, `opening`, `category` and `item`; `"category": null` takes both off).

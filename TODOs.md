@@ -30,3 +30,4 @@
 19. Claude: the money tracker doesn't have an eye specific to the spending breakdown
 20. Claude: inside each spend category, sort by amount spent as well
 21. Flat White but the "what" menu doesn't show me the non-concoction Flat White
+22. Positive entries (paid back) count in spending; the same what merged in a category's details

@@ -1645,11 +1645,12 @@ function spendingCard(entries, userId, conv) {
     total: { amount: shown ? mo.money(Math.round(s.total)) : HIDDEN, currency: conv.base, pos: false, neg: false },
     rows: s.rows.map((r) => ({
       name: r.category ? mo.categoryName(r.category) : t('No category'), n: r.n,
-      amount: shown ? mo.money(Math.round(r.amount)) : HIDDEN, share: `${Math.round((r.amount / (s.total || 1)) * 100)}%`, bar: r.amount / top,
-      // Tapped open: its entries, newest first, each its what, else its note (`what` null).
-      entries: r.entries.map(({ entry: e, amount }) => ({
-        id: e.id, when: toLocalInput(new Date(e.datetime)).slice(5).replace('T', ' '), what: mo.whatText(e), note: e.note || '—',
-        amount: shown ? mo.money(Math.round(amount)) : HIDDEN,
+      amount: shown ? mo.money(Math.round(r.amount)) : HIDDEN, share: `${Math.round((r.amount / (s.total || 1)) * 100)}%`, bar: Math.max(0, r.amount / top),
+      // Tapped open: its entries, those of one what merged (money.js mergedItems), the most first, each its what, else
+      // its note (`what` null); a merged one's time its last.
+      entries: r.items.map((m) => ({
+        id: m.id, when: toLocalInput(new Date(m.datetime)).slice(5).replace('T', ' '), what: m.what, note: m.note || '—',
+        amount: shown ? mo.money(Math.round(m.amount)) : HIDDEN,
       })),
     })),
     empty: s.rows.length ? null : t('Nothing spent in this period.'), missing: missingText(s.missing),

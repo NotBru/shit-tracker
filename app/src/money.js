@@ -172,7 +172,8 @@ async function amongOf(bucketId) {
 /**
  * + or −: `form` {id (changing that entry: entryForm), bucketId, sign (1 | -1), amount (text), currency, datetime
  * (local input), note, opening (an opening balance: what the bucket held before it was tracked, neither income nor
- * spending), pooled (+: given to the bucket), category (−: FOOD_OUT, FOOD_HOME, another's name, or '' for none), product ({itemId
+ * spending), pooled (+: given to the bucket), category (FOOD_OUT, FOOD_HOME, another's name, or '' for none: −, what it
+ * went on; +, in a bucket of one person's, what it pays back), product ({itemId
  * (the Foods'), label (the item), amount (text), unit}) | null}. {alert} if it can't.
  */
 export async function addEntry(form) {
@@ -181,9 +182,13 @@ export async function addEntry(form) {
   if (!(amount > 0)) return { alert: t('The amount must be a number above 0.') }
   const currency = currencyList(form.currency)[0]
   if (!currency) return { alert: t('Name the currency (ARS, USD…).') }
-  // Without a category (Android's form, for now), a food bought is Food's. An opening balance has none.
+  // Without a category (Android's form, for now), a food bought is Food's. An opening balance has none. Money in takes
+  // one when it pays back what went out on it (counted off its spending), in a bucket of one person's only: a shared
+  // one's + is between its people.
   const opening = !!form.opening
-  const category = form.sign < 0 && !opening ? (form.category ?? (form.product?.label ? FOOD : null)) || null : null
+  const among = await amongOf(form.bucketId)
+  const category = opening || (form.sign > 0 && among) ? null
+    : (form.category ?? (form.sign < 0 && form.product?.label ? FOOD : null)) || null
   let product = null
   if (category) {
     const p = form.product ?? {}
@@ -194,7 +199,6 @@ export async function addEntry(form) {
       product = { itemId: isFood(category) ? p.itemId ?? null : null, label, amount: q > 0 ? q : null, unit: (p.unit ?? '').trim() }
     }
   }
-  const among = await amongOf(form.bucketId)
   const pooled = form.sign > 0 && !!form.pooled && !!among
   const old = form.id ? await db.money.get(form.id) : null
   if (form.id && !(old && canEdit(old, await db.buckets.get(old.bucketId)) && canEdit(old, await db.buckets.get(form.bucketId)))) {
@@ -520,9 +524,14 @@ export async function removeBudget(budget, question = t('Delete this budget?')) 
   return true
 }
 
-/** What `entry` takes out for `userId`, in its currency: its amount (its share, in a bucket of several), else 0. */
+/**
+ * What `entry` takes out for `userId`, in its currency: its amount (its share, in a bucket of several); money in with a
+ * category pays it back (negative); else 0.
+ */
 function spentBy(entry, userId) {
-  if (!(entry.amount < 0) || entry.transfer || entry.kind || entry.cancels || entry.opening) return 0
+  if (entry.transfer || entry.kind || entry.cancels || entry.opening) return 0
+  if (entry.amount > 0) return entry.category && !entry.among && !entry.pooled ? -entry.amount : 0
+  if (!(entry.amount < 0)) return 0
   if (entry.among?.length) return entry.among.includes(userId) ? -entry.amount / entry.among.length : 0
   return -entry.amount
 }
@@ -540,7 +549,7 @@ export function budgetStatus(budget, entries, userId, now = Date.now()) {
   const out = entries
     .filter((e) => e.currency === budget.currency && !cancelled.has(e.id))
     .map((e) => ({ x: Date.parse(e.datetime), v: spentBy(e, userId) }))
-    .filter((p) => p.v > 0 && p.x >= start && p.x < end && p.x <= now)
+    .filter((p) => p.v && p.x >= start && p.x < end && p.x <= now)
     .sort((a, b) => a.x - b.x)
   let y = 0
   const points = out.map((p) => ({ x: p.x, y: (y += p.v) }))
@@ -681,9 +690,41 @@ export function spendingByCategory(entries, userId, conv, from, to) {
     by.set(c, row)
     total += v * r
   }
-  // A category's entries as the categories: the most first (then the newest).
-  for (const row of by.values()) row.entries.sort((a, b) => b.amount - a.amount || b.entry.datetime.localeCompare(a.entry.datetime))
+  // A category's entries as the categories: the most first (then the newest); `items`: those of one what merged.
+  for (const row of by.values()) {
+    row.entries.sort((a, b) => b.amount - a.amount || b.entry.datetime.localeCompare(a.entry.datetime))
+    row.items = mergedItems(row.entries)
+  }
   return { total, rows: [...by.values()].sort((a, b) => b.amount - a.amount), missing: [...missing] }
+}
+
+/**
+ * A category's entries ([{entry, amount}]) with the same what merged (the same food, or the same item by name; what's
+ * paid back on it counted off; those with no what each alone): [{id (the first's), datetime (the last), what (its
+ * text: "Flat White ×2 · 3 u", over the money out: the quantities summed when all in one unit; null: none), note,
+ * amount, n (how many went out)}], the most first, then the newest.
+ */
+export function mergedItems(entries) {
+  const by = new Map()
+  for (const { entry: e, amount } of entries) {
+    const p = e.product
+    const key = p?.label ? (p.itemId ? `#${p.itemId}` : p.label.trim().toLocaleLowerCase()) : `=${e.id}`
+    const m = by.get(key) ?? { id: e.id, datetime: e.datetime, note: e.note ?? '', amount: 0, list: [] }
+    m.amount += amount
+    m.list.push(e)
+    if (e.datetime > m.datetime) m.datetime = e.datetime
+    by.set(key, m)
+  }
+  return [...by.values()].map(({ list: all, ...m }) => {
+    const out = all.filter((e) => e.amount < 0)
+    const list = out.length ? out : all
+    if (list.length === 1) return { ...m, what: whatText(list[0]), n: out.length }
+    const units = new Set(list.map((e) => e.product.unit ?? ''))
+    const qty = units.size === 1 && list.every((e) => e.product.amount) ? list.reduce((s, e) => s + e.product.amount, 0) : null
+    const unit = [...units][0]
+    const what = [`${list[0].product.label} ×${list.length}`, qty ? `${money(qty)}${unit ? ` ${unit}` : ''}` : ''].filter(Boolean).join(' · ')
+    return { ...m, what, n: out.length }
+  }).sort((a, b) => b.amount - a.amount || b.datetime.localeCompare(a.datetime))
 }
 
 /**
