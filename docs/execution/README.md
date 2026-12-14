@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-14 | [README and app descriptions: every tracker, not only food](2026-12-14-readme-all-trackers.md) | accepted |
 | 2026-12-14 | [Android 0.2.26: Foods made, paid back, spending eye, best sets](2026-12-14-android-0.2.26.md) | accepted |
 | 2026-12-14 | [Foods made by the user: "Food (luxuroid)"](2026-12-14-food-categories-made.md) | accepted |
 | 2026-12-14 | [Money in that pays back a category; a category's entries of one what merged](2026-12-14-money-paid-back.md) | accepted |

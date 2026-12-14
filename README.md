@@ -1,30 +1,45 @@
 # Shit Tracker
 
-A personal food and nutrient tracker that runs entirely on your device: no account, no sync, and the server only
-ever holds an encrypted backup if you ask for one.
-Log what you eat, see how it adds up against your targets, and know how sure each number is: every amount and
-every nutrient value carries an error (± Δ), and totals are worked out worst case.
+A personal tracker for food and nutrients, body measurements, exercise and money, that runs entirely on your device:
+no account, and the server only ever holds encrypted backups (which also sync your devices) if you ask for one.
+Food, body and exercise numbers each carry an error (± Δ), so you know how sure each one is; nutrient totals are
+worked out worst case.
 
 A web app (PWA) in [`app/`](app/README.md): Vite + React; data in the browser's IndexedDB.
 An Android app in [`android/`](android/README.md): native screens over the web app's own logic, which runs inside it.
 
 ## What it does
 
-- **Foods**: ingredients, recipes (made of other foods) and concoctions (a recipe made at a given time,
-  e.g. Tuesday's soup) are all just foods, picked from one search. Each has its own units (1 slice = 30 ± 5 g),
-  and recipes get their nutrients from their components. An Info tab shows every value with its error, and its
-  energy by macro.
-- **Consumptions**: what you ate, when, and how much, per day. Tapping one opens its info: a pie of its calories
-  from fat, protein and carbs (each split into its kinds: saturated, sugars, …) and every nutrient, for exactly
-  that amount.
-- **Dashboard**: daily, last 7 days, weekly and monthly totals against your targets, as gauges or bars, with the
-  error range drawn as a hatched band. The daily calorie range is corrected for the week so far. Tap a nutrient
-  to see which consumptions it came from.
-- **Targets**: min and/or max per nutrient, valid from a date until the next target.
-- **External databases**: generic foods from [CIQUAL](https://ciqual.anses.fr/) and [USDA FoodData Central](https://fdc.nal.usda.gov/)
-  (bundled, in the food search), and prefill a new food from
-  [Open Food Facts](https://world.openfoodfacts.org/) (packaged products, by name or barcode).
-- **Users**: several people on one device; foods are shared, consumptions and targets are per user.
+The homescreen shows one tracker at a time, picked from a dropdown on top: food, body, exercise or money.
+
+- **Food**
+  - **Foods**: ingredients, recipes (made of other foods) and concoctions (a recipe made at a given time,
+    e.g. Tuesday's soup) are all just foods, picked from one search. Each has its own units (1 slice = 30 ± 5 g),
+    and recipes get their nutrients from their components. An Info tab shows every value with its error, and its
+    energy by macro.
+  - **Consumptions**: what you ate, when, and how much, per day. Tapping one opens its info: a pie of its calories
+    from fat, protein and carbs (each split into its kinds: saturated, sugars, …) and every nutrient, for exactly
+    that amount.
+  - **Dashboard**: daily, last 7 days and last 30 days totals against your targets, as gauges or bars, with the
+    error range drawn as a hatched band. The daily calorie range is corrected for the week so far. Tap a nutrient
+    to see which consumptions it came from; time graphs show each one day by day.
+  - **Targets**: min and/or max per nutrient, valid from a date until the next target.
+  - **External databases**: generic foods from [CIQUAL](https://ciqual.anses.fr/) and [USDA FoodData Central](https://fdc.nal.usda.gov/)
+    (bundled, in the food search), and prefill a new food from
+    [Open Food Facts](https://world.openfoodfacts.org/) (packaged products, by name or barcode).
+- **Body**: weight, body fat, waist, muscle and any other measurement, each with its error; 7-day averages, and
+  maintenance calories from the weight trend and what was eaten.
+- **Exercise**: exercises with any fields (reps, kg, s…), an effort (RIR or RPE) and formulas over them (volume,
+  e1RM); your own, plus bundled gym, calisthenics and cardio ones. Sets, grouped into sessions (effort, duration,
+  load); targets checked over a day or the last 7 days. Its dashboard: every exercise of the last 30 days, its last
+  two sessions compared, its best sets and its trend.
+- **Money**: buckets in any currencies; money in and out (by category, food spending naming the food), moves and
+  exchanges between them. Spending by category, a runway (how long everything lasts at your pace) and budgets.
+  Amounts hide behind eyes, and a password can lock it. Buckets can be shared with other people (each with their
+  own copy of the app), with who owes whom.
+- **Temp notes**: quick text and pictures, deleted after a week; mostly for logging them later with Claude (below).
+- **Users**: several people on one device; foods, exercises and config are shared, everything else is per user
+  (a bucket is its owners').
 
 ## Quick start (web)
 
@@ -132,9 +147,12 @@ Invite codes: `docker compose exec backup node server.mjs invite <name>` (from `
 ```
 app/                  web app
   src/                screens/, calc.js (nutrient and error maths), db.js (IndexedDB schema, import/export),
-                      external.js (CIQUAL, USDA, Open Food Facts), nutrients.js, time.js
+                      external.js (CIQUAL, USDA, Open Food Facts), nutrients.js, body.js, exercise.js,
+                      exerciseDbs.js (the bundled exercises), money.js, notes.js, sync.js, backup.js, time.js
   public/ciqual.json  CIQUAL table, generated by app/scripts/ciqual.py
   public/fdc.json     USDA table (Foundation Foods, SR Legacy), generated by app/scripts/fdc.py
+android/              Android app (see its README)
+.claude/skills/       log-shit, Claude's logging skill
 docs/instructions/    what to build: requirements, kept terse (design.md)
 docs/execution/       how it was built: one entry per decision, indexed in its README
 backup/server.mjs     backup server (Node, no dependencies)

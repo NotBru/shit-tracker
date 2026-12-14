@@ -4,7 +4,7 @@ License: Unknown
 AuthorName: Bru
 SourceCode: https://github.com/NotBru/shit-tracker
 Name: Shit Tracker
-Summary: Food and nutrients, with honest error margins
+Summary: Food, body, exercise and money, with honest error margins
 Description: |-
-  A personal food and nutrient tracker: what you ate, against your targets, with error margins on every number.
+  A personal tracker for food and nutrients, body measurements, exercise and money, with error margins on every number.
   Native screens over the web app's own logic; syncs through an encrypted backup.

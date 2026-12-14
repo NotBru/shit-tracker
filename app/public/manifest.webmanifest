@@ -1,6 +1,6 @@
 {
   "name": "Shit Tracker",
-  "short_name": "Food",
+  "short_name": "Shit Tracker",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#111418",

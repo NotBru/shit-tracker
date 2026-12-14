@@ -260,8 +260,8 @@ max of two or more values: the smaller or bigger. The active target's checks sho
 ### Users screen
 
 Starts with a default user. List of users; tapping one switches to it, and each can be renamed or
-deleted (not the last one). Consumptions, targets, body measurements and temp notes belong to the current user; foods and config are
-shared.
+deleted (not the last one). Consumptions, targets, body measurements, temp notes, sets, exercise targets, sessions and people
+belong to the current user; buckets to their owners; foods, exercises and config are shared.
 
 ### Config screen
 
