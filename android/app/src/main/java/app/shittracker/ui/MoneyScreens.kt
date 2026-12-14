@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -134,7 +135,7 @@ fun MoneyHome(view: MoneyHomeView?, core: Core?, go: (String) -> Unit, open: (St
     fun call(name: String, vararg args: kotlinx.serialization.json.JsonElement) { core?.let { c -> scope.launch { runCatching { c.call(name, *args) } } } }
     Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 136.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { EyeButton(view.allShown, view.eyeAll) { call("moneyEyeAll") } }
-        view.spending?.let { SpendingCard(it, { p -> call("moneyPeriod", JsonPrimitive(p)) }) { open("view") } }
+        view.spending?.let { SpendingCard(it, { p -> call("moneyPeriod", JsonPrimitive(p)) }, { call("moneyEyeSpending") }) { open("view") } }
         view.runway?.let { RunwayCard(it) { open("view") } }
         for (b in view.budgets) BudgetCard(b) { open("budget:${b.id}") }
         if (showPast) for (b in view.past) BudgetCard(b) { open("budget:${b.id}") }
@@ -158,12 +159,14 @@ fun MoneyHome(view: MoneyHomeView?, core: Core?, go: (String) -> Unit, open: (St
 
 /** Money.jsx CategoriesCard: the period's dropdown, the total, a line and bar per category (tapped: its entries); a currency without a rate, tapping to the rates. */
 @Composable
-private fun SpendingCard(v: SpendingView, onPeriod: (String) -> Unit, onRates: () -> Unit) {
+private fun SpendingCard(v: SpendingView, onPeriod: (String) -> Unit, onEye: () -> Unit, onRates: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(v.title, Modifier.weight(1f), color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Box(Modifier.width(170.dp)) { SelectBox(v.periodLabel, v.periods, v.period, onPeriod, searchable = false) }
+            Spacer(Modifier.width(8.dp))
+            EyeButton(v.shown, v.eye, bg = C.bg, color = C.muted, onClick = onEye)
         }
         Text(amountText(v.total, 22), color = C.muted, fontSize = 15.sp)
         var open by remember { mutableStateOf<String?>(null) } // the category whose entries show
@@ -561,6 +564,11 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, entryId: Stri
         val opening = f.bool("opening")
         // What it went on first (a category and what in it), then the note.
         if (!opening && sign < 0) BoughtFields(core, s, f, picked, lastHits, { picked = it }, { lastHits = it }) { p -> set(*p) }
+        // Money in, in a bucket of one person's: maybe what it pays back (counted off that category's spending).
+        if (!opening && sign > 0 && bucket?.several != true) {
+            BoughtFields(core, s, f, picked, lastHits, { picked = it }, { lastHits = it }) { p -> set(*p) }
+            if (f.str("category").isNotEmpty()) Muted(tr("Paid back: counted off this category’s spending."), size = 13.sp)
+        }
         Field(tr("Note")) { TextBox(f.str("note"), { set("note" to it) }, placeholder = tr("What for…")) }
         SwitchRow(tr("Opening balance"), tr("what it held before you tracked it: not income or spending"), opening, onChange = { set("opening" to it) })
         if (!opening && sign > 0 && bucket?.several == true) PooledSwitch(f.bool("pooled")) { set("pooled" to it) }
@@ -577,7 +585,7 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, entryId: Stri
 private const val NEW_CATEGORY = "\u0000new" // the category dropdown's "+ new category…"
 
 /**
- * Money.jsx BoughtFields: what money went out on: a category (None, Food (outside), Food (homemade), those made,
+ * Money.jsx BoughtFields: what money went out on (or, in, paid back): a category (None, the Foods, those made,
  * "+ new category…" to make one) and what in it with how much of it: the Foods' a food (its unit g by default),
  * another's free text with what it had before as suggestions, and a unit that may stay empty ("1 month"). Changing the category clears the item (but between the two Foods).
  */
@@ -634,7 +642,7 @@ private fun BoughtFields(
     }
     Field(tr("What")) {
         if (isFood(category)) FoodPicker(picked, { q ->
-            core.get(ListSerializer(FoodLabel.serializer()), "foodSearch", JsonPrimitive(q), js()).also(setHits)
+            core.get(ListSerializer(FoodLabel.serializer()), "foodSearch", JsonPrimitive(q), js("oldBefore" to CONCOCTIONS_LAST)).also(setHits)
         }, { id ->
             val hit = lastHits.firstOrNull { it.id == id }
             setPicked(hit)
@@ -661,9 +669,21 @@ private fun BoughtFields(
     ask?.Show { ask = null }
 }
 
-/** money.js isFood, categoryName: the built-in categories whose what is a food (the old Food, outside, homemade). */
-private fun isFood(c: String) = c == "food" || c == "food:out" || c == "food:home"
-private fun categoryName(c: String) = when (c) { "food" -> tr("Food"); "food:out" -> tr("Food (outside)"); "food:home" -> tr("Food (homemade)"); else -> c }
+/**
+ * money.js isFood, categoryName: the categories whose what is a food: the old Food, outside, homemade, and those made
+ * with a name "Food (…)" (`food:<kind>`, "Food (luxuroid)").
+ */
+private fun isFood(c: String) = c == "food" || c.startsWith("food:")
+private fun categoryName(c: String) = when {
+    c == "food" -> tr("Food")
+    c == "food:out" -> tr("Food (outside)")
+    c == "food:home" -> tr("Food (homemade)")
+    isFood(c) -> tr("Food ({kind})", "kind" to c.removePrefix("food:"))
+    else -> c
+}
+
+/** Money.jsx CONCOCTIONS_LAST: the money food picker's `oldBefore` past every date, so concoctions are listed last. */
+private const val CONCOCTIONS_LAST = "\uffff"
 
 /** A past item or unit to tap (the web's datalist suggestions). */
 @Composable

@@ -75,12 +75,11 @@ function ExerciseCard({ e, dayStart }) {
 
 /**
  * Per field and formula, each session's max set by its vector (exerciseDash.js vectorsOf): that attribute first, then
- * the fields that move most, effort last; previous above, last below, ↑ ↓ = by the same order.
+ * the fields that move most, effort last: [{key, label, prev, last, cmp}], `prev` and `last` the vector's parts
+ * ({key, text, head}; `prev` null with one session), `cmp` up | down | same. Shared with Android (core.js).
  */
-function BestSets({ e }) {
+export function bestSetRows(e) {
   const { last, prev, vectors, exercise } = e
-  const shown = vectors.filter((v) => last.best[v.key] || prev.best[v.key])
-  if (!shown.length) return null
   const label = (k) => k === 'effort' ? EFFORTS[exercise.effort] : (exercise.fields.find((f) => f.key === k) ?? exercise.formulas.find((f) => f.key === k))
   const part = (k, values) => {
     const v = values?.[k]
@@ -90,26 +89,35 @@ function BestSets({ e }) {
     return `${fmt(v.value, 2)} ${a.unit || a.name}`.trim()
   }
   // The head always shows ("–" when that set has none: no set had it); the rest only when there.
-  const vector = (keys, values) => keys.map((k, i) => {
-    const text = part(k, values) ?? (i ? null : '–')
-    return text && <span key={k} className={i ? '' : 'ex-head'}>{text}</span>
-  }).filter(Boolean)
+  const vector = (keys, values) => keys.map((k, i) => ({ key: k, text: part(k, values) ?? (i ? null : '–'), head: !i })).filter((p) => p.text)
+  return (vectors ?? []).filter((v) => last.best[v.key] || prev.best[v.key]).map(({ key, keys }) => {
+    const c = compareVectors(last.best[key], prev.best[key], keys, exercise.effort, true)
+    return {
+      key, label: label(key).name, prev: prev !== last ? vector(keys, prev.best[key]) : null, last: vector(keys, last.best[key]),
+      cmp: c > 0 ? 'up' : c < 0 ? 'down' : 'same',
+    }
+  })
+}
+
+const CMP = { up: '↑', down: '↓', same: '=' }
+
+/** "Best set by": bestSetRows, previous above, last below with ↑ ↓ =. */
+function BestSets({ e }) {
+  const rows = bestSetRows(e)
+  if (!rows.length) return null
+  const vector = (parts) => parts.map((p) => <span key={p.key} className={p.head ? 'ex-head' : ''}>{p.text}</span>)
   return (
     <div className="ex-best">
       <p className="muted small">{t('Best set by')}</p>
-      {shown.map(({ key, keys }) => {
-        const a = label(key)
-        const c = compareVectors(last.best[key], prev.best[key], keys, exercise.effort, true)
-        return (
-          <div key={key} className="ex-best-row">
-            <span className="ex-best-label">{a.name}</span>
-            <span className="ex-best-sets">
-              {prev !== last && <span className="ex-vec muted">{vector(keys, prev.best[key])}</span>}
-              <span className="ex-vec">{vector(keys, last.best[key])}{prev !== last && <small className={`ex-cmp ex-cmp-${c > 0 ? 'up' : c < 0 ? 'down' : 'same'}`}>{c > 0 ? '↑' : c < 0 ? '↓' : '='}</small>}</span>
-            </span>
-          </div>
-        )
-      })}
+      {rows.map((r) => (
+        <div key={r.key} className="ex-best-row">
+          <span className="ex-best-label">{r.label}</span>
+          <span className="ex-best-sets">
+            {r.prev && <span className="ex-vec muted">{vector(r.prev)}</span>}
+            <span className="ex-vec">{vector(r.last)}{r.prev && <small className={`ex-cmp ex-cmp-${r.cmp}`}>{CMP[r.cmp]}</small>}</span>
+          </span>
+        </div>
+      ))}
     </div>
   )
 }

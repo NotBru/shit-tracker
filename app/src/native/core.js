@@ -41,7 +41,7 @@ import * as ms from '../moneyShare'
 import { historyLine, pendingPayments, personFrom, receivedAmount, signClass, swappedPrice } from '../screens/Money'
 import * as ml from '../moneyLock'
 import { loadExerciseDash } from '../exerciseDash'
-import { DEFAULT_STOP, signed as signedDiff, when as sessionWhen } from '../screens/ExerciseDash'
+import { DEFAULT_STOP, bestSetRows, signed as signedDiff, when as sessionWhen } from '../screens/ExerciseDash'
 import { LANGS, getLang, plural, setLang, t } from '../i18n'
 
 // Texts are the web screens' own, through i18n.js t() with the same English keys, so es.js translates both.
@@ -1492,11 +1492,13 @@ async function exerciseHome(config) {
         when: prev === last ? sessionWhen(last) : `${sessionWhen(prev)} → ${sessionWhen(last)}`,
         rows: e.attributes.filter((a) => last.stats[a.key] || prev.stats[a.key]).map((a) => ({
           label: a.label, unit: a.unit ?? '',
-          cells: (e.single ? ['avg'] : ['avg', 'max']).map((k) => {
+          cells: (e.single ? ['avg'] : ['avg', 'std']).map((k) => {
             const p = prev.stats[a.key]?.[k], l = last.stats[a.key]?.[k]
             return { prev: fmt(p, 2), last: fmt(l, 2), diff: Number.isFinite(p) && Number.isFinite(l) ? signedDiff(l - p) : null }
           }),
         })),
+        // Best set by each field and formula (ExerciseDash.jsx BestSets).
+        best: e.single ? [] : bestSetRows(e),
         charted: charted.map((a) => ({ value: a.key, label: `${a.label}${a.unit ? ` (${a.unit})` : ''}` })),
         preferred: preferred?.key ?? null,
         stop: DEFAULT_STOP,
@@ -1654,6 +1656,7 @@ function spendingCard(entries, userId, conv) {
       })),
     })),
     empty: s.rows.length ? null : t('Nothing spent in this period.'), missing: missingText(s.missing),
+    shown, eye: eyeLabel(shown, t('the spending amounts')),
   }
 }
 
@@ -1703,6 +1706,9 @@ export async function saveMoneyView(form) {
 
 /** The eye for every amount (moneyLock.js): all shown, or all hidden again. Views come again (bridge.js). */
 export const moneyEyeAll = () => ml.toggleAll()
+
+/** The spending card's own eye (moneyLock.js toggleSpending). */
+export const moneyEyeSpending = () => ml.toggleSpending()
 
 /** Folds or unfolds the homescreen's buckets (kept until Money is left). */
 export const moneyBucketsFold = () => ml.toggleBuckets()

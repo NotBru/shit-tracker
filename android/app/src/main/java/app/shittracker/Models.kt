@@ -751,13 +751,15 @@ data class ExTargetEditorView(
 @Serializable
 data class ExerciseDashView(val empty: String? = null, val cards: List<ExCard> = emptyList())
 
-/** An exercise's card: its last two sessions compared per attribute (avg, max: prev → last, the change). */
+/** An exercise's card: its last two sessions compared per attribute (avg, std: prev → last, the change) and by best sets. */
 @Serializable
 data class ExCard(
     val id: String,
     val label: String,
     val `when`: String,
     val rows: List<ExRow> = emptyList(),
+    /** "Best set by": per field and formula, each session's max set by its vector (ExerciseDash.jsx bestSetRows). */
+    val best: List<ExBest> = emptyList(),
     val charted: List<SelectOption> = emptyList(),
     val preferred: String? = null,
     val stop: Int = 0,
@@ -767,6 +769,10 @@ data class ExCard(
 
 @Serializable data class ExRow(val label: String, val unit: String = "", val cells: List<ExCell>)
 @Serializable data class ExCell(val prev: String, val last: String, val diff: String? = null)
+/** A vector's max in each session: its parts (`prev` null with one session), last against previous (up | down | same). */
+@Serializable data class ExBest(val key: String, val label: String, val prev: List<ExPart>? = null, val last: List<ExPart> = emptyList(), val cmp: String = "same")
+/** A part of a vector ("80 kg"); the head is the attribute it's the max by. */
+@Serializable data class ExPart(val key: String, val text: String, val head: Boolean = false)
 
 /** A trend: points and ticks at 0–1 across and up the chart. */
 @Serializable
@@ -827,6 +833,9 @@ data class SpendingView(
     val rows: List<SpendRow> = emptyList(),
     val empty: String? = null,
     val missing: String? = null,
+    /** Its own eye (moneyLock.js isSpendingShown): whether the amounts show, and what the eye says. */
+    val shown: Boolean = false,
+    val eye: String = "",
 )
 
 /** A category's line: its name, how many entries, the amount, its share of the total, its bar (0–1 of the biggest). */

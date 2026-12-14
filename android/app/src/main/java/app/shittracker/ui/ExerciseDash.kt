@@ -40,7 +40,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.shittracker.Core
+import app.shittracker.ExBest
 import app.shittracker.ExCard
+import app.shittracker.ExPart
 import app.shittracker.ExTrend
 import app.shittracker.ExerciseDashView
 import app.shittracker.get
@@ -75,7 +77,7 @@ private fun ExerciseCard(e: ExCard, core: Core?) {
         if (e.rows.isNotEmpty()) {
             Row(Modifier.fillMaxWidth()) {
                 Text("", Modifier.weight(1.3f))
-                for (h in if (e.single) listOf(tr("value")) else listOf(tr("average"), tr("max"))) Text(h, Modifier.weight(1f), color = C.muted, fontSize = 12.sp, textAlign = TextAlign.End)
+                for (h in if (e.single) listOf(tr("value")) else listOf(tr("average"), tr("std"))) Text(h, Modifier.weight(1f), color = C.muted, fontSize = 12.sp, textAlign = TextAlign.End)
             }
             for (r in e.rows) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Text(buildAnnotatedString {
@@ -91,12 +93,41 @@ private fun ExerciseCard(e: ExCard, core: Core?) {
                 }
             }
         }
+        if (e.best.isNotEmpty()) BestSets(e.best)
         Row(Modifier.clip(Pill).clickable { open = !open }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Chevron(C.accent, 16.dp, rotation = if (open) 270f else 180f)
             Text(tr("Trend"), color = C.accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }
         if (open && core != null) Trend(e, core)
+    }
+}
+
+/** ExerciseDash.jsx BestSets: "Best set by", a row per field and formula: the previous session's set muted above the last's, ↑ ↓ =. */
+@Composable
+private fun BestSets(rows: List<ExBest>) {
+    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Muted(tr("Best set by"), size = 13.sp)
+        for (r in rows) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(r.label, Modifier.width(84.dp), color = C.text, fontSize = 14.sp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                r.prev?.let { Text(vectorText(it, bold = false), color = C.muted, fontSize = 14.sp) }
+                Text(buildAnnotatedString {
+                    append(vectorText(r.last, bold = true))
+                    if (r.prev != null) withStyle(SpanStyle(fontSize = 12.sp, color = when (r.cmp) { "up" -> C.kcal; "down" -> C.prot; else -> C.muted })) {
+                        append("  ${when (r.cmp) { "up" -> "↑"; "down" -> "↓"; else -> "=" }}")
+                    }
+                }, color = C.text, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+/** A vector's parts joined by " · " (muted), its head bold in the last session's. */
+private fun vectorText(parts: List<ExPart>, bold: Boolean) = buildAnnotatedString {
+    parts.forEachIndexed { i, p ->
+        if (i > 0) withStyle(SpanStyle(color = C.muted)) { append(" · ") }
+        if (p.head && bold) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(p.text) } else append(p.text)
     }
 }
 
