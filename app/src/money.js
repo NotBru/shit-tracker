@@ -333,6 +333,25 @@ export const loadSpendCategoryOptions = async () => spendCategoryOptions(await l
 /** A stored spend category, or undefined (none, the old Food, or not a Food). */
 export const spendCategory = (c) => (c !== FOOD && isFood(c) ? c : undefined)
 
+/**
+ * A food's spend category: an own food's default, else the one it was last eaten with (`last`, a consumption), else a
+ * reference food's (external.js referenceSpendCategory, which can't be changed, so the last consumption comes first).
+ */
+export function foodSpendCategory(food, last) {
+  const own = food && !food.readOnly ? spendCategory(food.spendCategory) : undefined
+  return own ?? spendCategory(last?.spendCategory) ?? spendCategory(food?.spendCategory) ?? ''
+}
+
+/**
+ * The Food a money entry's food goes under when it was picked before a category: its spend category (its last
+ * consumption by anyone), else the Food last used. Only a start: the category can be changed.
+ */
+export async function moneyFoodCategory(food) {
+  let last = null
+  if (food) for (const l of await db.logs.filter((x) => x.itemId === food.id).toArray()) if (!(last && last.datetime >= l.datetime)) last = l
+  return foodSpendCategory(food, last) || (await loadCategories()).find(isFood)
+}
+
 /** An entry's category: a food bought before there were categories is Food's. */
 export const categoryOf = (e) => e.category ?? (e.product ? FOOD : null)
 

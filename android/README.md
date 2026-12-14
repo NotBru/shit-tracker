@@ -52,7 +52,10 @@ listed are the web app's screens.
 
 ## Next port
 
-Ported up to 0.2.26. Since (web): nothing yet.
+Ported up to 0.2.26. Since (web):
+
+- Money out: What searches the foods before a category; a food picked brings its category (money.js
+  `moneyFoodCategory`, through core.js), changeable (MoneyScreens.kt `BoughtFields`).
 
 ## Build, install, update
 

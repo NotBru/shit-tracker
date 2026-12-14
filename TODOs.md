@@ -32,3 +32,4 @@
 21. Flat White but the "what" menu doesn't show me the non-concoction Flat White
 22. Positive entries (paid back) count in spending; the same what merged in a category's details
 23. A new category: Food (luxuroid)
+24. Claude: food should have a "default spend category" but not force that to be the category you input in the spend tracker

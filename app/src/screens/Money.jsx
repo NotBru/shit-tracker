@@ -5,7 +5,7 @@ import { loadContext } from '../calc'
 import {
   addCategory, addEntry, addGift, addPayment, addPerson, addTransfer, askToDelete, boughtText, bucketForm, budgetStatus,
   byWeeklyUse, canEdit, cancelEntry, categoryItems, categoryName, confirmPayment, converter, deleteAsks, entryForm, isFood, live,
-  loadBucket, loadBuckets, loadBudgets, loadCategories, loadView, memberIds, money, parseAmount, periodSpan, typedNumber,
+  loadBucket, loadBuckets, loadBudgets, loadCategories, loadView, memberIds, money, moneyFoodCategory, parseAmount, periodSpan, typedNumber,
   removeBucket, removeBudget, removePerson, runway, saveBucket, saveBudget, saveView, setArchived, settlement,
   shownBalances, signedMoney, spendingByCategory, standings, unitPrice,
 } from '../money'
@@ -566,14 +566,21 @@ const CONCOCTIONS_LAST = '\uffff'
 /**
  * What money went out on: a category (Food (outside), Food (homemade), those made, "+ new category…" to make one) and,
  * under it, what in it with how much of it: the Foods' a food from the database (its unit g by default), another's free
- * text with what it had before as suggestions, and a unit that may stay empty ("1 month", "2").
+ * text with what it had before as suggestions, and a unit that may stay empty ("1 month", "2"). With no category yet,
+ * What searches the foods (`foodFirst`, money out): a food picked brings its spend category (moneyFoodCategory), which
+ * can still be changed.
  */
-function BoughtFields({ ctx, category, product, onChange }) {
+function BoughtFields({ ctx, category, product, onChange, foodFirst = false }) {
   const categories = useLiveQuery(loadCategories)
   const past = useLiveQuery(() => (category && !isFood(category) ? categoryItems(category) : null), [category])
   const [naming, setNaming] = useState(null) // the new category's name, while it's typed
   if (!categories) return null
-  const setProduct = (p) => onChange({ product: { itemId: null, label: '', amount: '', unit: isFood(category) ? 'g' : '', ...product, ...p } })
+  const food = category ? isFood(category) : foodFirst // What is a food: a Food's, or out before any category
+  const setProduct = (p) => ({ product: { itemId: null, label: '', amount: '', unit: food ? 'g' : '', ...product, ...p } })
+  async function pickFood(id) {
+    const it = ctx.items.get(id)
+    onChange({ ...(category ? {} : { category: await moneyFoodCategory(it) }), ...setProduct({ itemId: id, label: itemLabel(it) }) })
+  }
   // Between the two Foods the food picked stays; another category starts its item afresh.
   const pick = (c) => (c === NEW_CATEGORY ? setNaming('') : onChange({ category: c, product: isFood(c) && isFood(category) ? product : null }))
   async function make() {
@@ -602,24 +609,24 @@ function BoughtFields({ ctx, category, product, onChange }) {
             </div>
           )}
       </Field>
-      {category && (
+      {naming === null && (category || foodFirst) && (
         <Field label={t('What')}>
-          {isFood(category)
-            ? ctx && <ItemPicker ctx={ctx} value={product?.itemId ?? null} oldBefore={CONCOCTIONS_LAST} onChange={(id) => setProduct({ itemId: id, label: itemLabel(ctx.items.get(id)) })} />
+          {food
+            ? ctx && <ItemPicker ctx={ctx} value={product?.itemId ?? null} oldBefore={CONCOCTIONS_LAST} onChange={pickFood} />
             : (
               <>
                 <input value={product?.label ?? ''} list="money-items" placeholder={t('What, in {category}…', { category })} aria-label={t('Item bought')}
-                  onChange={(e) => setProduct({ label: e.target.value })} />
+                  onChange={(e) => onChange(setProduct({ label: e.target.value }))} />
                 <datalist id="money-items">{past?.items.map((x) => <option key={x} value={x} />)}</datalist>
               </>
             )}
           {shown && (
             <div className="row money-amount">
               <input inputMode="decimal" value={product?.amount ?? ''} placeholder={t('quantity')} aria-label={t('Quantity bought')}
-                onChange={(e) => setProduct({ amount: e.target.value })} />
+                onChange={(e) => onChange(setProduct({ amount: e.target.value }))} />
               <input className="unit-box" value={product?.unit ?? (isFood(category) ? 'g' : '')} list={isFood(category) ? undefined : 'money-units'}
                 placeholder={t('unit')} aria-label={t('unit')}
-                onChange={(e) => setProduct({ unit: e.target.value })} />
+                onChange={(e) => onChange(setProduct({ unit: e.target.value }))} />
               {!isFood(category) && <datalist id="money-units">{past?.units.map((x) => <option key={x} value={x} />)}</datalist>}
               {isFood(category) && <button className="secondary" onClick={() => onChange({ product: null })}>{t('Unlink')}</button>}
             </div>
@@ -670,7 +677,7 @@ export function EntrySheet({ onClose, bucketId, sign = -1, entry = null }) {
         </Field>
         <Field label={t('Date and time')}><DateTimeInput value={form.datetime} onChange={(datetime) => set({ datetime })} /></Field>
         {/* What it went on first (a category and what in it), then the note. */}
-        {!form.opening && form.sign < 0 && <BoughtFields ctx={ctx} category={form.category} product={form.product} onChange={set} />}
+        {!form.opening && form.sign < 0 && <BoughtFields ctx={ctx} category={form.category} product={form.product} onChange={set} foodFirst />}
         {/* Money in, in a bucket of one person's: maybe what it pays back (counted off that category's spending). */}
         {!form.opening && form.sign > 0 && !severalIn(buckets, form.bucketId) && (
           <>
