@@ -91,19 +91,22 @@ export const isOpen = (user) => !hasLock(user) || unlocked === user.id
 
 /** Money is left: it asks for the password again, and every amount is hidden again. */
 export function lock() {
-  if (unlocked == null && !shownAll && !shown.size && !bucketsOpen && period === 'month') return
+  if (unlocked == null && !shownAll && !shown.size && !spendingOn && !spendingOff && !bucketsOpen && period === 'month') return
   unlocked = null
   shownAll = false
   shown.clear()
+  spendingOn = spendingOff = false
   bucketsOpen = false
   period = 'month'
   changed()
 }
 
-// --- Amounts hidden (design.md, Money): every amount is hidden until an eye shows it, all of them (Money's) or one
-// bucket's (its card's, its screen's); hidden again when Money is left, as the password asks again.
+// --- Amounts hidden (design.md, Money): every amount is hidden until an eye shows it, all of them (Money's), one
+// bucket's (its card's, its screen's) or the spending card's; hidden again when Money is left, as the password asks again.
 let shownAll = false
 const shown = new Set() // bucket ids
+let spendingOn = false // the spending card's eye opened (all hidden)
+let spendingOff = false // the spending card's eye shut (all shown)
 let bucketsOpen = false // the homescreen's buckets unfolded: so until Money is left, not just its screen
 
 let period = 'month' // the homescreen's spending period (money.js periodSpan), on Android: kept as the folds are
@@ -126,10 +129,21 @@ export function toggleBuckets() {
 export const isShown = (bucketId) => shownAll || (bucketId != null && shown.has(bucketId))
 export const allShown = () => shownAll
 
+/** Whether the spending card's amounts show: as every amount's eye, unless its own eye says otherwise. */
+export const isSpendingShown = () => (shownAll ? !spendingOff : spendingOn)
+
+/** The spending card's eye: its amounts shown or hidden, the rest as they are. */
+export function toggleSpending() {
+  if (shownAll) spendingOff = !spendingOff
+  else spendingOn = !spendingOn
+  changed()
+}
+
 /** The eye for every amount: all shown, or all hidden again. */
 export function toggleAll() {
   shownAll = !shownAll
   shown.clear()
+  spendingOn = spendingOff = false
   changed()
 }
 

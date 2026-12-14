@@ -10,7 +10,7 @@ import {
   shownBalances, signedMoney, spendingByCategory, standings, unitPrice,
 } from '../money'
 import { isShared, myPersonLink, syncShared, waiting } from '../moneyShare'
-import { allShown, areBucketsOpen, hasLock, isOpen, isShown, onLockChange, rightPassword, setLock, toggleAll, toggleBucket, toggleBuckets, unlock } from '../moneyLock'
+import { allShown, areBucketsOpen, hasLock, isOpen, isShown, isSpendingShown, onLockChange, rightPassword, setLock, toggleAll, toggleBucket, toggleBuckets, toggleSpending, unlock } from '../moneyLock'
 import { toDateStr, toLocalInput } from '../time'
 import { DateTimeInput, Field, ItemPicker, Screen, Select, enterSaves, go, replace } from '../components'
 import { Qr } from './Backup'
@@ -263,10 +263,10 @@ function Missing({ missing, onRates }) {
 
 /**
  * What went out per category, in the base currency, over a period (this month by default): a bar each, the most
- * first; amounts behind the eye for every amount.
+ * first; amounts behind its own eye (as the one for every amount, until it's used).
  */
 function CategoriesCard({ entries, user, conv, period, onPeriod, onRates }) {
-  const shown = isShown()
+  const shown = isSpendingShown()
   const [from, to] = periodSpan(period)
   const s = spendingByCategory(entries, user.id, conv, from, to)
   const top = s.rows[0]?.amount || 1
@@ -278,6 +278,7 @@ function CategoriesCard({ entries, user, conv, period, onPeriod, onRates }) {
         <select className="period" value={period} onChange={(e) => onPeriod(e.target.value)} aria-label={t('Period')}>
           {PERIODS().map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
+        <EyeButton shown={shown} label={t('the spending amounts')} onClick={toggleSpending} />
       </div>
       <div className="budget-left">
         <b>{shownMoney(Math.round(s.total), shown)}</b> {conv.base}
@@ -561,6 +562,9 @@ function PooledSwitch({ value, onChange }) {
 }
 
 const NEW_CATEGORY = '\u0000new' // the category dropdown's "+ new category…"
+// A purchase is seldom a concoction (a batch made at home, or one of the dozens of a café's): its food picker lists
+// them all last, so plain foods aren't pushed past the list's end.
+const CONCOCTIONS_LAST = '\uffff'
 
 /**
  * What money went out on: a category (Food (outside), Food (homemade), those made, "+ new category…" to make one) and,
@@ -604,7 +608,7 @@ function BoughtFields({ ctx, category, product, onChange }) {
       {category && (
         <Field label={t('What')}>
           {isFood(category)
-            ? ctx && <ItemPicker ctx={ctx} value={product?.itemId ?? null} onChange={(id) => setProduct({ itemId: id, label: itemLabel(ctx.items.get(id)) })} />
+            ? ctx && <ItemPicker ctx={ctx} value={product?.itemId ?? null} oldBefore={CONCOCTIONS_LAST} onChange={(id) => setProduct({ itemId: id, label: itemLabel(ctx.items.get(id)) })} />
             : (
               <>
                 <input value={product?.label ?? ''} list="money-items" placeholder={t('What, in {category}…', { category })} aria-label={t('Item bought')}

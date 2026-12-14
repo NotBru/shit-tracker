@@ -1635,7 +1635,7 @@ const missingText = (m) => (m.length ? t('Not counted, no rate: {currencies}', {
 
 /** Money.jsx CategoriesCard: spending per category over the period (moneyLock.js spendingPeriod), in the base currency. */
 function spendingCard(entries, userId, conv) {
-  const shown = ml.isShown()
+  const shown = ml.isSpendingShown()
   const period = ml.spendingPeriod()
   const [from, to] = mo.periodSpan(period)
   const s = mo.spendingByCategory(entries, userId, conv, from, to)

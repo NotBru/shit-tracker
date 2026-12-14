@@ -903,6 +903,7 @@ export default {
   "Show {what}": "Mostrar {what}",
   "“{name}”’s amounts": "los montos de “{name}”",
   "every amount": "todos los montos",
+  "the spending amounts": "los montos de gastos",
   "+ add budget": "+ agregar presupuesto",
   "Past budgets ({n})": "Presupuestos pasados ({n})",
   "Buckets ({n})": "Bolsas ({n})",

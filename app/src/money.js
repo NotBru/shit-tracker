@@ -681,7 +681,8 @@ export function spendingByCategory(entries, userId, conv, from, to) {
     by.set(c, row)
     total += v * r
   }
-  for (const row of by.values()) row.entries.sort((a, b) => b.entry.datetime.localeCompare(a.entry.datetime))
+  // A category's entries as the categories: the most first (then the newest).
+  for (const row of by.values()) row.entries.sort((a, b) => b.amount - a.amount || b.entry.datetime.localeCompare(a.entry.datetime))
   return { total, rows: [...by.values()].sort((a, b) => b.amount - a.amount), missing: [...missing] }
 }
 

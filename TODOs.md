@@ -27,3 +27,6 @@
   Check if we can actually assign one to each food entry.
 17. For every category, I want a “what” value just like the food category has a bound food that represents “what” has been eaten, in order to later on track what has been eaten.
 18. Ensure clicking on an spending category shows the details of what has been spent specifically
+19. Claude: the money tracker doesn't have an eye specific to the spending breakdown
+20. Claude: inside each spend category, sort by amount spent as well
+21. Flat White but the "what" menu doesn't show me the non-concoction Flat White
