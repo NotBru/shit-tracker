@@ -41,12 +41,13 @@ Trackers: exercise, body, food, money.
   add (+) above modify (✎), small round buttons floating over what scrolls (a scrolling dashboard ends in room to
   clear them), each opening its list to their left (one per row) or doing its one thing.
 - Body: 7-day averages and maintenance calories; + -> new measurements; ✎ -> body screen.
-- Exercise: every exercise done in the last 30 days, most recently done first: its last two sessions compared, each
+- Exercise: every exercise done in the last 30 days, most recently done first: its last two sessions (or weeks, from
+  Monday, or months, as picked on top: this device's own) that have it compared, each
   attribute's (fields, effort, formulas) average and std, no errors (one session: against itself); then the best set
   by each field and formula: the max of the vector (it, the other fields by how much they move, std / mean, effort
   last; a higher RIR, a lower RPE), ↑ ↓ = between the two; its trend, folded
   at first: an attribute's average and max per session, the span on a slider. A session: one of the user's, or a day's
-  sets outside any. First, a Sessions card: rated sessions (with or without sets), effort, duration and load, one value each. +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
+  sets outside any. First, a Sessions card: rated sessions (with or without sets), effort, duration and load, one value each (by week or month, their average and std). +: sets, targets, temp notes, exercises, sessions (each -> its screen's new one); ✎: the same (-> their screens).
 - Money: every amount hidden at first, behind an eye: one for all of them (top right), one per bucket (on its card
   and its screen), one for spending; hidden again when Money is left. Spending first: per category (no category apart), the most
   first, a bar each with its share (tapped: its entries, those of one what merged, the most first, each its what, else its note), over this month, the last 30 days, this year or all time. Then the runway: until
@@ -60,7 +61,8 @@ Trackers: exercise, body, food, money.
   first, those with none the last used first (the sheets' pickers too), each its balance per currency (above zero
   green, below red); + add bucket; archived ones, folded. People you share with; set or change the password. With a password, Money and its screens
   ask for it before showing, every time (after another tracker, the app in the background or reloaded), and so do
-  Export and Import; only the screens are blocked, the data is as without it. Bottom right: +/− (money in or
+  Export and Import; only the screens are blocked, the data is as without it; a sheet left open stays as it was
+  (after the background) once it's given. Bottom right: +/− (money in or
   out of a bucket, or an opening balance: what it held before, neither income nor spending; in (one person's bucket), maybe the category it pays back, counted off its spending; out, maybe a category and what in it with how much of it: Food (outside) and Food (homemade) built in, and any made named "Food (…)" (Food (luxuroid)), their
   what a food (concoctions listed last; out, searchable before a category, a food picked bringing its spend category, changeable); others made by the user, their what free text, the unit optional, "1 month" of gym; then a note) above ⇄ (moving money between buckets, or within one to exchange currencies, maybe changing
   currency: both amounts, or one and a price, "1 USD = 1200 ARS", either way round).

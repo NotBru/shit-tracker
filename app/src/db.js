@@ -422,11 +422,17 @@ export async function getConfig() {
   c.language = (await db.config.get('language'))?.value ?? 'en'
   // The tracker the homescreen shows (food, exercise, …): this device's own too.
   c.tracker = (await db.config.get('tracker'))?.value ?? 'food'
+  // What the exercise dashboard compares (exerciseDash.js COMPARE): this device's own too.
+  c.exerciseCompare = (await db.config.get('exerciseCompare'))?.value ?? 'session'
   return c
 }
 
 export function setTracker(tracker) {
   return db.config.put({ key: 'tracker', value: tracker })
+}
+
+export function setExerciseCompare(by) {
+  return db.config.put({ key: 'exerciseCompare', value: by })
 }
 
 export function setLanguage(language) {

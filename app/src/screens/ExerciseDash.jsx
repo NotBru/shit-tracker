@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { getConfig, getCurrentUser } from '../db'
-import { compareVectors, loadExerciseDash } from '../exerciseDash'
+import { getConfig, getCurrentUser, setExerciseCompare } from '../db'
+import { COMPARE, compareVectors, loadExerciseDash, spanLabel } from '../exerciseDash'
 import { EFFORTS } from '../exercise'
 import { SLIDER_STOPS, stopDays, ticks } from '../graphs'
 import { fmt } from '../nutrients'
@@ -10,7 +10,7 @@ import { Chevron } from '../components'
 import { t } from '../i18n'
 
 // The exercise tracker's dashboard (exerciseDash.js): a card per exercise done in the last 30 days, the most recently
-// done first: its last session against the one before by each attribute's average and std, and by its best sets (a
+// done first (on top, what's compared: sessions, weeks or months; "session" below stands for any of them): its last session against the one before by each attribute's average and std, and by its best sets (a
 // vector's max, per field and formula), and its trend (folded at first): one attribute's average and max per session, over a span picked on a slider (Time graphs' stops). The
 // sessions' card (`single`) has one value a session: no average and max, one line.
 
@@ -25,14 +25,20 @@ export default function ExerciseDash() {
   if (!data.list.length) return <p className="muted tracker-soon">{t('No exercise in the last 30 days.')}</p>
   return (
     <div className="ex-dash">
+      <label className="ex-compare-by">
+        <span className="muted small">{t('Compare')}</span>
+        <select value={data.config.exerciseCompare} onChange={(ev) => setExerciseCompare(ev.target.value)} aria-label={t('Compare')}>
+          {COMPARE().map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+      </label>
       {data.list.map((e) => <ExerciseCard key={e.exerciseId} e={e} dayStart={data.config.dayStart} />)}
     </div>
   )
 }
 
 export const signed = (x) => `${x > 0 ? '+' : x < 0 ? '−' : '±'}${fmt(Math.abs(x), 2)}`
-/** "Pull day · 12-08", or "Mon 2026-12-08" for a day's sets outside sessions. */
-export const when = (s) => (s.name ? `${s.name} · ${toLocalInput(new Date(s.start)).slice(5, 10)}` : prettyDay(s.day))
+/** "Pull day · 12-08", "Mon 2026-12-08" for a day's sets outside sessions, or a week's or month's name. */
+export const when = (s) => (s.span ? spanLabel(s) : s.name ? `${s.name} · ${toLocalInput(new Date(s.start)).slice(5, 10)}` : prettyDay(s.day))
 
 function ExerciseCard({ e, dayStart }) {
   const [open, setOpen] = useState(false)

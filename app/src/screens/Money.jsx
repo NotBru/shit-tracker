@@ -34,16 +34,25 @@ function useSharedSync(on = true) {
 
 /**
  * Money's screens behind the user's password (moneyLock.js): `children` once it's given, else a password box. `screen`:
- * for a route of its own (a bucket, People), so the box gets a screen with a back button.
+ * for a route of its own (a bucket, People), so the box gets a screen with a back button. Once given, `children` stay
+ * mounted, hidden, while it's asked again (the app hidden a moment): a sheet half filled in is there as it was.
  */
 export function MoneyGate({ screen = false, children }) {
   const user = useLiveQuery(getCurrentUser)
   const [, bump] = useState(0)
+  const [openedFor, setOpenedFor] = useState(null) // the user Money was opened for here: its screens stay mounted
   useEffect(() => onLockChange(() => bump((n) => n + 1)), [])
+  const open = !!user && isOpen(user)
+  useEffect(() => { if (open && openedFor !== user.id) setOpenedFor(user.id) }, [open, user?.id])
   if (!user) return null
-  if (isOpen(user)) return children
   const box = <LockBox user={user} />
-  return screen ? <Screen title={t('Money')}>{box}</Screen> : box
+  const kept = (open || openedFor === user.id) && <div className="money-gate" hidden={!open}>{children}</div>
+  return (
+    <>
+      {!open && (screen ? <Screen title={t('Money')}>{box}</Screen> : box)}
+      {kept}
+    </>
+  )
 }
 
 function LockBox({ user }) {
