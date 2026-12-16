@@ -1,4 +1,6 @@
 ## Queued
+- Claude, having the Money screen blocked by passport (like when you swap app) shouldn't forget data e.g. when submitting a form
+- Claude, I want the exercises aggregates comparison (maxes) to be computed "sessionly" (last two sessions that have the exercise), weekly and monthly
 
 ## Not queued
 - Ensure PQ
