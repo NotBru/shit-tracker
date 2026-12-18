@@ -1,6 +1,4 @@
 ## Queued
-- Claude, having the Money screen blocked by passport (like when you swap app) shouldn't forget data e.g. when submitting a form
-- Claude, I want the exercises aggregates comparison (maxes) to be computed "sessionly" (last two sessions that have the exercise), weekly and monthly
 
 ## Not queued
 - Ensure PQ
@@ -35,3 +33,5 @@
 22. Positive entries (paid back) count in spending; the same what merged in a category's details
 23. A new category: Food (luxuroid)
 24. Claude: food should have a "default spend category" but not force that to be the category you input in the spend tracker
+25. Claude, having the Money screen blocked by passport (like when you swap app) shouldn't forget data e.g. when submitting a form
+26. Claude, I want the exercises aggregates comparison (maxes) to be computed "sessionly" (last two sessions that have the exercise), weekly and monthly
