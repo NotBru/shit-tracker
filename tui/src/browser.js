@@ -9,11 +9,14 @@ import os from 'node:os'
 import path from 'node:path'
 import v8 from 'node:v8'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 
 export const ORIGIN = (process.env.SHIT_TRACKER_SERVER ?? 'https://track-shit.notbru.xyz').replace(/\/$/, '')
 export const HOME = process.env.SHIT_TRACKER_HOME
   ?? path.join(process.env.XDG_DATA_HOME ?? path.join(os.homedir(), '.local', 'share'), 'shit-tracker')
 fs.mkdirSync(HOME, { recursive: true, mode: 0o700 })
+// Where files go (an export, a label) and are read from (an import): where the TUI was started (run.sh says).
+export const SAVE_DIR = process.env.SHIT_TRACKER_CWD || process.cwd()
 
 const DB_FILE = path.join(HOME, 'indexeddb.v8')
 const STORAGE_FILE = path.join(HOME, 'local-storage.json')
@@ -78,13 +81,30 @@ globalThis.localStorage = {
 
 globalThis.location = { origin: ORIGIN, pathname: '/', hash: '', href: `${ORIGIN}/`, protocol: new URL(ORIGIN).protocol }
 const noop = () => {}
+// A canvas is @napi-rs/canvas's (label.js draws the nutrition label on one); loaded the first time one is made.
+const require = createRequire(import.meta.url)
 globalThis.document = {
   visibilityState: 'visible',
   hidden: false,
   addEventListener: noop,
   removeEventListener: noop,
   documentElement: { lang: 'en', style: { setProperty: noop } },
+  createElement(tag) {
+    if (tag !== 'canvas') throw new Error(`document.createElement('${tag}'): not in the TUI`)
+    return require('@napi-rs/canvas').createCanvas(300, 150)
+  },
 }
+
+// The app's colours (styles.css :root), for what reads them as CSS variables (pie.js piePalette).
+const CSS_VARS = (() => {
+  try {
+    const root = fs.readFileSync(fileURLToPath(new URL('../../app/src/styles.css', import.meta.url)), 'utf8').match(/:root\s*{([^}]*)}/)?.[1] ?? ''
+    return Object.fromEntries([...root.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]))
+  } catch {
+    return {}
+  }
+})()
+globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => CSS_VARS[name] ?? '' })
 
 // --- fetch: the app's relative URLs -------------------------------------------------------------------------------
 

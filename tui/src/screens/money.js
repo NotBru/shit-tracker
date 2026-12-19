@@ -1,7 +1,7 @@
 // Money's screens and sheets (Money.jsx; core.js moneySheets, saveMoneyEntry, saveMove, bucketScreen, bucketEditor,
 // setMoneyPassword…): +/− and ⇄, a bucket, its editor, the password. Behind the password like the apps' (MoneyGate).
 import { Screen } from '../host.js'
-import { amountParts, pad } from '../draw.js'
+import { amountParts, pad, qrLines } from '../draw.js'
 import { checkParts, choiceParts, foodPicker } from '../widgets.js'
 
 // money.js's, through app.js (loaded once the databases are back, as every app module).
@@ -462,5 +462,93 @@ export class RatesEditor extends FormScreen {
     }
     ui.blank()
     ui.line(ui.button(` ${t('Save')} `, () => this.save(), 'inverse green'), '   ', ui.button(t('Cancel'), () => this.host.back()))
+  }
+}
+
+/** People you share with (Money.jsx People; core.js moneyPeople, addPersonFrom, dropPerson): add by link, your own. */
+export class People extends Screen {
+  get title() {
+    return this.t('People you share with')
+  }
+  start() {
+    this.link = ''
+    this.name = ''
+    this.watch('people', () => this.core.moneyPeople())
+    // Shared buckets sync while this shows, as on the homescreen.
+    this.timer = setInterval(() => this.data.people?.list?.length && this.core.moneySync().catch(() => {}), 20_000)
+  }
+  stop() {
+    clearInterval(this.timer)
+    super.stop()
+  }
+  async add() {
+    const r = await this.core.addPersonFrom(this.link, this.name)
+    if (r.alert) return this.host.say(r.alert, 'red')
+    this.link = ''
+    this.name = ''
+    this.host.say(this.t('Saved.'), 'green')
+  }
+  render(ui) {
+    const t = this.t
+    const v = this.data.people
+    if (!v) return ui.line(['…', 'grey'])
+    if (v.locked) return lockBox(this, ui)
+    ui.line([v.user, 'grey'])
+    ui.blank()
+    for (const p of v.list) {
+      ui.line([p.name, 'bold'], [`  ${p.short}`, 'grey'], '  ', ui.button(t('Remove {name}', { name: p.name }), async () => {
+        if (await this.host.ask(p.question)) await this.core.dropPerson(p.id)
+      }, 'red'))
+    }
+    if (!v.list.length) ui.para(t('Nobody yet. Add someone by their link, and give them yours.'), 'grey')
+    ui.blank()
+    ui.heading(t('Add someone: their link or key'))
+    ui.line(ui.input('link', this.link, (x) => {
+      this.link = x
+      this.host.draw()
+    }, { placeholder: 'https://…#/person?key=…', width: 40, submit: () => this.add() }))
+    ui.line(ui.input('name', this.name, (x) => {
+      this.name = x
+      this.host.draw()
+    }, { placeholder: t('Their name (as you call them)'), width: 30, submit: () => this.add() }), '  ', ui.button(t('Add'), () => this.add(), 'inverse green'))
+    ui.blank()
+    ui.heading(t('Your link'))
+    if (v.noBackup) ui.para(v.noBackup, 'orange')
+    if (v.mine) {
+      ui.para(t('Whoever adds you with it can share buckets with you, and you see them once you’ve added them too.'), 'grey')
+      ui.line(ui.button(this.qr ? t('Hide the QR code') : t('Show the QR code'), () => (this.qr = !this.qr)))
+      if (this.qr) for (const row of qrLines(v.mine.qr)) ui.line('  ', [row, 'white'])
+      ui.line([v.mine.link, 'bold'])
+    }
+  }
+}
+
+/** Someone's link opened here (Money.jsx PersonLink, `/person?key=…&name=…`): adding them to the user's people. */
+export class Person extends Screen {
+  get title() {
+    return this.t('Add someone')
+  }
+  start() {
+    this.name = this.query.name ?? ''
+    this.watch('intro', () => this.core.personIntro())
+  }
+  async add() {
+    const r = await this.core.addPersonFrom(this.query.key ?? '', this.name)
+    if (r.alert) return this.host.say(r.alert, 'red')
+    this.host.go('/people', { replace: true })
+  }
+  render(ui) {
+    const t = this.t
+    const v = this.data.intro
+    if (!v) return ui.line(['…', 'grey'])
+    if (v.locked) return lockBox(this, ui)
+    ui.para(v.text)
+    ui.blank()
+    ui.line(...ui.field(t('Their name (as you call them)'), 'name', this.name, (x) => {
+      this.name = x
+      this.host.draw()
+    }, { width: 24, submit: () => this.add() }))
+    ui.blank()
+    ui.line(ui.button(` ${t('Add')} `, () => this.add(), 'inverse green'), '   ', ui.button(t('Cancel'), () => this.host.go('/people', { replace: true })))
   }
 }

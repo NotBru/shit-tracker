@@ -39,25 +39,28 @@ Ctrl-C quits from anywhere (syncing first; a second one quits at once).
 
 | Route | Screen (`src/screens/`) | Ports | Views (core.js) |
 |-------|-------------------------|-------|-----------------|
-| `/` | `home.js` | `Home.jsx`: the tracker on top; food's dashboard (bars as text), body's averages, the exercise dashboard (no trend chart), Money (spending, runway, budgets, buckets) | `home`, `setTracker`, `setExerciseCompare`, `nextLanguage`, `money*` |
+| `/` | `home.js` | `Home.jsx`: the tracker on top, Data and Analysis; food's dashboard (bars as text, the energy pie in 24-bit half blocks, a ring read by its kcal), body's averages, the exercise dashboard (trends as text charts), Money (spending, runway, budgets, buckets) | `home`, `pieScene`, `pieReadout`, `setTracker`, `setExerciseCompare`, `exerciseTrend`, `nextLanguage`, `money*` |
 | `/backup` | `backup.js` | `Backup.jsx` (the secret's QR in half blocks) | `backup*` |
-| `/consumptions`, `/consumptions/:id` | `consumptions.js` | `Consumptions.jsx`, its editor (concoctions too), `ConsumptionInfo.jsx` | `consumptions`, `consumptionEditor`, `saveConsumption`, `consumptionInfo`, `foodSearch` |
+| `/consumptions`, `/consumptions/:id` | `consumptions.js` | `Consumptions.jsx`, its editor (concoctions, "+ register food"), `ConsumptionInfo.jsx` | `consumptions`, `consumptionEditor`, `saveConsumption`, `consumptionInfo`, `foodSearch` |
+| `/foods`, `/foods/:id`, `/foods/external` | `foods.js` | `Foods.jsx` (list, editor: units, components, nutrients), `FoodInfo.jsx`, `External.jsx`, `LabelSheet.jsx` (the PNG saved to a file) | `foods`, `foodEditor`, `saveFood`, `deleteFood`, `foodInfo`, `offSearch`, `offPick`, `labelSheet`, `labelImage` |
+| `/breakdown/:n`, `/explore/:n`, `/graphs` | `analysis.js` | `Breakdown.jsx` (grouping too), `Explore.jsx`, `Graphs.jsx` (a column a day, in characters) | `breakdown*`, `renameGroup`, `ungroup`, `explore*`, `graphs`, `graphsReadout` |
 | `/body` | `body.js` | `Body.jsx` | `body`, `bodyEditor`, `saveBody`, `deltaPlaceholders` |
 | `/notes` | `notes.js` | `Notes.jsx` (text; pictures listed by name) | `notes`, `saveNote`, `deleteNote` |
 | `/users` | `users.js` | `Users.jsx` | `users`, `useUser`, `saveUser`, `deleteUser` |
-| `/sets`, `/sessions` | `exercise.js` | `Sets.jsx`, `Sessions.jsx` | `sets`, `setEditor`, `saveSet`, `exerciseSearch`, `sessions`, `sessionEditor`, `saveSession` |
-| `/bucket/:id`, `/money/entry`, `/money/move`, `/money/password` | `money.js` | `Money.jsx`: Bucket, BucketEditor, EntrySheet, TransferSheet, PasswordSheet, BudgetEditor, ViewEditor, MoneyGate | `bucketScreen`, `bucketEditor`, `moneySheets`, `saveMoneyEntry`, `saveMove`, `budgetEditor`, `moneyViewEditor`, … |
+| `/sets`, `/sessions`, `/exercises`, `/exercise-targets` | `exercise.js` | `Sets.jsx`, `Sessions.jsx`, `Exercises.jsx`, `ExerciseTargets.jsx` | `sets`, `setEditor`, `saveSet`, `exerciseSearch`, `sessions`, `sessionEditor`, `saveSession`, `exercises`, `exerciseEditor`, `saveExercise`, `exTargets`, `exTargetEditor`, `saveExTarget` |
+| `/bucket/:id`, `/people`, `/person`, `/money/entry`, `/money/move`, `/money/password` | `money.js` | `Money.jsx`: Bucket, BucketEditor, People, PersonLink, EntrySheet, TransferSheet, PasswordSheet, BudgetEditor, ViewEditor, MoneyGate | `bucketScreen`, `bucketEditor`, `moneyPeople`, `addPersonFrom`, `personIntro`, `moneySheets`, `saveMoneyEntry`, `saveMove`, `budgetEditor`, `moneyViewEditor`, … |
 | `/targets`, `/config` | `settings.js` | `Targets.jsx`, `Config.jsx` | `targets`, `targetEditor`, `saveTarget`, `config`, `saveConfig` |
+| `/data` | `data.js` | `Home.jsx` DataMenu: export, import (merge or replace), Money's passwords first | `dataLocks`, `dataUnlock`, `exportFile`, `importFile`, `backupOn` |
 
-Not in the TUI yet (a link to one says so): foods (list, editor, info, Open Food Facts), breakdown, explore, time
-graphs, exercises, exercise targets, people, import and export, the nutrition label; on the homescreen, the energy
-pie and the exercise trend charts.
+`/money/*` and `/data` are the TUI's own routes: on the web they're sheets and a menu. Files (exports, labels,
+imports) are paths typed in a box, relative to where `run.sh` was started.
 
 ## How it's put together
 
 - `src/browser.js`: what the app's modules expect of a browser. IndexedDB is `fake-indexeddb`, saved whole to a
   file a moment after every write transaction and on the way out (Blobs, notes' pictures, as their bytes);
-  localStorage a JSON file; `location` the server's origin; relative fetches (`/ciqual.json`) from `../app/public`.
+  localStorage a JSON file; `location` the server's origin; relative fetches (`/ciqual.json`) from `../app/public`;
+  a canvas is `@napi-rs/canvas` (the label); `getComputedStyle` reads `styles.css`'s colours (the pie).
 - `src/engine.js`: loads the saved databases, then the app's modules (`src/app.js`), and starts syncing as
   `main.jsx` does.
 - `src/host.js`: screens and routes; a screen watches views (re-run on every change they read, as `bridge.js`

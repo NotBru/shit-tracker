@@ -3,6 +3,7 @@
 #   ./run.sh [route]     e.g. ./run.sh /consumptions
 # Data: $SHIT_TRACKER_HOME (default ~/.local/share/shit-tracker). Server: $SHIT_TRACKER_SERVER (default production).
 set -e
+export SHIT_TRACKER_CWD="${SHIT_TRACKER_CWD:-$PWD}" # files (exports, labels) go where it was started
 cd "$(dirname "$0")"
 [ -d node_modules ] || npm install --silent
 [ -d ../app/node_modules ] || (cd ../app && npm install --silent)

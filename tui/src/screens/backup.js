@@ -1,6 +1,7 @@
 // Backup (Backup.jsx; core.js backup*): start one with an invite code, or restore one from its secret; then its
 // status, sync now, the secret (and its QR), conflicts to pick a side of, a new secret, forgetting it.
 import { Screen } from '../host.js'
+import { qrLines } from '../draw.js'
 
 export class Backup extends Screen {
   get title() {
@@ -125,20 +126,4 @@ export class Backup extends Screen {
     ui.line(ui.button(v.conflictLabel ? t('Hide the “Merge conflict” label') : t('Show the “Merge conflict” label'), () => this.core.backupConflictLabel(!v.conflictLabel)))
     ui.blank()
   }
-}
-
-/** A QR code's rows ("1" dark) two to a line, in half blocks, with its quiet zone. Dark modules as the terminal's background. */
-function qrLines(rows) {
-  const n = rows.length
-  const dark = (r, c) => r >= 0 && r < n && c >= 0 && c < n && rows[r][c] === '1'
-  const out = []
-  for (let r = -2; r < n + 2; r += 2) {
-    let s = ''
-    for (let c = -2; c < n + 2; c++) {
-      const top = !dark(r, c), bottom = !dark(r + 1, c)
-      s += top && bottom ? '█' : top ? '▀' : bottom ? '▄' : ' '
-    }
-    out.push(s)
-  }
-  return out
 }

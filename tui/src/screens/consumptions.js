@@ -3,6 +3,7 @@
 import { Screen } from '../host.js'
 import { COLOR, macroParts, pad, spanParts } from '../draw.js'
 import { checkParts, choiceParts, foodPicker, unitParts } from '../widgets.js'
+import { FRESH_MS, FoodScreen, LabelSheet } from './foods.js'
 
 export class Consumptions extends Screen {
   get title() {
@@ -102,6 +103,15 @@ export class ConsumptionEditor extends Screen {
     }
   }
 
+  /** "+ register food": a new food (named as typed) in its editor; once saved, it's picked here (`event(id)`). */
+  register(text, event) {
+    this.host.push(new FoodScreen(this.host, { for: 'consumption' }, [], {
+      id: 'new', name: text || null,
+      // A moment later, once the app's foods have it (its units, its label).
+      onCreated: (id) => setTimeout(() => this.host.run(() => this.refresh(event(id))), FRESH_MS),
+    }))
+  }
+
   async save(confirmed = false) {
     const t = this.t
     const s = await this.core.saveConsumption({ consumption: this.reply.consumption, form: this.form }, confirmed)
@@ -128,7 +138,8 @@ export class ConsumptionEditor extends Screen {
       ui.heading(t('Components'))
       f.components.forEach((c, i) => {
         const cv = v.components[i] ?? {}
-        foodPicker(this, ui, `comp${i}`, cv.item, v.search, (id) => this.refresh(['component', [i, id]]), { label: `${i + 1}.` })
+        foodPicker(this, ui, `comp${i}`, cv.item, v.search, (id) => this.refresh(['component', [i, id]]),
+          { label: `${i + 1}.`, register: (text) => this.register(text, (id) => ['component', [i, id]]) })
         ui.line('  ', ...ui.field(t('Amount'), `comp${i}-amount`, c.amount, this.setComponent(i, 'amount'), { width: 7 }),
           '  ', ...ui.field('±', `comp${i}-delta`, c.amountDelta, this.setComponent(i, 'amountDelta'), { placeholder: cv.deltaPlaceholder, width: 5, skip: true }),
           '  ', unitParts(this, ui, `comp${i}-unit`, cv.units, c.unit, this.setComponent(i, 'unit')),
@@ -138,7 +149,7 @@ export class ConsumptionEditor extends Screen {
       ui.line(ui.button(t('+ add component'), () => this.refresh(['addComponent']), 'green'))
       if (v.total) ui.line([v.total, 'grey'])
     } else {
-      foodPicker(this, ui, 'food', v.item, v.search, (id) => this.refresh(['pick', id]), { label: t('Item') })
+      foodPicker(this, ui, 'food', v.item, v.search, (id) => this.refresh(['pick', id]), { label: t('Item'), register: (text) => this.register(text, (id) => ['pick', id]) })
     }
     ui.line(...ui.field(v.amountLabel, 'amount', f.amount, this.set('amount'), this.box('amount', { placeholder: v.amountPlaceholder, width: 8 })),
       '  ', ...ui.field('± Δ', 'amountDelta', f.amountDelta, this.set('amountDelta'), this.box('amountDelta', { placeholder: v.deltaPlaceholder, width: 6, skip: true })),
@@ -179,13 +190,10 @@ export class ConsumptionInfo extends Screen {
     const v = this.data.info
     if (!v) return ui.line(['…', 'grey'])
     if (!v.found) return ui.line([t('This consumption was deleted.'), 'grey'])
-    ui.line([v.subtitle, 'grey'], '   ', ui.button('✎', () => this.host.push(new ConsumptionEditor(this.host, {}, [], { id: this.parts[1] })), 'yellow'))
+    ui.line([v.subtitle, 'grey'], '   ', ui.button('✎', () => this.host.push(new ConsumptionEditor(this.host, {}, [], { id: this.parts[1] })), 'yellow'),
+      v.itemId ? ['   ', ui.button(`🖨 ${t('Nutrition label')}`, () => this.host.push(new LabelSheet(this.host, {}, [], { itemId: v.itemId, logId: this.parts[1], per: '', unit: '' })))] : null)
     ui.blank()
-    for (const l of v.list) {
-      ui.line([pad(l.label, 14), 'grey'], l.link ? ui.button(l.text.map((s) => s.t).join(''), () => this.host.go(l.link), 'bold cyan') : spanParts(l.text),
-        l.tag ? [` ${l.tag}`, 'yellow'] : null)
-      if (l.sub) ui.line(' '.repeat(14), [l.sub, 'grey'])
-    }
+    infoList(this, ui, v.list)
     ui.blank()
     ui.line(macroParts(v.macros))
     energy(ui, v.energy, t)
@@ -194,15 +202,37 @@ export class ConsumptionInfo extends Screen {
   }
 }
 
+/**
+ * Info.kt InfoList (core.js consumptionInfo, foodInfo `list`): a label and its value (rich text; a link opens its
+ * route), a tag, a line under it; notes on their own.
+ */
+export function infoList(screen, ui, list) {
+  const w = Math.min(28, Math.max(14, ...list.map((l) => (l.note ? 0 : (l.label ?? '').length + 1))))
+  for (const l of list) {
+    if (l.note) {
+      ui.para(spanText(l.text), 'grey')
+      continue
+    }
+    const text = l.link ? [ui.button(spanText(l.text), () => screen.host.go(l.link), 'bold cyan'), l.more ? [` ${l.more}`, 'grey'] : null] : spanParts(l.text)
+    ui.line([pad(l.label ?? '', w), 'grey'], text, l.tag ? [` ${l.tag}`, 'yellow'] : null, l.lead ? ['  ', spanParts(l.lead)] : null)
+    if (l.sub) ui.line(' '.repeat(w + 1), [l.sub, 'grey'])
+  }
+}
+const spanText = (spans) => (spans ?? []).map((s) => s.t).join('')
+
 /** EnergyChart: energy by macro, as a legend with bars. */
 export function energy(ui, e, t) {
   ui.blank()
   ui.line([t('Energy'), 'bold underline'], '  ', [`${e.total} ${e.totalPm}`, 'kcal'])
   const tone = { prot: 'prot', fat: 'fat', carb: 'carb', alcohol: 'violet' }
+  // Columns as wide as their longest.
+  const lw = Math.max(...e.legend.map((l) => l.label.length + (l.macro ? 0 : 2))) + 2
+  const gw = Math.max(...e.legend.map((l) => `${l.g} g`.length)) + 2
+  const kw = Math.max(...e.legend.map((l) => `${l.kcal} kcal`.length)) + 2
   for (const l of e.legend) {
     const share = parseFloat(l.pct) || 0
-    ui.line(l.macro ? '' : '  ', [pad(l.label, l.macro ? 16 : 14), l.macro ? `bold ${COLOR[tone[l.tone]] ?? tone[l.tone] ?? ''}` : 'grey'],
-      [pad(`${l.g} g`, 16), null], [pad(`${l.kcal} kcal`, 18), 'grey'], [pad(l.pct, 5), 'bold'],
+    ui.line(l.macro ? '' : '  ', [pad(l.label, l.macro ? lw : lw - 2), l.macro ? `bold ${COLOR[tone[l.tone]] ?? tone[l.tone] ?? ''}` : 'grey'],
+      [pad(`${l.g} g`, gw), null], [pad(`${l.kcal} kcal`, kw), 'grey'], [pad(l.pct, 5), 'bold'],
       l.macro ? ['█'.repeat(Math.round(share / 5)), tone[l.tone] ?? 'grey'] : null)
   }
   ui.para(e.note, 'grey')

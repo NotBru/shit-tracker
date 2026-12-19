@@ -37,7 +37,13 @@ export function foodPicker(screen, ui, key, picked, opts, pick, { label, registe
   ui.line(label ? [`${label} `, 'grey'] : null, picked ? [picked.label, 'bold'] : [t('none'), 'grey'], picked?.recipe ? [` ${t('recipe')}`, 'grey'] : null,
     picked?.made ? [` ${picked.made}`, 'yellow'] : null)
   ui.line('  ', ui.input(key, s.query, (v) => search(v), { placeholder: picked ? t('Change food…') : t('Search foods…'), width: 30, submit: () => s.results[0] && choose(s.results[0]) }),
-    register ? ['  ', ui.button(t('+ register food'), () => register(s.query))] : null)
+    register ? ['  ', ui.button(t('+ register food'), () => {
+      const text = s.query
+      s.query = ''
+      s.results = []
+      s.seq++
+      register(text)
+    })] : null)
   for (const r of s.results) {
     ui.line('    ', ui.button(r.label, () => choose(r), 'cyan'), r.recipe ? [` ${t('recipe')}`, 'grey'] : null, r.made ? [` ${r.made}`, 'yellow'] : null,
       r.per100 ? [`  ${r.per100}`, 'grey'] : null)

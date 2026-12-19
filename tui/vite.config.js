@@ -9,7 +9,7 @@ export default {
   define: { __BUILT_AT__: JSON.stringify(new Date().toISOString()) },
   // The TUI's own imports of the app's packages: the app's copies (one Dexie, the one its db.js uses).
   resolve: { alias: [{ find: /^dexie$/, replacement: fileURLToPath(new URL('../app/node_modules/dexie/import-wrapper-prod.mjs', import.meta.url)) }] },
-  ssr: { noExternal: true, external: ['fake-indexeddb', 'string-width'] },
+  ssr: { noExternal: true, external: ['fake-indexeddb', 'string-width', '@napi-rs/canvas'] },
   build: {
     ssr: true,
     outDir: 'dist',

@@ -21,10 +21,12 @@ const SGR = {
   prot: '38;5;203', fat: '38;5;178', carb: '38;5;255', kcal: '38;5;77', violet: '38;5;141', orange: '38;5;208',
   hint: '1;30;43', hintTyped: '2;30;43', focus: '4;1', panel: '48;5;236',
 }
+/** An SGR name, or a colour as fg=r,g,b / bg=r,g,b (24-bit, for pictures: the pie). */
+const sgr = (s) => SGR[s] ?? (/^(fg|bg)=\d+,\d+,\d+$/.test(s) ? `${s[0] === 'f' ? 38 : 48};2;${s.slice(3).replaceAll(',', ';')}` : '')
 /** `text` in `style`: names from SGR, space-separated ("bold red"). */
 export const paint = (style, text) => {
   if (!style) return text
-  const codes = style.split(' ').filter(Boolean).map((s) => SGR[s] ?? '').filter(Boolean)
+  const codes = style.split(' ').filter(Boolean).map(sgr).filter(Boolean)
   return codes.length ? `\x1b[${codes.join(';')}m${text}\x1b[0m` : text
 }
 
