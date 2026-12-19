@@ -7,6 +7,7 @@ import { Body } from './screens/body.js'
 import { Notes } from './screens/notes.js'
 import { Users } from './screens/users.js'
 import { Sessions, Sets } from './screens/exercise.js'
+import { Config, Targets } from './screens/settings.js'
 import { Bucket, EntrySheet, MoveSheet, PasswordSheet } from './screens/money.js'
 
 const is = (...want) => (parts) => want.length === parts.length && want.every((w, i) => w === '*' || w === parts[i])
@@ -21,6 +22,8 @@ export const ROUTES = [
   [is('users'), Users],
   [is('sets'), Sets],
   [is('sessions'), Sessions],
+  [is('targets'), Targets],
+  [is('config'), Config],
   [is('bucket', '*'), Bucket],
   // The TUI's own: what the apps open as sheets over the homescreen or a bucket.
   [is('money', 'entry'), EntrySheet],

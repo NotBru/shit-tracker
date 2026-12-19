@@ -2,7 +2,7 @@
 // exercise dashboard or Money.
 import { Screen } from '../host.js'
 import { amountParts, barParts, macroParts, pad } from '../draw.js'
-import { BucketEditor, lockBox } from './money.js'
+import { BucketEditor, BudgetEditor, RatesEditor, lockBox } from './money.js'
 
 export class Home extends Screen {
   get title() {
@@ -159,13 +159,18 @@ export class Home extends Screen {
     ui.blank()
     // Runway.
     const r = m.runway
-    ui.line([r.title, 'bold underline'], '  ', r.until ? [r.until, 'bold'] : [r.none, 'grey'], r.days ? [`  ${r.days}`, 'grey'] : null)
+    ui.line(ui.button(r.title, () => this.host.push(new RatesEditor(this.host, {}, [])), 'bold underline'), '  ', r.until ? [r.until, 'bold'] : [r.none, 'grey'], r.days ? [`  ${r.days}`, 'grey'] : null)
     ui.line([r.line, 'grey'])
     if (r.missing) ui.line([r.missing, 'orange'])
     ui.blank()
     // Budgets.
     for (const b of m.budgets) this.budget(ui, b)
-    if (m.past.length) ui.line([m.pastTitle, 'grey'])
+    ui.line(ui.button(t('+ add budget'), () => this.host.push(new BudgetEditor(this.host, {}, [], null)), 'green'))
+    if (m.past.length) {
+      ui.line(ui.button(`${this.pastOpen ? '▾' : '▸'} ${m.pastTitle}`, () => (this.pastOpen = !this.pastOpen), 'grey'))
+      if (this.pastOpen) for (const b of m.past) this.budget(ui, b)
+    }
+    ui.blank()
     // Buckets.
     ui.line(ui.button(`${m.bucketsOpen ? '▾' : '▸'} ${m.bucketsTitle}`, () => this.core.moneyBucketsFold(), 'bold'), '  ',
       ui.button(m.allShown ? '◉ hide all' : '◎ show all', () => this.core.moneyEyeAll()))
@@ -183,7 +188,7 @@ export class Home extends Screen {
   }
 
   budget(ui, b) {
-    ui.line([b.title, 'bold'], [`  ${b.span}`, 'grey'], b.tag ? [`  ${b.tag}`, 'grey'] : null)
+    ui.line(ui.button(b.title, () => this.host.push(new BudgetEditor(this.host, {}, [], b.id)), 'bold'), [`  ${b.span}`, 'grey'], b.tag ? [`  ${b.tag}`, 'grey'] : null)
     ui.line('  ', amountParts(b.left), [b.leftNote, 'grey'])
     if (b.status) ui.line('  ', [b.status, b.alive ? 'green' : 'red'], [b.statusNote, 'grey'])
   }

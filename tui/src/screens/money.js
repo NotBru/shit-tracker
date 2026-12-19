@@ -392,3 +392,75 @@ export class PasswordSheet extends Screen {
     ui.line(ui.button(` ${t('Save')} `, () => this.save(), 'inverse green'), '   ', ui.button(t('Cancel'), () => this.host.back()))
   }
 }
+
+/** A budget (BudgetEditorSheet; `id` null: a new one): currency, limit, from and to. */
+export class BudgetEditor extends FormScreen {
+  constructor(host, query, parts, id = null) {
+    super(host, query, parts)
+    this.id = id
+  }
+  get title() {
+    return this.view?.title ?? '…'
+  }
+  start() {
+    this.host.run(async () => {
+      this.view = await this.core.budgetEditor(this.id)
+      this.form = this.view.form
+      this.host.term.focusInput('limit')
+    })
+  }
+  async save() {
+    const r = await this.core.saveBudgetForm(this.id, this.form)
+    if (r.alert) return this.host.say(r.alert, 'red')
+    this.host.back()
+  }
+  render(ui) {
+    const t = this.t
+    const v = this.view
+    const f = this.form
+    if (!v) return ui.line(['…', 'grey'])
+    ui.para(v.text, 'grey')
+    ui.line(...ui.field(t('Limit'), 'limit', f.limit, this.set('limit'), { width: 12 }), ' ', ui.input('currency', f.currency, this.set('currency', (x) => x.toUpperCase()), { width: 5 }))
+    ui.line(...ui.field(t('From'), 'from', f.from, this.set('from'), { placeholder: 'YYYY-MM-DD', width: 10 }), '  ',
+      ...ui.field(t('To'), 'to', f.to, this.set('to'), { placeholder: 'YYYY-MM-DD', width: 10 }))
+    ui.blank()
+    ui.line(ui.button(` ${t('Save')} `, () => this.save(), 'inverse green'), '   ', ui.button(t('Cancel'), () => this.host.back()),
+      v.canDelete ? ['   ', ui.button(t('Delete'), async () => {
+        if (!(await this.host.ask(v.question))) return
+        await this.core.deleteBudget(this.id)
+        this.host.back()
+      }, 'red')] : null)
+  }
+}
+
+/** The currency spending and the runway count in, and each other currency's rate (ViewEditor). */
+export class RatesEditor extends FormScreen {
+  get title() {
+    return this.view?.title ?? '…'
+  }
+  start() {
+    this.host.run(async () => {
+      this.view = await this.core.moneyViewEditor()
+      this.form = { currency: this.view.currency, rates: Object.fromEntries(this.view.rates.map((r) => [r.currency, r.value])) }
+      this.host.term.focusInput('currency')
+    })
+  }
+  async save() {
+    const r = await this.core.saveMoneyView(this.form)
+    if (r.alert) return this.host.say(r.alert, 'red')
+    this.host.back()
+  }
+  render(ui) {
+    const t = this.t
+    const v = this.view
+    const f = this.form
+    if (!v) return ui.line(['…', 'grey'])
+    ui.para(v.text, 'grey')
+    ui.line(...ui.field(t('Currency'), 'currency', f.currency, this.set('currency', (x) => x.toUpperCase()), { width: 5 }))
+    for (const r of v.rates) {
+      ui.line('  ', `1 ${pad(r.currency, 4)} = `, ui.input(`rate-${r.currency}`, f.rates[r.currency] ?? '', (x) => this.put({ rates: { ...f.rates, [r.currency]: x } }), { placeholder: r.placeholder, width: 12 }), ` ${f.currency}`)
+    }
+    ui.blank()
+    ui.line(ui.button(` ${t('Save')} `, () => this.save(), 'inverse green'), '   ', ui.button(t('Cancel'), () => this.host.back()))
+  }
+}

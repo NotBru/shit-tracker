@@ -46,11 +46,12 @@ Ctrl-C quits from anywhere (syncing first; a second one quits at once).
 | `/notes` | `notes.js` | `Notes.jsx` (text; pictures listed by name) | `notes`, `saveNote`, `deleteNote` |
 | `/users` | `users.js` | `Users.jsx` | `users`, `useUser`, `saveUser`, `deleteUser` |
 | `/sets`, `/sessions` | `exercise.js` | `Sets.jsx`, `Sessions.jsx` | `sets`, `setEditor`, `saveSet`, `exerciseSearch`, `sessions`, `sessionEditor`, `saveSession` |
-| `/bucket/:id`, `/money/entry`, `/money/move`, `/money/password` | `money.js` | `Money.jsx`: Bucket, BucketEditor, EntrySheet, TransferSheet, PasswordSheet, MoneyGate | `bucketScreen`, `bucketEditor`, `moneySheets`, `saveMoneyEntry`, `saveMove`, … |
+| `/bucket/:id`, `/money/entry`, `/money/move`, `/money/password` | `money.js` | `Money.jsx`: Bucket, BucketEditor, EntrySheet, TransferSheet, PasswordSheet, BudgetEditor, ViewEditor, MoneyGate | `bucketScreen`, `bucketEditor`, `moneySheets`, `saveMoneyEntry`, `saveMove`, `budgetEditor`, `moneyViewEditor`, … |
+| `/targets`, `/config` | `settings.js` | `Targets.jsx`, `Config.jsx` | `targets`, `targetEditor`, `saveTarget`, `config`, `saveConfig` |
 
-Not in the TUI yet (a link to one says so): targets, foods (list, editor, info, Open Food Facts), config, breakdown,
-explore, time graphs, exercises, exercise targets, people, budgets' editor, Money's currency and rates, import and
-export, the nutrition label.
+Not in the TUI yet (a link to one says so): foods (list, editor, info, Open Food Facts), breakdown, explore, time
+graphs, exercises, exercise targets, people, import and export, the nutrition label; on the homescreen, the energy
+pie and the exercise trend charts.
 
 ## How it's put together
 
