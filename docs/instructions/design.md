@@ -10,6 +10,10 @@ Android app: native UI over the web app's own logic (data, calculations, sync), 
 the web app about weekly. Screens not ported yet are the web app's own. Updates through an F-Droid repo on the server.
 Left, it stays up until it's synced (a minute at most).
 
+TUI (terminal): the web app's own logic (views, data, sync) bundled for Node, drawn as text; one more device on the
+backup, syncing before it quits. Every button and box reached Vimium-like: Esc shows a label on each, typing it
+presses it or puts the cursor in it. Screens not ported yet say so.
+
 Production: a Docker image serving the build, at https://track-shit.notbru.xyz (final: data is tied to the origin).
 A backup server beside it, holding only ciphertext. A copy of Open Food Facts beside it too, updated daily.
 

@@ -1,0 +1,13 @@
+{
+  "name": "shit-tracker-tui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "../app/node_modules/.bin/vite build -c vite.config.js",
+    "start": "./run.sh"
+  },
+  "dependencies": {
+    "fake-indexeddb": "6.2.9",
+    "string-width": "8.1.0"
+  }
+}
