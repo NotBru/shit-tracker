@@ -1,5 +1,5 @@
 // shit-tracker in a terminal: the web app's logic and sync (engine.js) under text screens (host.js, screens/).
-import { start, stop } from './engine.js'
+import { setVisible, start, stop } from './engine.js'
 import { Host } from './host.js'
 import { ROUTES } from './routes.js'
 
@@ -25,6 +25,8 @@ const host = new Host(app, ROUTES, async () => {
   await stop()
   process.exit(0)
 })
+// Leaving the terminal is leaving the app: Money locks, the backup syncs (as a browser tab hidden).
+host.term.onFocus = setVisible
 process.on('SIGTERM', () => host.quit())
 process.on('SIGHUP', () => host.quit())
 host.start(route)

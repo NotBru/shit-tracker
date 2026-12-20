@@ -24,6 +24,7 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 
 | Date | Entry | Status |
 |------|-------|--------|
+| 2026-12-20 | [The TUI: what the apps had that it hadn't](2026-12-20-tui-parity.md) | accepted |
 | 2026-12-19 | [The TUI: every screen](2026-12-19-tui-every-screen.md) | accepted |
 | 2026-12-19 | [A TUI: the web app's logic in Node, labels after Esc](2026-12-19-tui.md) | accepted |
 | 2026-12-16 | [Android 0.2.27: Money kept under its password, exercise compared by week or month, food first](2026-12-16-android-0.2.27.md) | accepted |

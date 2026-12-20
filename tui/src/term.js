@@ -174,19 +174,21 @@ export class Terminal {
     readline.emitKeypressEvents(stdin, { escapeCodeTimeout: 25 })
     if (stdin.isTTY) stdin.setRawMode(true)
     stdin.on('keypress', (str, key) => {
+      // The terminal's focus reports (asked below): the page shown or hidden (main.js: browser.js setVisible).
+      if (key?.code === '[I' || key?.code === '[O') return this.onFocus?.(key.code === '[I')
       try {
         this.onKey(str, key ?? {})
       } catch (e) {
         this.say(String(e?.message ?? e), 'red')
       }
     })
-    this.out.write('\x1b[?1049h\x1b[?25l') // the alternate screen, no cursor
+    this.out.write('\x1b[?1049h\x1b[?25l\x1b[?1004h') // the alternate screen, no cursor, focus reports
     this.out.on('resize', () => this.draw())
     this.draw()
   }
 
   end() {
-    this.out.write('\x1b[?25h\x1b[?1049l')
+    this.out.write('\x1b[?1004l\x1b[?25h\x1b[?1049l')
     if (process.stdin.isTTY) process.stdin.setRawMode(false)
   }
 

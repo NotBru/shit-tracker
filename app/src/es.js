@@ -986,4 +986,9 @@ export default {
   'Show the QR code': 'Mostrar el código QR',
   'Enter saves; Ctrl-J starts a new line (↵).': 'Enter guarda; Ctrl-J empieza una línea nueva (↵).',
   'Change food…': 'Cambiar alimento…',
+  'its file’s path': 'la ruta de su archivo',
+  'Picture': 'Foto',
+  'Save to': 'Guardar en',
+  'No file at {file}': 'No hay ningún archivo en {file}',
+  'not on this device yet': 'todavía no está en este dispositivo',
 }

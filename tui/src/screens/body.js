@@ -94,13 +94,21 @@ class BodyEditor extends Screen {
         x.hint ? [`  ${x.hint}`, 'grey'] : null)
     })
     f.extra.forEach((x, i) => {
-      ui.line(ui.input(`xl-${i}`, x.label, this.setExtra(i, 'label'), { placeholder: t('Name'), width: w - 1 }), ' ',
+      // Body.jsx NameCombo: while its name is being typed, the names used before that match it (core.js bodyNames);
+      // picking one takes its spelling, and its unit if none is set. Enter takes the first.
+      const hints = this.host.term.focus === `xl-${i}` && x.label.trim() ? this.core.bodyNames(x.label, this.body.known).slice(0, 8) : []
+      const pick = (n) => {
+        this.form = { ...this.form, extra: this.form.extra.map((e, j) => (j === i ? { ...e, label: n.label, unit: e.unit || n.unit } : e)) }
+        queueMicrotask(() => this.host.term.focusInput(`xv-${i}`))
+      }
+      ui.line(ui.input(`xl-${i}`, x.label, this.setExtra(i, 'label'), { placeholder: t('Name'), width: w - 1, submit: hints.length ? () => pick(hints[0]) : undefined }), ' ',
         ui.input(`xv-${i}`, x.value, this.setExtra(i, 'value'), { width: 7 }), ' ',
         ui.input(`xu-${i}`, x.unit, this.setExtra(i, 'unit'), { placeholder: t('unit'), width: 4 }), '  ', ['± ', 'grey'],
         ui.input(`xd-${i}`, x.delta, this.setExtra(i, 'delta'), { placeholder: 'auto', width: 5, skip: true }), '  ',
         ui.button('✕', () => {
           this.form = { ...f, extra: f.extra.filter((_, j) => j !== i) }
         }, 'red'))
+      if (hints.length) ui.line('  ', hints.map((n) => [n.near ? [`${t('did you mean')} `, 'grey'] : null, ui.button(`${n.label}${n.unit ? ` · ${n.unit}` : ''}`, () => pick(n), 'cyan'), '  ']))
     })
     // Names used before, to pick for a new row.
     ui.line(ui.button(t('+ measurement'), () => {

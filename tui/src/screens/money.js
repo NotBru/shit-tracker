@@ -277,17 +277,13 @@ export class Bucket extends Screen {
     }
     if (v.waiting) ui.para(v.waiting, 'yellow')
     if (v.asks) ui.para(v.asks, 'orange')
-    for (const p of v.settle) {
-      ui.line('  ', p.text, ` ${p.amount}`, p.mine ? ['  ', ui.button(t('I paid it'), async () => {
-        if (!(await this.host.ask(p.question))) return
-        const r = await this.core.bucketPay(this.id, p.pay)
-        if (r.alert) this.host.say(r.alert, 'red')
-      }, 'green')] : null)
+    // Several people's: who owes whom (shown when asked, or while a payment waits) and giving to the bucket.
+    if (v.several) {
+      ui.blank()
+      ui.line(ui.button(t('Who owes whom'), () => (this.settling = !this.settling), this.settling ? 'inverse' : 'cyan'), '   ',
+        ui.button(t('Give to the bucket'), () => this.host.push(new GiftSheet(this.host, {}, [], v)), 'cyan'))
     }
-    for (const p of v.pending) {
-      ui.line('  ', p.text, ` ${p.amount}`, p.waiting ? [`  ${p.waiting}`, 'grey'] : null, p.canConfirm ? ['  ', ui.button(t('Confirm'), () => this.core.bucketConfirm(p.id), 'green')] : null)
-    }
-    if (v.even) ui.line('  ', [v.even, 'grey'])
+    if (v.several && (this.settling || v.pending.length)) this.settle(ui, v)
     ui.blank()
     ui.heading(t('History'))
     for (const e of v.history) {
@@ -300,6 +296,56 @@ export class Bucket extends Screen {
       }, 'red') : null)
       ui.line('  ', [e.meta, 'grey'])
     }
+    if (!v.history.length) ui.line([t('Nothing in or out yet.'), 'grey'])
+  }
+  /** Money.jsx Settle: the payments that even things up, and those waiting for their payee. */
+  settle(ui, v) {
+    const t = this.t
+    for (const p of v.settle) {
+      ui.line('  ', p.text, ` ${p.amount}`, p.mine ? ['  ', ui.button(t('I paid it'), async () => {
+        if (!(await this.host.ask(p.question))) return
+        const r = await this.core.bucketPay(this.id, p.pay)
+        if (r.alert) this.host.say(r.alert, 'red')
+      }, 'green')] : null)
+    }
+    for (const p of v.pending) {
+      ui.line('  ', p.text, ` ${p.amount}`, p.waiting ? [`  ${p.waiting}`, 'grey'] : null, p.canConfirm ? ['  ', ui.button(t('Confirm'), () => this.core.bucketConfirm(p.id), 'green')] : null)
+    }
+    if (v.even) ui.line('  ', [v.even, 'grey'])
+  }
+}
+
+/** Money.jsx GiftSheet (core.js bucketGift): some of the user's in a bucket of several becomes everyone's alike. */
+class GiftSheet extends FormScreen {
+  constructor(host, query, parts, bucket) {
+    super(host, query, parts)
+    this.bucket = bucket
+    this.form = { amount: '', currency: bucket.currencies?.[0] ?? '', note: '' }
+  }
+  get title() {
+    return this.t('Give to the bucket')
+  }
+  start() {
+    this.watch('locked', async () => (await this.core.moneyPeople()).locked ?? false)
+    queueMicrotask(() => this.host.term.focusInput('amount'))
+  }
+  async save() {
+    const r = await this.core.bucketGift(this.bucket.id, this.form)
+    if (r.alert) return this.host.say(r.alert, 'red')
+    this.host.back()
+    this.host.say(this.t('Saved.'), 'green')
+  }
+  render(ui) {
+    const t = this.t
+    const f = this.form
+    if (this.data.locked) return lockBox(this, ui)
+    ui.para(t('Some of what’s yours in it becomes everyone’s alike.'), 'grey')
+    ui.line(...ui.field(t('Amount'), 'amount', f.amount, this.set('amount'), { width: 12 }), ' ',
+      ui.input('currency', f.currency, this.set('currency', (v) => v.toUpperCase()), { width: 5, placeholder: 'ARS' }),
+      (this.bucket.currencies ?? []).filter((c) => c !== f.currency).map((c) => [' ', ui.button(c, () => this.put({ currency: c }), 'grey')]))
+    ui.line(...ui.field(t('Note'), 'note', f.note, this.set('note'), { width: 30 }))
+    ui.blank()
+    ui.line(ui.button(` ${t('Save')} `, () => this.save(), 'inverse green'), '   ', ui.button(t('Cancel'), () => this.host.back()))
   }
 }
 

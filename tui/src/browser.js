@@ -83,16 +83,48 @@ globalThis.location = { origin: ORIGIN, pathname: '/', hash: '', href: `${ORIGIN
 const noop = () => {}
 // A canvas is @napi-rs/canvas's (label.js draws the nutrition label on one); loaded the first time one is made.
 const require = createRequire(import.meta.url)
+// Shown while the terminal has focus (term.js reads the terminal's focus reports): leaving it hides the page as
+// switching apps does, so the app's own listeners run (Money locks, moneyLock.js; the backup syncs, backup.js).
+const page = new EventTarget()
 globalThis.document = {
   visibilityState: 'visible',
   hidden: false,
-  addEventListener: noop,
-  removeEventListener: noop,
+  addEventListener: (...a) => page.addEventListener(...a),
+  removeEventListener: (...a) => page.removeEventListener(...a),
   documentElement: { lang: 'en', style: { setProperty: noop } },
   createElement(tag) {
     if (tag !== 'canvas') throw new Error(`document.createElement('${tag}'): not in the TUI`)
     return require('@napi-rs/canvas').createCanvas(300, 150)
   },
+}
+/** The terminal got (true) or lost focus: the page shown or hidden, and `visibilitychange` if that changed. */
+export function setVisible(visible) {
+  if (document.hidden === !visible) return
+  document.hidden = !visible
+  document.visibilityState = visible ? 'visible' : 'hidden'
+  page.dispatchEvent(new Event('visibilitychange'))
+}
+
+// Pictures (temp notes' shrink, notes.js): decoded by @napi-rs/canvas, which a canvas draws as a browser's would.
+globalThis.createImageBitmap = async (blob) => {
+  const img = await require('@napi-rs/canvas').loadImage(Buffer.from(await blob.arrayBuffer()))
+  img.close = noop
+  return img
+}
+// FileReader, as far as the app uses it: a Blob as a data: URL (core.js notePicture).
+globalThis.FileReader = class FileReader {
+  readAsDataURL(blob) {
+    blob.arrayBuffer().then(
+      (b) => {
+        this.result = `data:${blob.type || 'application/octet-stream'};base64,${Buffer.from(b).toString('base64')}`
+        this.onload?.()
+      },
+      (e) => {
+        this.error = e
+        this.onerror?.()
+      },
+    )
+  }
 }
 
 // The app's colours (styles.css :root), for what reads them as CSS variables (pie.js piePalette).

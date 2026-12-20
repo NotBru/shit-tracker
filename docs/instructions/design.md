@@ -12,7 +12,7 @@ Left, it stays up until it's synced (a minute at most).
 
 TUI (terminal): the web app's own logic (views, data, sync) bundled for Node, drawn as text; one more device on the
 backup, syncing before it quits. Every button and box reached Vimium-like: Esc shows a label on each, typing it
-presses it or puts the cursor in it. Every screen of the web app; files (exports, labels) where it was started.
+presses it or puts the cursor in it. Every screen of the web app; files (exports, labels, pictures) where it was started.
 
 Production: a Docker image serving the build, at https://track-shit.notbru.xyz (final: data is tied to the origin).
 A backup server beside it, holding only ciphertext. A copy of Open Food Facts beside it too, updated daily.

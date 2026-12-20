@@ -1,7 +1,7 @@
 // The TUI's engine: the web app's logic in Node (browser.js), with its databases back from the last run.
 import { dropLock, restoreDatabases, saveDatabases, takeLock } from './browser.js'
 
-export { HOME, ORIGIN, saveDatabases } from './browser.js'
+export { HOME, ORIGIN, saveDatabases, setVisible } from './browser.js'
 
 /**
  * Loads the app's modules over this data folder's databases: {app} (app.js). `sync`: starts syncing as the web app

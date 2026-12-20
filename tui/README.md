@@ -33,7 +33,9 @@ one in sight; typing it presses the button, or puts the cursor in the box.
 | labels | type a label · ⌫ un-types · Esc back to normal |
 | in a box | Enter saves (or the box's own action: the first match of a search) · Tab, ↓ ↑ the next box (± boxes only by their label) · Esc leaves it and shows the labels · `^a` `^e` `^u` `^k` `^w` · `^j` a new line (notes) |
 
-Ctrl-C quits from anywhere (syncing first; a second one quits at once).
+Ctrl-C quits from anywhere (syncing first; a second one quits at once). Leaving the terminal (another window or tmux
+pane, where the terminal reports focus: tmux needs `set -g focus-events on`) is leaving the app: Money asks its
+password again. A picture: `n` `p` (or ▸ ◂) for the note's next and previous.
 
 ## Screens
 
@@ -44,11 +46,11 @@ Ctrl-C quits from anywhere (syncing first; a second one quits at once).
 | `/consumptions`, `/consumptions/:id` | `consumptions.js` | `Consumptions.jsx`, its editor (concoctions, "+ register food"), `ConsumptionInfo.jsx` | `consumptions`, `consumptionEditor`, `saveConsumption`, `consumptionInfo`, `foodSearch` |
 | `/foods`, `/foods/:id`, `/foods/external` | `foods.js` | `Foods.jsx` (list, editor: units, components, nutrients), `FoodInfo.jsx`, `External.jsx`, `LabelSheet.jsx` (the PNG saved to a file) | `foods`, `foodEditor`, `saveFood`, `deleteFood`, `foodInfo`, `offSearch`, `offPick`, `labelSheet`, `labelImage` |
 | `/breakdown/:n`, `/explore/:n`, `/graphs` | `analysis.js` | `Breakdown.jsx` (grouping too), `Explore.jsx`, `Graphs.jsx` (a column a day, in characters) | `breakdown*`, `renameGroup`, `ungroup`, `explore*`, `graphs`, `graphsReadout` |
-| `/body` | `body.js` | `Body.jsx` | `body`, `bodyEditor`, `saveBody`, `deltaPlaceholders` |
-| `/notes` | `notes.js` | `Notes.jsx` (text; pictures listed by name) | `notes`, `saveNote`, `deleteNote` |
+| `/body` | `body.js` | `Body.jsx` (NameCombo: names used before, as typed) | `body`, `bodyEditor`, `bodyNames`, `saveBody`, `deltaPlaceholders` |
+| `/notes` | `notes.js` | `Notes.jsx` (pictures added by their file's path, seen in half blocks or saved to a file) | `notes`, `notePick`, `notePicture`, `saveNote`, `deleteNote` |
 | `/users` | `users.js` | `Users.jsx` | `users`, `useUser`, `saveUser`, `deleteUser` |
 | `/sets`, `/sessions`, `/exercises`, `/exercise-targets` | `exercise.js` | `Sets.jsx`, `Sessions.jsx`, `Exercises.jsx`, `ExerciseTargets.jsx` | `sets`, `setEditor`, `saveSet`, `exerciseSearch`, `sessions`, `sessionEditor`, `saveSession`, `exercises`, `exerciseEditor`, `saveExercise`, `exTargets`, `exTargetEditor`, `saveExTarget` |
-| `/bucket/:id`, `/people`, `/person`, `/money/entry`, `/money/move`, `/money/password` | `money.js` | `Money.jsx`: Bucket, BucketEditor, People, PersonLink, EntrySheet, TransferSheet, PasswordSheet, BudgetEditor, ViewEditor, MoneyGate | `bucketScreen`, `bucketEditor`, `moneyPeople`, `addPersonFrom`, `personIntro`, `moneySheets`, `saveMoneyEntry`, `saveMove`, `budgetEditor`, `moneyViewEditor`, … |
+| `/bucket/:id`, `/people`, `/person`, `/money/entry`, `/money/move`, `/money/password` | `money.js` | `Money.jsx`: Bucket, BucketEditor, GiftSheet, People, PersonLink, EntrySheet, TransferSheet, PasswordSheet, BudgetEditor, ViewEditor, MoneyGate | `bucketScreen`, `bucketGift`, `bucketEditor`, `moneyPeople`, `addPersonFrom`, `personIntro`, `moneySheets`, `saveMoneyEntry`, `saveMove`, `budgetEditor`, `moneyViewEditor`, … |
 | `/targets`, `/config` | `settings.js` | `Targets.jsx`, `Config.jsx` | `targets`, `targetEditor`, `saveTarget`, `config`, `saveConfig` |
 | `/data` | `data.js` | `Home.jsx` DataMenu: export, import (merge or replace), Money's passwords first | `dataLocks`, `dataUnlock`, `exportFile`, `importFile`, `backupOn` |
 
@@ -60,7 +62,9 @@ imports) are paths typed in a box, relative to where `run.sh` was started.
 - `src/browser.js`: what the app's modules expect of a browser. IndexedDB is `fake-indexeddb`, saved whole to a
   file a moment after every write transaction and on the way out (Blobs, notes' pictures, as their bytes);
   localStorage a JSON file; `location` the server's origin; relative fetches (`/ciqual.json`) from `../app/public`;
-  a canvas is `@napi-rs/canvas` (the label); `getComputedStyle` reads `styles.css`'s colours (the pie).
+  a canvas is `@napi-rs/canvas` (the label; it also decodes pictures, `createImageBitmap`); `FileReader` as a data:
+  URL; `getComputedStyle` reads `styles.css`'s colours (the pie). The page is hidden while the terminal hasn't got
+  focus (its focus reports), so the app's own `visibilitychange` listeners run: Money locks, the backup syncs.
 - `src/engine.js`: loads the saved databases, then the app's modules (`src/app.js`), and starts syncing as
   `main.jsx` does.
 - `src/host.js`: screens and routes; a screen watches views (re-run on every change they read, as `bridge.js`
