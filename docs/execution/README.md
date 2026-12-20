@@ -26,6 +26,9 @@ Humans read and may comment, but direction belongs in `docs/instructions/`.
 |------|-------|--------|
 | 2026-12-19 | [The TUI: every screen](2026-12-19-tui-every-screen.md) | accepted |
 | 2026-12-19 | [A TUI: the web app's logic in Node, labels after Esc](2026-12-19-tui.md) | accepted |
+| 2026-12-16 | [Android 0.2.27: Money kept under its password, exercise compared by week or month, food first](2026-12-16-android-0.2.27.md) | accepted |
+| 2026-12-16 | [Exercise dashboard: compared by session, week or month](2026-12-16-exercise-compare-by.md) | accepted |
+| 2026-12-16 | [Money's password asked again keeps what was being typed](2026-12-16-money-lock-keeps-forms.md) | accepted |
 | 2026-12-14 | [Money out: a food found before its category](2026-12-14-money-food-first.md) | accepted |
 | 2026-12-14 | [README and app descriptions: every tracker, not only food](2026-12-14-readme-all-trackers.md) | accepted |
 | 2026-12-14 | [Android 0.2.26: Foods made, paid back, spending eye, best sets](2026-12-14-android-0.2.26.md) | accepted |

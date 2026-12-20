@@ -749,7 +749,11 @@ data class ExTargetEditorView(
 // --- Exercise dashboard (core.js home's `exercise`, exerciseTrend) ---
 
 @Serializable
-data class ExerciseDashView(val empty: String? = null, val cards: List<ExCard> = emptyList())
+data class ExerciseDashView(
+    val empty: String? = null, val cards: List<ExCard> = emptyList(),
+    // What's compared: sessions, weeks or months (core.js setExerciseCompare).
+    val compareTitle: String = "", val compare: String = "session", val compareLabel: String = "", val compares: List<SelectOption> = emptyList(),
+)
 
 /** An exercise's card: its last two sessions compared per attribute (avg, std: prev → last, the change) and by best sets. */
 @Serializable

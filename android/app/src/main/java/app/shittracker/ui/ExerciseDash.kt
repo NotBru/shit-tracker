@@ -22,6 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -60,8 +63,16 @@ fun ExerciseDash(view: ExerciseDashView?, core: Core?) {
         Text(view.empty, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp), color = C.muted, fontSize = 16.sp, textAlign = TextAlign.Center)
         return
     }
+    val scope = rememberCoroutineScope()
     // Room at the bottom to scroll the last card clear of the + and ✎ buttons.
     Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 136.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // `.ex-compare-by`: what's compared, at the right.
+        if (view.compares.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+            Text(view.compareTitle, color = C.muted, fontSize = 13.sp)
+            Box(Modifier.width(150.dp)) {
+                SelectBox(view.compareLabel, view.compares, view.compare, { by -> core?.let { c -> scope.launch { runCatching { c.call("setExerciseCompare", JsonPrimitive(by)) } } } }, searchable = false)
+            }
+        }
         for (card in view.cards) ExerciseCard(card, core)
     }
 }

@@ -85,6 +85,7 @@ import app.shittracker.get
 import app.shittracker.Bar
 import app.shittracker.DashRow
 import app.shittracker.HomeView
+import app.shittracker.MoneyHomeView
 import app.shittracker.PieErrPt
 import app.shittracker.PieRef
 import app.shittracker.PieScene
@@ -158,21 +159,29 @@ fun HomeScreen(
                 TrackerHome(list(true), list(false)) { ExerciseDash(view?.exercise, actions.core) }
             }
             // Money: its buckets (MoneyScreens.kt); +/− puts money in or takes it out, ⇄ moves it between buckets. With a
-            // password, only that until it's given (moneyLock.js).
-            "money" -> if (view?.money?.locked == true && actions.core != null) LockBox(actions.core!!) else {
+            // password, only that until it's given (moneyLock.js); once given, kept under it while it's asked again (MoneyGate).
+            "money" -> {
                 var sheet by remember { mutableStateOf<String?>(null) }
-                TrackerHome(Act({ sheet = "entry" }), Act({ sheet = "move" }), icons = listOf(tr("Money in or out") to plusMinusIcon, tr("Move money") to moveIcon)) {
-                    MoneyHome(view?.money, actions.core, actions::go) { sheet = it }
-                }
-                // Sheets over the whole screen: inside the scrolling list they'd have no height to fill.
+                val locked = view?.money?.locked == true
+                val last = remember { arrayOfNulls<MoneyHomeView>(1) } // the last view while open
+                if (!locked) last[0] = view?.money
+                val money = last[0] // read here, not in the gate's lambda: a new view recomposes it
                 val core = actions.core
-                if (core != null) when (sheet) {
-                    "entry" -> EntrySheet(core, null) { sheet = null }
-                    "move" -> MoveSheet(core) { sheet = null }
-                    "bucket" -> BucketEditorSheet(core, null, { sheet = null }) { sheet = null }
-                    "password" -> PasswordSheet(core) { sheet = null }
-                    "view" -> MoneyViewSheet(core) { sheet = null }
-                    else -> sheet?.takeIf { it.startsWith("budget") }?.let { BudgetEditorSheet(core, it.removePrefix("budget").removePrefix(":").ifEmpty { null }) { sheet = null } }
+                MoneyGate(core, locked, kept = money != null, Modifier.weight(1f)) {
+                    Column(Modifier.fillMaxSize()) {
+                        TrackerHome(Act({ sheet = "entry" }), Act({ sheet = "move" }), icons = listOf(tr("Money in or out") to plusMinusIcon, tr("Move money") to moveIcon)) {
+                            MoneyHome(money, core, actions::go) { sheet = it }
+                        }
+                        // Sheets over the whole screen: inside the scrolling list they'd have no height to fill.
+                        if (core != null) when (sheet) {
+                            "entry" -> EntrySheet(core, null) { sheet = null }
+                            "move" -> MoveSheet(core) { sheet = null }
+                            "bucket" -> BucketEditorSheet(core, null, { sheet = null }) { sheet = null }
+                            "password" -> PasswordSheet(core) { sheet = null }
+                            "view" -> MoneyViewSheet(core) { sheet = null }
+                            else -> sheet?.takeIf { it.startsWith("budget") }?.let { BudgetEditorSheet(core, it.removePrefix("budget").removePrefix(":").ifEmpty { null }) { sheet = null } }
+                        }
+                    }
                 }
             }
             else -> Soon(tr("Not built yet."))

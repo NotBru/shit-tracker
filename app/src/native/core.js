@@ -17,7 +17,7 @@ import Dexie from 'dexie'
 import * as ff from '../foodForm'
 import * as forms from '../forms'
 import { BUILTIN_FIELDS, lookalike, nameKey, nameMatches } from '../body'
-import { DEFAULT_CONFIG, fold, searchText, setCurrentUser, setLanguage as setLanguageRow, setTracker as setTrackerRow } from '../db'
+import { DEFAULT_CONFIG, fold, searchText, setCurrentUser, setExerciseCompare as setExerciseCompareRow, setLanguage as setLanguageRow, setTracker as setTrackerRow } from '../db'
 import { TRACKERS, trackerName } from '../screens/Home'
 import * as ex from '../exercise'
 import { matches as exerciseMatches } from '../screens/Exercises'
@@ -40,7 +40,7 @@ import * as mo from '../money'
 import * as ms from '../moneyShare'
 import { historyLine, pendingPayments, personFrom, receivedAmount, signClass, swappedPrice } from '../screens/Money'
 import * as ml from '../moneyLock'
-import { loadExerciseDash } from '../exerciseDash'
+import { COMPARE, loadExerciseDash } from '../exerciseDash'
 import { DEFAULT_STOP, bestSetRows, signed as signedDiff, when as sessionWhen } from '../screens/ExerciseDash'
 import { LANGS, getLang, plural, setLang, t } from '../i18n'
 
@@ -143,6 +143,9 @@ export function pieScene(n, k) {
   const pal = piePalette((name) => rgbOf(style.getPropertyValue(`--${name}`)))
   return { id: lastPie.id, ...scenePie({ ...lastPie, n, k, pal }) }
 }
+
+/** What the exercise dashboard compares (ExerciseDash.jsx): sessions, weeks or months; this device's own. */
+export const setExerciseCompare = (by) => setExerciseCompareRow(by)
 
 /** The homescreen's tracker (Home.jsx TrackerPicker): this device's own. Another than money locks Money (moneyLock.js). */
 export function setTracker(key) {
@@ -1480,8 +1483,12 @@ async function exerciseHome(config) {
   const list = await loadExerciseDash((await getCurrentUser()).id, config)
   dashLast = { list, dayStart: config.dayStart }
   if (!list.length) return { empty: t('No exercise in the last 30 days.'), cards: [] }
+  // What's compared (ExerciseDash.jsx's Compare): sessions, weeks or months.
+  const compares = COMPARE().map(([value, label]) => ({ value, label }))
+  const compare = compares.find((o) => o.value === config.exerciseCompare) ?? compares[0]
   return {
     empty: null,
+    compareTitle: t('Compare'), compare: compare.value, compareLabel: compare.label, compares,
     cards: list.map((e) => {
       const { last, prev } = e
       const charted = e.attributes.filter((a) => e.sessions.some((x) => x.stats[a.key]))
@@ -1809,6 +1816,11 @@ export async function moneyCategoryAdd(name) {
 
 /** A category's past items and units (not Food's), the last used first: suggestions. */
 export const moneyCategoryItems = (category) => mo.categoryItems(category)
+
+/** Money out's food picked before a category (Money.jsx BoughtFields `foodFirst`): {category}, the Food it goes under (money.js moneyFoodCategory). */
+export async function moneyFoodCategory(itemId) {
+  return { category: (await mo.moneyFoodCategory((await ctxNow()).items.get(itemId))) ?? null }
+}
 
 /**
  * Saves a +/− form: {alert} (null: saved). Out, its category ('' none) and item: Food's a food {itemId, label,

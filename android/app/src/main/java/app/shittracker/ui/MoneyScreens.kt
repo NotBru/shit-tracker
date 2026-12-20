@@ -3,6 +3,7 @@ package app.shittracker.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -411,6 +413,22 @@ fun LockBox(core: Core, onOpened: () -> Unit = {}) {
     }
 }
 
+/**
+ * Money.jsx MoneyGate: `content` while Money is open, else its password (`screen`: on a screen of its own, under
+ * "Money"). Once open (`kept`), `content` stays composed under the password while it's asked again (the app in the
+ * background), so a sheet half filled in is there as it was once it's given.
+ */
+@Composable
+fun MoneyGate(core: Core?, locked: Boolean, kept: Boolean, modifier: Modifier = Modifier, screen: Boolean = false, content: @Composable () -> Unit) {
+    if (core == null) return Box(modifier.fillMaxSize()) { content() }
+    Box(modifier.fillMaxSize()) {
+        if (!locked || kept) Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) { content() }
+        if (locked) Box(
+            Modifier.fillMaxSize().background(C.bg).clickable(remember { MutableInteractionSource() }, indication = null) {},
+        ) { if (screen) LockedScreen(core) else LockBox(core) }
+    }
+}
+
 /** A screen of Money's own (a bucket, People) while it's locked: its password, under "Money". */
 @Composable
 private fun LockedScreen(core: Core, onOpened: () -> Unit = {}) =
@@ -563,7 +581,7 @@ fun EntrySheet(core: Core, bucketId: String?, startSign: Int = -1, entryId: Stri
         Field(tr("Date and time")) { DateTimeBox(f.str("datetime")) { set("datetime" to it) } }
         val opening = f.bool("opening")
         // What it went on first (a category and what in it), then the note.
-        if (!opening && sign < 0) BoughtFields(core, s, f, picked, lastHits, { picked = it }, { lastHits = it }) { p -> set(*p) }
+        if (!opening && sign < 0) BoughtFields(core, s, f, picked, lastHits, { picked = it }, { lastHits = it }, foodFirst = true) { p -> set(*p) }
         // Money in, in a bucket of one person's: maybe what it pays back (counted off that category's spending).
         if (!opening && sign > 0 && bucket?.several != true) {
             BoughtFields(core, s, f, picked, lastHits, { picked = it }, { lastHits = it }) { p -> set(*p) }
@@ -593,7 +611,7 @@ private const val NEW_CATEGORY = "\u0000new" // the category dropdown's "+ new c
 @Composable
 private fun BoughtFields(
     core: Core, s: MoneySheets, f: JsonObject, picked: FoodLabel?, lastHits: List<FoodLabel>,
-    setPicked: (FoodLabel?) -> Unit, setHits: (List<FoodLabel>) -> Unit, set: (Array<Pair<String, Any?>>) -> Unit,
+    setPicked: (FoodLabel?) -> Unit, setHits: (List<FoodLabel>) -> Unit, foodFirst: Boolean = false, set: (Array<Pair<String, Any?>>) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var made by remember { mutableStateOf<List<app.shittracker.SelectOption>>(emptyList()) } // categories made here
@@ -601,6 +619,8 @@ private fun BoughtFields(
     var ask by remember { mutableStateOf<Asking?>(null) }
     val category = f.str("category")
     val product = f.obj("product")
+    // What is a food: a Food's, or money out's before any category (`foodFirst`: the food picked brings its Food).
+    val food = if (category.isNotEmpty()) isFood(category) else foodFirst
     var past by remember(category) { mutableStateOf(CategoryItems()) }
     LaunchedEffect(category) {
         if (category.isNotEmpty() && !isFood(category)) runCatching { core.get(CategoryItems.serializer(), "moneyCategoryItems", JsonPrimitive(category)) }.onSuccess { past = it }
@@ -623,9 +643,19 @@ private fun BoughtFields(
         naming = null
         set(arrayOf("category" to c, "product" to null))
     }
-    fun setProduct(vararg p: Pair<String, String>) {
-        val base = product ?: js("itemId" to null, "label" to "", "amount" to "", "unit" to if (isFood(category)) "g" else "")
-        set(arrayOf("product" to p.fold(base) { o, (k, v) -> o.with(k, v) }))
+    fun productWith(vararg p: Pair<String, String>): JsonObject {
+        val base = product ?: js("itemId" to null, "label" to "", "amount" to "", "unit" to if (food) "g" else "")
+        return p.fold(base) { o, (k, v) -> o.with(k, v) }
+    }
+    fun setProduct(vararg p: Pair<String, String>) = set(arrayOf("product" to productWith(*p)))
+    // A food picked before a category: its Food too (core.js moneyFoodCategory), changeable.
+    fun pickFood(id: String, label: String) {
+        if (category.isNotEmpty()) return setProduct("itemId" to id, "label" to label)
+        scope.launch {
+            val c = runCatching { core.get(CategoryReply.serializer(), "moneyFoodCategory", JsonPrimitive(id)) }.getOrNull()?.category ?: ""
+            if (c.isNotEmpty() && categories.none { it.value == c }) made = made + app.shittracker.SelectOption(c, categoryName(c))
+            set(arrayOf("category" to c, "product" to productWith("itemId" to id, "label" to label)))
+        }
     }
     Field(tr("Category")) {
         val n = naming
@@ -636,17 +666,17 @@ private fun BoughtFields(
             PillButton(tr("Cancel"), { naming = null }, bg = C.panel, fg = C.text, padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp))
         }
     }
-    if (category.isEmpty()) {
+    if (naming != null || (category.isEmpty() && !foodFirst)) {
         ask?.Show { ask = null }
         return
     }
     Field(tr("What")) {
-        if (isFood(category)) FoodPicker(picked, { q ->
+        if (food) FoodPicker(picked, { q ->
             core.get(ListSerializer(FoodLabel.serializer()), "foodSearch", JsonPrimitive(q), js("oldBefore" to CONCOCTIONS_LAST)).also(setHits)
         }, { id ->
             val hit = lastHits.firstOrNull { it.id == id }
             setPicked(hit)
-            setProduct("itemId" to id, "label" to (hit?.label ?: ""))
+            pickFood(id, hit?.label ?: "")
         }) else {
             TextBox(product?.str("label") ?: "", { setProduct("label" to it) }, placeholder = tr("What, in {category}…", "category" to category))
             val typed = (product?.str("label") ?: "").trim().lowercase()
@@ -655,13 +685,13 @@ private fun BoughtFields(
                 for (h in hints) Chip(h) { setProduct("label" to h) }
             }
         }
-        val shown = if (isFood(category)) product?.str("itemId")?.isNotEmpty() == true else true
+        val shown = if (food) product?.str("itemId")?.isNotEmpty() == true else true
         if (shown) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextBox(product?.str("amount") ?: "", { setProduct("amount" to it) }, Modifier.weight(1f), placeholder = tr("quantity"), decimal = true)
-            TextBox(product?.str("unit") ?: if (isFood(category)) "g" else "", { setProduct("unit" to it) }, Modifier.width(120.dp), placeholder = tr("unit"), capitalize = false)
-            if (isFood(category)) PillButton(tr("Unlink"), { set(arrayOf("product" to null)); setPicked(null) }, bg = C.panel, fg = C.text, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp))
+            TextBox(product?.str("unit") ?: if (food) "g" else "", { setProduct("unit" to it) }, Modifier.width(120.dp), placeholder = tr("unit"), capitalize = false)
+            if (food) PillButton(tr("Unlink"), { set(arrayOf("product" to null)); setPicked(null) }, bg = C.panel, fg = C.text, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp))
         }
-        if (!isFood(category) && past.units.isNotEmpty() && (product?.str("unit") ?: "").isEmpty())
+        if (!food && past.units.isNotEmpty() && (product?.str("unit") ?: "").isEmpty())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (u in past.units.take(6)) Chip(u) { setProduct("unit" to u) }
             }
@@ -765,51 +795,54 @@ fun BucketScreen(view: BucketView?, core: Core) {
     var settling by rememberSaveable { mutableStateOf(false) }
     var ask by remember { mutableStateOf<Asking?>(null) }
     val scope = rememberCoroutineScope()
-    val syncError = rememberMoneySync(if (view?.shared == true) core else null)
-    if (view?.locked == true) return LockedScreen(core)
-    if (view?.missing != null) {
-        ScreenFrame(tr("Bucket"), onBack = core::back) { Muted(view.missing) }
-        return
-    }
-    Box(Modifier.fillMaxSize()) {
-        ScreenFrame(view?.title ?: "", view?.subtitle?.ifEmpty { null }, onBack = core::back, side = 88.dp, right = {
-            if (view != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EyeButton(view.shown, view.eye) { scope.launch { runCatching { core.call("moneyEyeBucket", JsonPrimitive(view.id)) } } }
-                RoundIconButton(tr("Edit bucket"), { editing = true }) { EditIcon() }
-            }
-        }) {
-            if (view == null) return@ScreenFrame
-            Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (b in view.balances) Text(amountText(b, 28), color = C.muted, fontSize = 18.sp)
-                if (view.people.isNotEmpty()) PeopleLine(view)
-                view.waiting?.let { Muted(it, size = 13.sp) }
-                view.asks?.let { Text(it, color = C.warn, fontSize = 13.sp, textAlign = TextAlign.Center) }
-                syncError?.let { Text(tr("Sync failed: {error}", "error" to it), color = C.warn, fontSize = 13.sp, textAlign = TextAlign.Center) }
-            }
-            if (view.several) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton(tr("Who owes whom"), { settling = !settling }, Modifier.weight(1f), bg = if (settling) C.accent else C.panel,
-                        fg = if (settling) C.onAccent else C.text, padding = PaddingValues(vertical = 12.dp), fontSize = 15.sp)
-                    PillButton(tr("Give to the bucket"), { sheet = "gift" }, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(vertical = 12.dp), fontSize = 15.sp)
+    val locked = view?.locked == true
+    val last = remember { arrayOfNulls<BucketView>(1) } // the last view while open: kept under the password (MoneyGate)
+    if (!locked) last[0] = view
+    val shown = last[0] // read here, not in the gate's lambda: a new view recomposes it
+    val syncError = rememberMoneySync(if (shown?.shared == true) core else null)
+    MoneyGate(core, locked, kept = shown != null, screen = true) {
+        val view = shown
+        if (view?.missing != null) ScreenFrame(tr("Bucket"), onBack = core::back) { Muted(view.missing) }
+        else Box(Modifier.fillMaxSize()) {
+            ScreenFrame(view?.title ?: "", view?.subtitle?.ifEmpty { null }, onBack = core::back, side = 88.dp, right = {
+                if (view != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EyeButton(view.shown, view.eye) { scope.launch { runCatching { core.call("moneyEyeBucket", JsonPrimitive(view.id)) } } }
+                    RoundIconButton(tr("Edit bucket"), { editing = true }) { EditIcon() }
                 }
-                if (settling || view.pending.isNotEmpty()) Settle(view, settling, core) { ask = it }
+            }) {
+                if (view == null) return@ScreenFrame
+                Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (b in view.balances) Text(amountText(b, 28), color = C.muted, fontSize = 18.sp)
+                    if (view.people.isNotEmpty()) PeopleLine(view)
+                    view.waiting?.let { Muted(it, size = 13.sp) }
+                    view.asks?.let { Text(it, color = C.warn, fontSize = 13.sp, textAlign = TextAlign.Center) }
+                    syncError?.let { Text(tr("Sync failed: {error}", "error" to it), color = C.warn, fontSize = 13.sp, textAlign = TextAlign.Center) }
+                }
+                if (view.several) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillButton(tr("Who owes whom"), { settling = !settling }, Modifier.weight(1f), bg = if (settling) C.accent else C.panel,
+                            fg = if (settling) C.onAccent else C.text, padding = PaddingValues(vertical = 12.dp), fontSize = 15.sp)
+                        PillButton(tr("Give to the bucket"), { sheet = "gift" }, Modifier.weight(1f), bg = C.panel, fg = C.text, padding = PaddingValues(vertical = 12.dp), fontSize = 15.sp)
+                    }
+                    if (settling || view.pending.isNotEmpty()) Settle(view, settling, core) { ask = it }
+                }
+                // In at the left, out at the right: each opens the sheet on its side.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AddRow("+ ${tr("in")}", { sheet = "in" }, Modifier.weight(1f))
+                    AddRow("− ${tr("out")}", { sheet = "out" }, Modifier.weight(1f))
+                }
+                for (e in view.history) HistoryRow(e, if (e.editable) ({ sheet = "edit:${e.id}" }) else null) {
+                    ask = Asking(tr("Cancel this entry?"), tr("Cancel this entry")) { scope.launch { runCatching { core.call("bucketCancel", JsonPrimitive(e.id)) } } }
+                }
+                if (view.history.isEmpty()) Muted(tr("Nothing in or out yet."))
             }
-            // In at the left, out at the right: each opens the sheet on its side.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AddRow("+ ${tr("in")}", { sheet = "in" }, Modifier.weight(1f))
-                AddRow("− ${tr("out")}", { sheet = "out" }, Modifier.weight(1f))
-            }
-            for (e in view.history) HistoryRow(e, if (e.editable) ({ sheet = "edit:${e.id}" }) else null) {
-                ask = Asking(tr("Cancel this entry?"), tr("Cancel this entry")) { scope.launch { runCatching { core.call("bucketCancel", JsonPrimitive(e.id)) } } }
-            }
-            if (view.history.isEmpty()) Muted(tr("Nothing in or out yet."))
-        }
-        if (view != null) {
-            if (editing) BucketEditorSheet(core, view.id, { editing = false }) { editing = false; core.replace("/") }
-            when (sheet) {
-                "in", "out" -> EntrySheet(core, view.id, if (sheet == "in") 1 else -1) { sheet = null }
-                "gift" -> GiftSheet(core, view) { sheet = null }
-                else -> sheet?.takeIf { it.startsWith("edit:") }?.let { EntrySheet(core, view.id, entryId = it.removePrefix("edit:")) { sheet = null } }
+            if (view != null) {
+                if (editing) BucketEditorSheet(core, view.id, { editing = false }) { editing = false; core.replace("/") }
+                when (sheet) {
+                    "in", "out" -> EntrySheet(core, view.id, if (sheet == "in") 1 else -1) { sheet = null }
+                    "gift" -> GiftSheet(core, view) { sheet = null }
+                    else -> sheet?.takeIf { it.startsWith("edit:") }?.let { EntrySheet(core, view.id, entryId = it.removePrefix("edit:")) { sheet = null } }
+                }
             }
         }
     }

@@ -12,7 +12,7 @@ Design: `../docs/instructions/design.md` · Decisions: `../docs/execution/2026-1
 
 | Route | Screen | Ports (layout) | Its data (shared with the web) |
 |-------|--------|----------------|--------------------------------|
-| `/` | `ui/HomeScreen.kt` | `app/src/screens/Home.jsx` (food, body, exercise and money homes; `ui/BodyScreen.kt` `BodySummary`; `ui/ExerciseDash.kt`: `ExerciseDash.jsx`; `ui/MoneyScreens.kt` `MoneyHome`, `EntrySheet`, `MoveSheet`: `Money.jsx`) | `app/src/dashboard.js`, `app/src/pie.js`, `app/src/exerciseDash.js`, `app/src/money.js`, `app/src/native/core.js` `home`, `setTracker`, `pieScene`, `pieReadout`, `exerciseTrend`, `moneySync`, `moneySheets`, `saveMoneyEntry`, `movePreview`, `moveSwap`, `saveMove` |
+| `/` | `ui/HomeScreen.kt` | `app/src/screens/Home.jsx` (food, body, exercise and money homes; `ui/BodyScreen.kt` `BodySummary`; `ui/ExerciseDash.kt`: `ExerciseDash.jsx`; `ui/MoneyScreens.kt` `MoneyHome`, `EntrySheet`, `MoveSheet`: `Money.jsx`) | `app/src/dashboard.js`, `app/src/pie.js`, `app/src/exerciseDash.js`, `app/src/money.js`, `app/src/native/core.js` `home`, `setTracker`, `setExerciseCompare`, `pieScene`, `pieReadout`, `exerciseTrend`, `moneySync`, `moneySheets`, `saveMoneyEntry`, `moneyFoodCategory`, `movePreview`, `moveSwap`, `saveMove` |
 | `/consumptions` | `ui/ConsumptionsScreen.kt` | `app/src/screens/Consumptions.jsx` | `app/src/consumptionForm.js`, core.js `consumptions`, `consumptionEditor` |
 | `/foods` | `ui/FoodsScreen.kt` `FoodsScreen` | `app/src/screens/Foods.jsx` FoodList | `search.js foodListMatches`, core.js `foods` |
 | `/foods/external` | `ui/ExternalScreen.kt` | `app/src/screens/External.jsx`, `ScanSheet.jsx` | `app/src/external.js`, core.js `offSearch`, `offPick`; the scanner: zxing-android-embedded |
@@ -52,10 +52,7 @@ listed are the web app's screens.
 
 ## Next port
 
-Ported up to 0.2.26. Since (web):
-
-- Money out: What searches the foods before a category; a food picked brings its category (money.js
-  `moneyFoodCategory`, through core.js), changeable (MoneyScreens.kt `BoughtFields`).
+Ported up to 0.2.27. Since (web): nothing.
 
 ## Build, install, update
 
