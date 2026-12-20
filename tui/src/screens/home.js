@@ -2,7 +2,7 @@
 // exercise dashboard or Money.
 import { Screen } from '../host.js'
 import { amountParts, barParts, macroParts, pad, pieLines, trendLines } from '../draw.js'
-import { choiceParts } from '../widgets.js'
+import { choiceParts, maintenance } from '../widgets.js'
 import { BucketEditor, BudgetEditor, RatesEditor, lockBox } from './money.js'
 
 export class Home extends Screen {
@@ -129,9 +129,7 @@ export class Home extends Screen {
     ui.heading(t('Last 7 days'))
     for (const w of b.weeks) ui.line(pad(w.label, 14), w.value ? [`${w.value} ${w.unit}`, 'bold'] : ['–', 'grey'], w.pm ? [` ${w.pm}`, 'grey'] : null)
     ui.blank()
-    const m = b.maint
-    if (m.need) ui.para(m.need, 'grey')
-    else for (const [k, v] of Object.entries(m)) if (typeof v === 'string') ui.para(v)
+    maintenance(ui, b.maint, t)
     this.actions(ui, [[t('Body'), '/body?new']], [[t('Body'), '/body']])
   }
 
@@ -195,7 +193,7 @@ export class Home extends Screen {
     if (m.locked) return lockBox(this, ui)
     // Spending.
     const s = m.spending
-    ui.line([s.title, 'bold underline'], '  ', ui.button(s.shown ? '◉ hide' : '◎ show', () => this.core.moneyEyeSpending()), '  ',
+    ui.line([s.title, 'bold underline'], '  ', ui.button(`${s.shown ? '◉' : '◎'} ${s.eye}`, () => this.core.moneyEyeSpending()), '  ',
       s.periods.flatMap((p) => [ui.button(p.label, () => this.core.moneyPeriod(p.value), p.value === s.period ? 'inverse bold' : 'cyan'), ' ']))
     ui.line(amountParts(s.total))
     if (s.empty) ui.line([s.empty, 'grey'])
@@ -226,7 +224,7 @@ export class Home extends Screen {
     ui.blank()
     // Buckets.
     ui.line(ui.button(`${m.bucketsOpen ? '▾' : '▸'} ${m.bucketsTitle}`, () => this.core.moneyBucketsFold(), 'bold'), '  ',
-      ui.button(m.allShown ? '◉ hide all' : '◎ show all', () => this.core.moneyEyeAll()))
+      ui.button(`${m.allShown ? '◉' : '◎'} ${m.eyeAll}`, () => this.core.moneyEyeAll()))
     if (m.bucketsOpen) {
       for (const b of m.buckets) this.bucket(ui, b)
       if (m.archived.length) {
@@ -253,3 +251,4 @@ export class Home extends Screen {
   }
 
 }
+

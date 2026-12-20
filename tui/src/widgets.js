@@ -66,3 +66,11 @@ export function choiceParts(ui, options, value, set) {
 
 /** A yes/no box. */
 export const checkParts = (ui, on, label, set) => ui.button(`${on ? '[x]' : '[ ]'} ${label}`, () => set(!on), on ? 'bold' : 'cyan')
+
+/** Body.jsx's maintenance: what it needs yet, or "Maintenance ≈ value kcal/day (range)" and how it's worked out. */
+export function maintenance(ui, m, t, indent = 0) {
+  if (!m) return
+  if (m.need) return ui.para(m.need, 'grey', indent)
+  ui.line(' '.repeat(indent), [`${t('Maintenance')} ≈ `, 'grey'], [m.value ?? '', 'kcal bold'], ` ${t('kcal/day')}`, m.range ? [` (${m.range})`, 'grey'] : null)
+  if (m.detail) ui.para(m.detail, 'grey', indent)
+}

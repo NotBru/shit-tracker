@@ -2,6 +2,7 @@
 // entries newest first; the editor over it.
 import { Screen } from '../host.js'
 import { pad } from '../draw.js'
+import { maintenance } from '../widgets.js'
 
 export class Body extends Screen {
   get title() {
@@ -22,8 +23,7 @@ export class Body extends Screen {
     }
     ui.line([t('Last 7 days'), 'bold underline'], ['  ', null], [v.user, 'grey'])
     for (const w of v.weeks) ui.line('  ', pad(w.label, 14), w.value ? [`${w.value} ${w.unit}`, 'bold'] : ['–', 'grey'], w.pm ? [` ${w.pm}`, 'grey'] : null)
-    if (v.maint?.need) ui.para(v.maint.need, 'grey', 2)
-    else for (const x of Object.values(v.maint ?? {})) if (typeof x === 'string') ui.para(x, null, 2)
+    maintenance(ui, v.maint, t, 2)
     ui.blank()
     ui.line(ui.button(t('+ measurement'), () => this.edit(null), 'green'))
     ui.blank()

@@ -25,6 +25,11 @@ didn't: `bucketGift`, `lockMoney`, `bodyNames`, `notePick`, `notePicture` (`nutr
   forms under the password (the TUI's sheets hold them), as MoneyGate does.
 - **A bucket of several people's**: "Who owes whom" (shown when asked, or while a payment waits) and "Give to the
   bucket" (GiftSheet, `bucketGift`), as on the web and Android; "Nothing in or out yet." for an empty history.
+- **Smaller things the Android app read from the views and the TUI didn't**: the money eyes' labels (translated, from
+  the views, not "show"/"hide" in English); an entry being cancelled in italics; maintenance as the web's line
+  ("Maintenance ≈ value kcal/day (range)", then how it's worked out), not its parts one per line. Found by listing the
+  fields of Models.kt the TUI never reads; the rest are the graphs' (bars' notes, the budget chart, the energy pie's
+  slices).
 - **Body's measurement names**: the names used before that match what's typed (`bodyNames`, with "did you mean"),
   picked by label or Enter for the first; its unit comes along if none is set.
 
@@ -41,6 +46,8 @@ didn't: `bucketGift`, `lockMoney`, `bodyNames`, `notePick`, `notePicture` (`nutr
   restart in the viewer (round circle: the aspect holds) and saved to a file; Delete from the editor; focus out (as
   the terminal sends it) locks Money and focus in keeps it locked; a bucket of two users: who owes whom, a gift in the
   history and the settling; "bic" lists Biceps · cm and "Bicpes" offers "did you mean Biceps", Enter takes it.
+- Maintenance seen only in its "needs weigh-ins" form (the test data has no weeks of weigh-ins); the value line is
+  Body.jsx's, from the same `maintenanceText`.
 - Focus reports need a terminal that sends them (most do; tmux with `focus-events on`). Without them Money stays open
   while the TUI runs, as before.
 - `@napi-rs/canvas` applies a JPEG's EXIF orientation (checked: a 200×100 marked "rotate 90°" decodes 100×200), as

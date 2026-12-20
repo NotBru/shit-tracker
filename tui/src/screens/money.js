@@ -290,7 +290,7 @@ export class Bucket extends Screen {
       const strike = e.cancelled ? ' strike' : ''
       ui.line(e.editable ? ui.button(pad(e.delta.text, 16), () => this.host.go(`/money/entry?entry=${e.id}`), `${e.delta.cls === 'neg' ? 'red' : e.delta.cls === 'pos' ? 'green' : 'white'}${strike}`)
         : [pad(e.delta.text, 16), `${e.delta.cls === 'neg' ? 'red' : e.delta.cls === 'pos' ? 'green' : ''}${strike}`],
-      [e.what, e.cancelled ? 'grey strike' : null], e.price ? [`  ${e.price}`, 'grey'] : null, '  ',
+      [e.what, e.cancelled ? 'grey strike' : e.cancelling ? 'grey italic' : null], e.price ? [`  ${e.price}`, 'grey'] : null, '  ',
       e.canCancel ? ui.button('✕', async () => {
         if (await this.host.ask(t('Cancel this entry?'))) await this.core.bucketCancel(e.id)
       }, 'red') : null)
